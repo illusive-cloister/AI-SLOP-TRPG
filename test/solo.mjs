@@ -1,0 +1,10 @@
+import { chromium } from 'playwright-core';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const errs = [];
+const run = async (vp, tag, dark) => { const c = await b.newContext({ viewport: vp, colorScheme: dark ? 'dark' : 'light' }), p = await c.newPage(); p.on('pageerror', e => errs.push(tag + e)); p.on('console', m => m.type() === 'error' && errs.push(tag + m.text()));
+  const shot = n => p.screenshot({ path: `/tmp/s-${tag}-${n}.png` }); await p.goto('file:///tmp/solo.html'); await shot('home'); await p.click('[data-a=chars]'); await p.fill('#c-name', '<b>九火'); await p.locator('#s-str').fill('30'); await p.locator('#s-int').fill('70'); await shot('edit'); await p.click('[data-a=savechar]'); await p.click('[data-a=solo]'); await shot('lobby'); await p.click('[data-a=start]');
+  const seen = {}; for (let i = 0; i < 400; i++) { const k = await p.evaluate(() => { const o = document.documentElement; if (o.scrollWidth > innerWidth) console.error('overflow ' + document.querySelector('h2')?.textContent); return ['vote', 'act', 'pick', 'buy', 'again', 'ready'].find(a => document.querySelector(`.stage [data-a=${a}]`)); });
+    const cor = await p.locator('.cor').count(); const key = k + (cor ? 'cor' : '') + (await p.locator('.die').count() ? 'die' : ''); if (!seen[key]) { seen[key] = 1; await p.waitForTimeout(650); await shot(key); } if (i === 20) { await p.reload(); await p.click('[data-a=resume]'); await p.waitForSelector('.stage h2'); continue; }
+    if (k === 'again') { await p.click('[data-a=again]'); await p.waitForTimeout(50); console.log(tag, 'done', i, await p.locator('[data-a=start]').count()); break; }
+    const sel = k === 'buy' ? '[data-a=ready]' : `.stage [data-a=${k}]:not(:disabled)`, n = await p.locator(sel).count(); await p.locator(sel).nth(Math.floor(Math.random() * n)).click({ timeout: 3000 }); await p.waitForTimeout(8); } console.log(tag, Object.keys(seen).join()); };
+await Promise.all([run({ width: 1200, height: 860 }, 'd'), run({ width: 375, height: 760 }, 'm', true)]); console.log(errs); await b.close();

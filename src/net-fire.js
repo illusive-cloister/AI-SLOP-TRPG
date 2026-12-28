@@ -1,0 +1,84 @@
+// 多人連線與帳號（Firebase）。沒有伺服器程式：每個人都用同一套規則計算，由資料庫的交易功能避免互相覆蓋。
+import { initializeApp } from 'firebase/app';
+import { getAuth, onAuthStateChanged, signInAnonymously, signInWithPopup, signInWithCredential, linkWithPopup, linkWithCredential, GoogleAuthProvider, signOut, connectAuthEmulator } from 'firebase/auth';
+import { getDatabase, ref, get, set, push, update, remove, onValue, onChildAdded, onDisconnect, runTransaction, connectDatabaseEmulator, query, limitToLast } from 'firebase/database';
+import { reduce, newRoom } from './engine.js';
+
+let auth, db, offset = 0, testId = null; // testId 只在本機模擬器測試時使用
+export function startFire(cfg, onUser) {
+  const app = initializeApp(cfg); auth = getAuth(app); db = getDatabase(app);
+  if (cfg.emulator) { testId = cfg.testId; connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); connectDatabaseEmulator(db, '127.0.0.1', 9000); }
+  onValue(ref(db, '.info/serverTimeOffset'), x => { offset = x.val() || 0; });
+  onAuthStateChanged(auth, u => onUser(u ? { uid: u.uid, guest: u.isAnonymous, name: u.displayName || '' } : null));
+}
+export const now = () => Date.now() + offset;
+async function user() { await auth.authStateReady(); return auth.currentUser || (await signInAnonymously(auth)).user; }
+
+/* 帳號 */
+export async function googleIn() {
+  const g = new GoogleAuthProvider(), u = auth.currentUser;
+  if (testId) { const c = GoogleAuthProvider.credential(JSON.stringify({ sub: testId, email: testId + '@example.com', email_verified: true })); let r; try { r = u && u.isAnonymous ? await linkWithCredential(u, c) : await signInWithCredential(auth, c); } catch (e) { if (e.code !== 'auth/credential-already-in-use') throw e; r = await signInWithCredential(auth, c); } return { uid: r.user.uid, guest: false, name: testId }; }
+  if (u && u.isAnonymous) {
+    try { const r = await linkWithPopup(u, g); await r.user.getIdToken(true); return { uid: r.user.uid, guest: false, name: r.user.providerData[0]?.displayName || '' }; }
+    catch (e) { if (e.code !== 'auth/credential-already-in-use') throw e; const c = GoogleAuthProvider.credentialFromError(e); const r = await signInWithCredential(auth, c); return { uid: r.user.uid, guest: false, name: r.user.displayName || '' }; }
+  }
+  const r = await signInWithPopup(auth, g); return { uid: r.user.uid, guest: false, name: r.user.displayName || '' };
+}
+export const googleOut = () => signOut(auth);
+export async function cloudLoad(uid) { const x = await get(ref(db, `users/${uid}`)); return x.exists() ? JSON.parse(x.val().j) : null; }
+export const cloudSave = (uid, data) => set(ref(db, `users/${uid}`), { t: now(), j: JSON.stringify(data) });
+
+/* 房間 */
+const AZ = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const pack = s => ({ v: s.v, t: now(), j: JSON.stringify(s) });
+export async function createRoom(tutorial) {
+  const u = await user();
+  for (let k = 0; k < 8; k++) {
+    const code = Array.from(crypto.getRandomValues(new Uint8Array(5)), b => AZ[b % 32]).join(''), old = await get(ref(db, `rooms/${code}/s`));
+    if (old.exists() && now() - old.val().t < 864e5) continue;
+    if (old.exists()) await remove(ref(db, `rooms/${code}`));
+    const s = newRoom({ code, seed: crypto.getRandomValues(new Int32Array(1))[0], host: u.uid, settings: { tutorial }, now: now() });
+    const r = await runTransaction(ref(db, `rooms/${code}/s`), cur => (cur ? undefined : pack(s)));
+    if (r.committed) return code;
+  }
+  throw new Error('暫時找不到可用的房號，請再試一次。');
+}
+export async function openRoom(code, cb) {
+  const u = await user(), base = `rooms/${code}`, uid = u.uid;
+  if (!(await get(ref(db, `${base}/s`))).exists()) throw new Error('找不到這個房號。請核對一次，或請房主重新開房。');
+  const offs = []; let state = null, present = {}, gone = {}, tick, closed = false;
+  const me = ref(db, `${base}/p/${uid}`);
+  const net = { uid, code, now, avatars: {},
+    async dispatch(a) {
+      if (closed) return false;
+      const r = await runTransaction(ref(db, `${base}/s`), cur => { if (!cur) return cur; const n = reduce(JSON.parse(cur.j), { id: uid, ...a, now: now() }); return n ? pack(n) : undefined; }, { applyLocally: false });
+      return r.committed;
+    },
+    chat(n, x) { return push(ref(db, `${base}/c`), { u: uid, n: n.slice(0, 12), x: x.slice(0, 200), t: now() }); },
+    setAvatar(x) { return x ? set(ref(db, `${base}/a/${uid}`), x) : remove(ref(db, `${base}/a/${uid}`)); },
+    async leave() {
+      const last = !state || state.players.filter(p => !p.ai && !p.away && p.id !== uid).length === 0;
+      await net.dispatch({ type: 'leave' }); closed = true; clearInterval(tick); offs.forEach(f => f());
+      await onDisconnect(me).cancel(); await remove(me);
+      if (last && state && (state.phase === 'lobby' || state.phase === 'end')) await remove(ref(db, base));
+    } };
+  offs.push(onValue(ref(db, '.info/connected'), x => { cb.online(!!x.val()); if (x.val()) onDisconnect(me).remove().then(() => { if (!closed) set(me, true); }); }));
+  offs.push(onValue(ref(db, `${base}/s`), x => { if (!x.exists()) { if (!closed) cb.gone(); return; } state = JSON.parse(x.val().j); cb.state(state); }));
+  offs.push(onValue(ref(db, `${base}/p`), x => { present = x.val() || {}; cb.present(present); }));
+  offs.push(onValue(ref(db, `${base}/a`), x => { net.avatars = x.val() || {}; cb.avatars(); }));
+  offs.push(onChildAdded(query(ref(db, `${base}/c`), limitToLast(60)), x => cb.chat(x.val())));
+  // 每秒檢查：時間到便推進；有人斷線超過 8 秒便由系統代行。由排最前的在線玩家負責，其他人稍後補上。
+  let busy = false;
+  tick = setInterval(async () => {
+    if (!state || busy || closed || !present[uid]) return;
+    const hs = state.players.filter(p => !p.ai), on = hs.filter(p => present[p.id]), rank = on.findIndex(p => p.id === uid); if (rank < 0) return;
+    const t = now(); let a = null;
+    if (state.deadline && t > state.deadline + 300 + rank * 2500) a = { type: 'timeout', pid: state.pid };
+    for (const p of hs) {
+      if (present[p.id]) { delete gone[p.id]; if (p.away && state.phase !== 'lobby') a = a || (p.id === uid || rank === 0 ? { type: 'away', who: p.id, val: false } : null); }
+      else { gone[p.id] = gone[p.id] || t; if (state.phase === 'lobby') { if (t - gone[p.id] > 60000) a = a || { type: 'leave', id: p.id }; } else if (!p.away && t - gone[p.id] > 8000 + rank * 2500) a = a || { type: 'away', who: p.id, val: true }; }
+    }
+    if (a) { busy = true; try { await net.dispatch(a); } catch { /* 下一秒再試 */ } busy = false; }
+  }, 1000);
+  return net;
+}

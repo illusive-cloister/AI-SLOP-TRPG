@@ -1,0 +1,18 @@
+// 局外資料：角色、收集到的頁邊註、結局。先存在瀏覽器，登入後再同步到雲端。
+const KEY = 'slop.meta';
+const blank = () => ({ chars: [], cur: null, notes: [], ends: [], runs: 0, wins: 0, hg: 0, gone: [] });
+export let meta = blank();
+try { meta = { ...blank(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* 沒有舊資料 */ }
+let cloud = null, timer = null;
+export const useCloud = f => { cloud = f; };
+const write = () => { try { localStorage.setItem(KEY, JSON.stringify(meta)); } catch { /* 瀏覽器不准儲存 */ } };
+export function saveMeta() { write(); if (cloud) { clearTimeout(timer); const f = cloud; timer = setTimeout(() => f(meta), 700); } }
+const union = (a, b) => [...new Set([...a, ...b])];
+// 合併兩份資料：同一角色取較新的版本，刪除過的不再出現，次數取較大者
+export function merge(b) {
+  if (!b) return; b = { ...blank(), ...b }; const gone = union(meta.gone, b.gone).slice(-200), m = new Map();
+  for (const c of [...b.chars, ...meta.chars]) { const o = m.get(c.id); if (!gone.includes(c.id) && (!o || (c.t || 0) > (o.t || 0))) m.set(c.id, c); }
+  meta = { chars: [...m.values()].slice(0, 12), cur: m.has(meta.cur) ? meta.cur : m.has(b.cur) ? b.cur : null, notes: union(meta.notes, b.notes), ends: union(meta.ends, b.ends), runs: Math.max(meta.runs, b.runs), wins: Math.max(meta.wins, b.wins), hg: Math.max(meta.hg, b.hg), gone, last: meta.last || b.last }; write();
+}
+// 登出時清走這部裝置上的副本，避免下一位使用者看到
+export function wipe() { cloud = null; clearTimeout(timer); meta = blank(); write(); }

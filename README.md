@@ -1,2 +1,19 @@
-# AI-SLOP-TRPG
-AI-SLOP-TRPG
+# AI-slop-trpg
+
+1 至 4 人的肉鴿文字冒險。帶着自訂角色走進被寫壞了的童話與神話，投票、擲骰，走到第五層的最後一頁。
+
+> 劇透提醒：故事文字全部在 `src/content.js`，想自己玩到結局的話請勿翻看。
+
+## 給開發者（包括日後的 Claude）
+
+- `src/content.js`：所有文字、事件、異變、敵人、裝備。加內容只需改這裡。
+- `src/engine.js`：規則。`reduce(狀態, 動作)`，沒有副作用，亂數種子在狀態裡。
+- `src/net-solo.js`、`src/net-fire.js`：單人存檔、多人連線與帳號。沒有伺服器程式，靠資料庫交易避免衝突。
+- `src/store.js`：角色與收藏的儲存與合併。
+- `src/main.js`、`src/art.js`、`src/style.css`：畫面與插圖。
+- `src/config.js`：Firebase 設定，未填時只能單人遊玩。
+- `docs/` 是產生出來的檔案（GitHub Pages 讀取這裡），不要直接改。
+
+`npm install`，改完執行 `npm run build` 再提交。`npm test` 會讓電腦自動試玩並檢查有沒有卡住。
+`test/solo.mjs`（先 `node build.mjs solo /tmp/solo.html`）是單人瀏覽器測試；`test/multi.mjs` 和 `test/account.mjs` 需要先啟動 Firebase 模擬器，專案名 `demo-slop`。
+資料庫規則在 `database.rules.json`，修改後要貼到 Firebase 主控台才會生效。
