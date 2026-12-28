@@ -1,10 +1,10 @@
 // 遊戲規則。reduce(舊狀態, 動作) → 新狀態；動作無效時回傳 null。
 // 狀態是純資料，亂數種子也在裡面，所以每個人的畫面必定一致。
 import { STATS, TRAITS, PERSONAS, STORIES, EVENTS, MUTS, CORS, SLOTS, EQUIP, RELICS, SKILLS, STARTERS, TRAIT_SKILL, BARE, PATHS, PACE, NARR, ENEMIES, BOSSES, HG, HG_LINES, HG_REST, HG_REST_SOLO, PROLOGUE, TIP_FIGHT, NOTES, NOTES_SOLO, NOTE_KEY } from './content.js';
-import { WORDS, BAG_MAX, EDIT_INK, WORD_COST, EDITS, MOMENT, GOT } from './words.js';
+import { WORDS, BAG_MAX, EDIT_INK, WORD_COST, EDITS, MOMENT, GOT, PAST, version, halve } from './words.js';
 import { REASONS, ENTER, clean, fitTale, taleOf, temptNode } from './tales.js';
 
-export const VER = 5; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
+export const VER = 6; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
 export const LAYERS = 5, GOAL = 5; // GOAL：走完一稿需要的探索步數
 export const STAT_MIN = 15, STAT_MAX = 60, STAT_SUM = 200, STAT_CAP = 90;
 export const DIFFS = {
@@ -92,11 +92,21 @@ function giveWord(s, from = WORDS) {
   const can = a => a.filter(w => !s.words.includes(w)), pool = can(from).length ? can(from) : can(WORDS), w = pick(s, pool);
   s.words.push(w); return w;
 }
+// 玩家收藏裡改過的字：{ 事件: { w 字, n 當時改字的角色, t 時間 } }。不認識的一律不要
+export function fitEdits(x) { const o = {}; for (const id of Object.keys(EDITS)) { const e = x && typeof x === 'object' && Object.hasOwn(x, id) && x[id]; if (e && typeof e.w === 'string' && Object.hasOwn(EDITS[id].to, e.w)) o[id] = { w: e.w, n: clean(e.n, 12) || '無名氏', t: Number.isFinite(e.t) ? e.t : 0 }; } return o; }
+// 從全隊的收藏裡隨機抽一個版本，結果放進狀態，重連也不會變
+function pastVersion(s, node) {
+  const all = s.players.filter(p => !p.ai && p.ed && p.ed[node.id]).map(p => p.ed[node.id]); if (!all.length) return;
+  const { w, n } = pick(s, all), e = EDITS[node.id].to[w]; if (!e) return;
+  const m = { 版本: version(node.x, node.edit, e.a), 名字: n };
+  node.past = fresh(s, 'past', PAST).replace(/\{(版本|名字)\}/g, (_, k) => m[k]).replace('。』，', '』，');
+  node.o.push({ t: '走進那個版本', tend: 'r', ok: e.ok, okf: halve(e.fx), past: true });
+}
 // 改字的條件：過半數在線的真人同意。平手、逾時或有人離線都不會自動用去字和墨
 export const canEdit = (s, w) => (s.words || []).includes(w) && s.ink >= EDIT_INK;
 export const editNeed = s => Math.floor(voters(s).length / 2) + 1;
 const editVotes = (s, i) => voters(s).filter(p => s.votes[p.id] === i).length;
-const editOption = (id, w) => { const e = EDITS[id].to[w]; return { t: `把「${EDITS[id].at}」改成「${e.a}」`, tend: 'r', ok: e.ok, okf: e.fx, word: w }; };
+const editOption = (id, w, by) => { const e = EDITS[id].to[w]; return { t: `把「${EDITS[id].at}」改成「${e.a}」`, tend: 'r', ok: e.ok, okf: e.fx, word: w, by }; };
 // 試玩期間只有少數事件可以改字，所以第一扇門必定通往其中一個故事。其他事件都寫好改字之後，把這裡改為 false
 const TRIAL = true, EDIT_STORIES = [...new Set(EVENTS.filter(e => EDITS[e.id]).map(e => e.s))];
 
@@ -134,7 +144,7 @@ export function fitLines(x) {
 }
 function makePlayer(id, c) {
   const lines = fitLines(c.lines);
-  return { id, cid: clean(c.cid, 24), name: clean(c.name, 12) || '無名氏', color: Math.abs(c.color | 0) % 6, stats: { ...c.stats }, trait: TRAITS[c.trait] ? c.trait : 'scribe', persona: PERSONAS[c.persona] || c.persona === 'hg' ? c.persona : 'calm', skill: STARTERS.includes(c.skill) || (c.ai && SKILLS[c.skill]) ? c.skill : 'read', learn: [], tick: {}, cd: {}, known: fitNotes(c.known), tale: fitTale(c.tale), op: Array.isArray(c.op) ? c.op.filter(i => Number.isInteger(i) && ENTER[i]).slice(-5) : [], q: {}, lines,
+  return { id, cid: clean(c.cid, 24), name: clean(c.name, 12) || '無名氏', color: Math.abs(c.color | 0) % 6, stats: { ...c.stats }, trait: TRAITS[c.trait] ? c.trait : 'scribe', persona: PERSONAS[c.persona] || c.persona === 'hg' ? c.persona : 'calm', skill: STARTERS.includes(c.skill) || (c.ai && SKILLS[c.skill]) ? c.skill : 'read', learn: [], tick: {}, cd: {}, known: fitNotes(c.known), ed: fitEdits(c.ed), tale: fitTale(c.tale), op: Array.isArray(c.op) ? c.op.filter(i => Number.isInteger(i) && ENTER[i]).slice(-5) : [], q: {}, lines,
     ...(c.ai && c.bare !== undefined ? { bare: SKILLS[c.bare] ? c.bare : null } : {}), ai: !!c.ai, away: false, down: false, scar: 0, hand: null, head: null, body: null, feet: null, charm: null, fresh: true, saved: false, hp: 0, self: 0 };
 }
 
@@ -286,6 +296,7 @@ function openEvent(s, now) {
       node.shown = {};
     }
   }
+  if (node.edit) pastVersion(s, node); // 在口供不一之後加入，不會被動手腳
   openVote(s, node, now);
 }
 function openPath(s, now) {
@@ -463,7 +474,7 @@ function resolveVote(s, now) {
     sayer = say(s, actor, actor.down ? 'down' : roll.k === 'crit' ? 'crit' : roll.good ? 'ok' : 'no');
   } else {
     actor = s.players.find(p => ids.includes(p.id) && !p.down) || standing(s)[0]; text = o.ok; if (o.tend) s.tend[o.tend]++;
-    if (o.word) { s.words = s.words.filter(x => x !== o.word); s.ink -= EDIT_INK; out.push(`用去「${o.word}」和 ${EDIT_INK} 滴墨`); }
+    if (o.word) { s.words = s.words.filter(x => x !== o.word); s.ink -= EDIT_INK; s.done = { ...s.done, [nd.id]: { w: o.word, n: o.by, t: now } }; out.push(`用去「${o.word}」和 ${EDIT_INK} 滴墨`); }
     apply(s, o.okf, actor, out);
   }
   const mine = nd.type === 'tempt' && ((roll && !roll.good ? o.nof : o.okf) || {}).me;
@@ -667,11 +678,14 @@ export function reduce(old, a) {
   if (old.ver !== VER) return null;
   const s = structuredClone(old), now = a.now || 0, me = s.players.find(p => p.id === a.id);
   s.now = now;
+  // 同一帳號在兩處開啟：座位只聽最後接手的一處（tab），另一處的操作無效
+  const tab = typeof a.tab === 'string' ? a.tab.slice(0, 16) : ''; if (me && me.tab && tab && tab !== me.tab && a.type !== 'join' && a.type !== 'seat') return null;
   switch (a.type) {
+    case 'seat': if (!me || !tab || (me.tab === tab && !me.away)) return null; me.tab = tab; me.away = false; if (!s.deadline) armTimer(s); break;
     case 'join': {
-      if (me) { if (s.phase === 'lobby' && a.char && validStats(a.char.stats)) s.players[s.players.indexOf(me)] = makePlayer(a.id, { ...a.char, ai: false }); else if (me.away) me.away = false; else return null; break; }
+      if (me) { if (s.phase === 'lobby' && a.char && validStats(a.char.stats)) s.players[s.players.indexOf(me)] = makePlayer(a.id, { ...a.char, ai: false }); else if (me.away || (tab && me.tab !== tab)) me.away = false; else return null; if (tab) s.players.find(p => p.id === a.id).tab = tab; break; }
       if (s.phase !== 'lobby' || s.players.length >= PARTY_MAX || !a.char || !validStats(a.char.stats)) return null;
-      s.players.push(makePlayer(a.id, { ...a.char, ai: false, persona: PERSONAS[a.char.persona] ? a.char.persona : 'calm' })); break;
+      s.players.push(makePlayer(a.id, { ...a.char, ai: false, persona: PERSONAS[a.char.persona] ? a.char.persona : 'calm' })); if (tab) s.players[s.players.length - 1].tab = tab; break;
     }
     case 'leave': {
       if (!me) return null;
@@ -693,7 +707,7 @@ export function reduce(old, a) {
     case 'vote': if (s.phase !== 'vote' || !me || !(a.i >= 0 && a.i < s.node.o.length) || s.votes[a.id] === a.i) return null; s.votes[a.id] = a.i; maybeResolve(s, now); break;
     case 'word': { // 提出改字：加一個選項，同時投自己一票。已有人提出同一個字，便當作附議
       const nd = s.node; if (s.phase !== 'vote' || !me || !nd.edit || !EDITS[nd.id].to[a.w] || !canEdit(s, a.w)) return null;
-      let i = nd.o.findIndex(o => o.word === a.w); if (i < 0) i = nd.o.push(editOption(nd.id, a.w)) - 1;
+      let i = nd.o.findIndex(o => o.word === a.w); if (i < 0) i = nd.o.push(editOption(nd.id, a.w, me.name)) - 1;
       if (s.votes[a.id] === i) return null; s.votes[a.id] = i; maybeResolve(s, now); break;
     }
     case 'show': { const nd = s.node; if (s.phase !== 'vote' || !me || !nd.view) return null; const w = a.who === HG.id ? HG.id : a.id; if (!nd.view[w] || nd.shown[w]) return null; nd.shown[w] = true; break; }
@@ -724,7 +738,7 @@ export function reduce(old, a) {
       break;
     case 'again': { if (a.id !== s.host || s.phase !== 'end') return null;
       const n = newRoom({ code: s.code, seed: (s.rng ^ now) | 0, host: s.host, settings: s.settings, now }); n.settings.tutorial = false; n.settings.intro = false;
-      n.players = s.players.filter(p => !p.ai && !p.away).map(p => makePlayer(p.id, { ...p, known: [...(p.known || []), ...s.notes], stats: (a.chars && a.chars[p.id]) || s.base[p.id] })); n.base = s.base; n.v = s.v; n.pid = s.pid + 1; n.v++; return n; }
+      n.players = s.players.filter(p => !p.ai && !p.away).map(p => makePlayer(p.id, { ...p, known: [...(p.known || []), ...s.notes], ed: { ...p.ed, ...s.done }, stats: (a.chars && a.chars[p.id]) || s.base[p.id] })); for (const p of n.players) { const w = s.players.find(q => q.id === p.id); if (w.tab) p.tab = w.tab; } n.base = s.base; n.v = s.v; n.pid = s.pid + 1; n.v++; return n; }
     default: return null;
   }
   if (s.phase === 'lobby') { s.base = {}; for (const p of s.players) s.base[p.id] = { ...p.stats }; }

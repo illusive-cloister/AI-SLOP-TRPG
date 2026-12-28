@@ -27,7 +27,8 @@ export async function googleIn() {
 }
 export const googleOut = () => signOut(auth);
 export async function cloudLoad(uid) { const x = await get(ref(db, `users/${uid}`)); return x.exists() ? JSON.parse(x.val().j) : null; }
-export const cloudSave = (uid, data) => set(ref(db, `users/${uid}`), { t: now(), j: JSON.stringify(data) });
+// 先與雲端現有的一份合併才寫入，兩部裝置同時遊玩也不會互相覆蓋。回傳合併後的資料
+export async function cloudSave(uid, data, join) { let out = data; await runTransaction(ref(db, `users/${uid}`), cur => { out = cur ? join(data, JSON.parse(cur.j)) : data; return { t: now(), j: JSON.stringify(out) }; }, { applyLocally: false }); return out; }
 
 /* 房間 */
 const AZ = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -60,14 +61,17 @@ export async function openRoom(code, cb) {
     if (JSON.parse((await get(ref(db, `${base}/s`))).val().j).ver !== VER) throw new Error('你的頁面比這個房間舊。請重新載入頁面，再輸入房號。');
   }
   if (!first.exists()) throw new Error('找不到這個房號。請核對一次，或請房主重新開房。');
+  const tab = Math.random().toString(36).slice(2, 12); let claimed = false; // 這一處的記號，用來分辨同一帳號的另一處
   const offs = [], inner = []; let state = null, present = {}, gone = {}, tick, closed = false, linked = false, marking = false;
   const me = ref(db, `${base}/p/${uid}`);
   const pic = ref(db, `${base}/a/${uid}`);
   // 登記在線。先約定斷線時清走標記，再寫上標記和小圖
-  const mark = async () => { if (closed || marking) return; marking = true; try { await onDisconnect(me).remove(); if (!closed) { await set(me, true); await net.putImg(); } } catch { /* 下一秒再試 */ } marking = false; if (closed) await remove(me).catch(() => {}); };
-  const net = { uid, code, now, avatars: {}, img: '',
+  const mark = async () => { if (closed || marking || net.taken) return; marking = true; try { await onDisconnect(me).remove(); if (!closed) { await set(me, true); await net.putImg(); } } catch { /* 下一秒再試 */ } marking = false; if (closed) await remove(me).catch(() => {}); };
+  const net = { uid, code, now, avatars: {}, img: '', taken: false,
+    // 改回在這裡玩
+    async claim() { const ok = await net.dispatch({ type: 'seat' }); if (ok) { net.taken = false; await mark(); if (state) cb.state(state); } return ok; },
     // 小圖只在主人連線期間存在：斷線時由資料庫自動刪除，重新連上再放一次
-    async putImg() { if (closed || !net.img) return; await onDisconnect(pic).remove(); if (!closed) await set(pic, net.img); },
+    async putImg() { if (closed || !net.img || net.taken) return; await onDisconnect(pic).remove(); if (!closed) await set(pic, net.img); },
     // 成為房間成員之後，才有權讀取圖片和聊天
     async joined(img) {
       net.img = img && img.length <= 30000 ? img : ''; inner.splice(0).forEach(x => x()); cb.clearChat();
@@ -77,11 +81,14 @@ export async function openRoom(code, cb) {
     },
     async dispatch(a) {
       if (closed) return false;
-      const r = await runTransaction(ref(db, `${base}/s`), cur => { if (!cur) return cur; const old = JSON.parse(cur.j); if (old.ver !== VER) return undefined; const n = reduce(old, { id: uid, ...a, now: now() }); return n ? pack(n) : undefined; }, { applyLocally: false });
+      const r = await runTransaction(ref(db, `${base}/s`), cur => { if (!cur) return cur; const old = JSON.parse(cur.j); if (old.ver !== VER) return undefined; const n = reduce(old, { id: uid, ...a, tab, now: now() }); return n ? pack(n) : undefined; }, { applyLocally: false });
+      if (r.committed && (a.type === 'join' || a.type === 'seat')) claimed = true;
       return r.committed;
     },
     chat(n, x) { return push(ref(db, `${base}/c`), { u: uid, n: n.slice(0, 12), x: x.slice(0, 200), t: now() }); },
     async leave() {
+      // 已由另一處接手：靜靜離開，不影響那一處的座位和在線標記
+      if (net.taken) { closed = true; clearInterval(tick); [...offs, ...inner].forEach(f => f()); return; }
       const last = !state || state.players.filter(p => !p.ai && !p.away && p.id !== uid).length === 0;
       const wipeRoom = last && state && (state.phase === 'lobby' || state.phase === 'end') && state.players.some(p => p.id === uid);
       if (net.img) { await onDisconnect(pic).cancel(); await remove(pic); }
@@ -91,11 +98,15 @@ export async function openRoom(code, cb) {
       if (wipeRoom) { await remove(ref(db, base)); forget(code); } else await remove(me);
     } };
   offs.push(onValue(ref(db, '.info/connected'), x => { linked = !!x.val(); cb.online(linked); if (linked) mark(); }));
-  offs.push(onValue(ref(db, `${base}/s`), x => { if (!x.exists()) { if (!closed) cb.gone(); return; } state = scrub(JSON.parse(x.val().j)); cb.state(state); }));
+  offs.push(onValue(ref(db, `${base}/s`), x => { if (!x.exists()) { if (!closed) cb.gone(); return; } state = scrub(JSON.parse(x.val().j));
+    const p = state.players.find(p => p.id === uid), was = net.taken; if (claimed && p && p.tab) net.taken = p.tab !== tab;
+    if (net.taken && !was) { onDisconnect(me).cancel().catch(() => {}); onDisconnect(pic).cancel().catch(() => {}); }
+    cb.state(state); }));
   offs.push(onValue(ref(db, `${base}/p`), x => { present = x.val() || {}; cb.present(present); }));
   // 每秒檢查：時間到便推進；有人斷線超過 8 秒便由系統代行。由排最前的在線玩家負責，其他人稍後補上。
   let busy = false;
   tick = setInterval(async () => {
+    if (net.taken) return;
     // 標記可能被另一個分頁或遲來的斷線清掉：仍然連線便補寫
     if (linked && !closed && !present[uid]) mark();
     if (!state || busy || closed || !present[uid]) return;

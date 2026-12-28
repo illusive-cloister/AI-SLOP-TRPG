@@ -5,7 +5,7 @@ import { portrait, onMissing } from './portrait.js';
 import * as Up from './update.js';
 import * as Q from './tales.js';
 import * as W from './words.js';
-import { meta, saveMeta, merge, fixChar, useCloud, wipe, imgs, setImg } from './store.js';
+import { meta, saveMeta, merge, join, follow, keepEdits, fixChar, useCloud, wipe, imgs, setImg } from './store.js';
 import { soloNet, soloSave } from './net-solo.js';
 import { firebaseConfig } from './config.js';
 import * as Fire from './net-fire.js';
@@ -28,7 +28,7 @@ const newChar = () => ({ id: 'c' + Date.now().toString(36) + Math.random().toStr
 const edit = c => { draft = structuredClone(c); draft.lines = E.fitLines(draft.lines); draft.tale = Q.fitTale(draft.tale); dearOpen = !!draft.tale.i; smallOwn = !!draft.tale.m; linesOpen = Object.keys(draft.lines).length > 0; go('edit'); };
 const curChar = () => meta.chars.find(c => c.id === meta.cur) || meta.chars[0];
 const me_ = () => st && net && st.players.find(p => p.id === net.uid);
-const charFor = c => ({ cid: c.id, name: c.name, color: c.color, stats: c.stats, trait: c.trait, persona: c.persona, skill: c.skill, lines: c.lines, known: meta.notes, tale: c.tale, op: meta.ops });
+const charFor = c => ({ cid: c.id, name: c.name, color: c.color, stats: c.stats, trait: c.trait, persona: c.persona, skill: c.skill, lines: c.lines, known: meta.notes, ed: meta.edits, tale: c.tale, op: meta.ops });
 // 同一位角色、同一套來歷看過開場之後，預設略過
 const openKey = c => `${c.id}:${c.tale.w}:${c.tale.y}`, unseen = () => !meta.opened.includes(openKey(curChar()));
 async function guard(f) { if (busy) return; busy = true; try { await f(); } catch (e) { console.error(e); toast(e.code === 'auth/popup-closed-by-user' ? '登入視窗已關閉。' : e.code === 'auth/popup-blocked' ? '瀏覽器擋住了登入視窗，請允許彈出視窗後再試。' : e.code ? `連線出了問題（${e.code}）。` : e.message || '出了一點問題，請再試一次。'); } busy = false; }
@@ -124,7 +124,8 @@ const edNow = () => (ed.pid === st.pid ? ed : (ed = { pid: st.pid, open: false, 
 const tile = w => `<b class="tile">${esc(w)}</b>`, bag = () => (st.words || []).map(tile).join('');
 function storyView(nd) {
   const e = W.EDITS[nd.id], v = edNow(), to = v.w && e.to[v.w], [a, b] = nd.x.split(nd.edit), dot = (b.match(/^[，。」]+/) || [''])[0]; // 標點跟着詞走，不會獨自掉到下一行
-  return `<p class="story">${esc(a)}<span class="keep"><button class="wet${to ? ' new' : ''}" data-a="wet" aria-expanded="${v.open}">${esc(to ? to.a : nd.edit)}</button>${esc(dot)}</span>${esc(b.slice(dot.length))}</p>${v.open ? editBox(nd, e, v) : `<small class="wetnote">「${esc(nd.edit)}」的墨色還沒有乾。點一下，看看可以換成甚麼。</small>`}`;
+  const past = nd.past ? `<p class="past">${esc(nd.past)}</p>` : '';
+  return `<p class="story">${esc(a)}<span class="keep"><button class="wet${to ? ' new' : ''}" data-a="wet" aria-expanded="${v.open}">${esc(to ? to.a : nd.edit)}</button>${esc(dot)}</span>${esc(b.slice(dot.length))}</p>${v.open ? editBox(nd, e, v) : `<small class="wetnote">「${esc(nd.edit)}」的墨色還沒有乾。點一下，看看可以換成甚麼。</small>`}${past}`;
 }
 function editBox(nd, e, v) {
   const ws = st.words || [], poor = st.ink < W.EDIT_INK, need = E.editNeed(st), done = v.w && nd.o.some(o => o.word === v.w);
@@ -149,8 +150,9 @@ function voteView() {
       if (ids.length && !hid) { const a = E.bestActor(st, o, ids), n = ids.filter(x => x !== a.id && st.players.some(p => p.id === x)).length; sub += `，由${esc(a.name)}執行，成功率 ${E.chance(st, a, o, n)}%`; }
     }
     if (o.word) { const n = E.voters(st).filter(p => st.votes[p.id] === i).length; sub = `<b>改字</b>　用去「${o.word}」和 ${W.EDIT_INK} 滴墨。${hid ? '' : `已有 ${n} 人同意，`}需要 ${E.editNeed(st)} 人。`; }
+    if (o.past) sub = '用不着字，也用不着墨。';
     if (o.mutx) sub += '（異變帶來的選項）';
-    return `<button class="${mine === i ? 'on' : ''}" data-a="vote" data-v="${i}"><span>${nd.view && !o.word ? 'ABCDE'[i] + '　' : ''}${esc(o.word ? o.t : mask(o.t, i))}</span><span class="pc">${pc}</span><small class="dim">${sub}</small>${hid ? '' : net.solo ? '' : `<span class="vs">${dots(ids)}</span>`}</button>`;
+    return `<button class="${mine === i ? 'on' : ''}" data-a="vote" data-v="${i}"><span>${nd.view && !o.word && !o.past ? 'ABCDE'[i] + '　' : ''}${esc(o.word || o.past ? o.t : mask(o.t, i))}</span><span class="pc">${pc}</span><small class="dim">${sub}</small>${hid ? '' : net.solo ? '' : `<span class="vs">${dots(ids)}</span>`}</button>`;
   }).join('');
   return head(nd) + (nd.edit && my && Object.hasOwn(W.EDITS, nd.id) ? storyView(nd) : para(nd.x)) + (nd.type === 'tempt' && nd.t.includes(net.uid) && Q.temptLine(my) ? para(Q.temptLine(my)) : '') + (nd.at ? `<p><em style="font-style:normal" class="red">${esc(nd.at)}</em></p>` : '') + (nd.tip ? `<div class="note sm">${nd.tip}</div>` : '') + corBox() + w + (nd.type === 'path' && st.moved !== undefined && st.prog ? `<small class="dim">${st.moved > 0 ? `剛才前進了 ${st.moved} 步。` : st.moved < 0 ? `剛才後退了 ${-st.moved} 步。` : '剛才繞了一圈，沒有前進。'}走滿 ${E.GOAL} 步便到達這一稿的盡頭。</small>` : '') + `<div class="opts">${opts}</div>` + (nd.o.some(o => o.st) ? '<button class="q sm" data-a="how">怎樣判定？</button>' : '') + (hid ? '<small class="dim">匿名投票：結束前看不見各人的選擇。</small>' : waiting(st.votes, E.voters(st)));
 }
@@ -198,8 +200,8 @@ function resultView() {
 }
 // 改字的結果：原句在前，舊的詞劃去，新的詞站在旁邊
 function editedView(d) {
-  const [a, b] = d.src.split(d.was), from = Math.max(a.lastIndexOf('。'), a.lastIndexOf('：'), a.lastIndexOf('」')) + 1, end = b.search(/[，。」]/);
-  return `<p class="story">${esc(a.slice(from).replace(/^「/, ''))}<s>${esc(d.was)}</s><ins class="wet">${esc(d.a)}</ins>${b[end] === '」' ? '' : '。'}</p><p class="dim">${esc(d.x)}</p>`;
+  const [a, b] = W.version(d.src, d.was, '\n').split('\n');
+  return `<p class="story">${esc(a)}<s>${esc(d.was)}</s><ins class="wet">${esc(d.a)}</ins>${esc(b)}</p><p class="dim">${esc(d.x)}</p>`;
 }
 // 翻到新的一稿時得到的字
 const gotView = nd => !nd.words ? '' : `<div class="note got">${nd.words.map(g => `<div>${tile(g.w)}<span>${esc(g.x)}</span></div>`).join('')}${st.layer === 1 ? `<p class="sm"><b>字囊</b>　隊伍共用，最多放五個字。故事裡有些詞的墨色還沒有乾，點下去，便可以用字囊裡的字把它換掉。每次用去一個字和 ${W.EDIT_INK} 滴墨，不用擲骰。</p>` : ''}</div>`;
@@ -244,7 +246,10 @@ function game() {
 }
 
 /* ---------- 畫面更新 ---------- */
+// 同一帳號在另一處接手了這個座位：這一處停下，隨時可以改回來
+const takenView = () => `<div class="wrap"><header class="top">${TITLE}</header><h1 style="margin-top:32px">已在另一處開啟</h1><p style="margin-top:14px">${net.solo ? '你在另一個分頁打開了單人冒險，所以這一頁停下來了。進度沒有遺失。' : '同一個帳號在另一個分頁或另一部裝置進入了這個房間，所以這一頁停下來了。你仍然在隊伍裡，進度沒有遺失。'}</p><div class="row"><button class="go" data-a="here">改回在這裡玩</button><button class="q" data-a="aside">回到首頁</button></div></div>`;
 function render() {
+  if (view === 'room' && net && net.taken) { app.innerHTML = takenView(); return; }
   if (view === 'room' && st && st.phase !== 'lobby') {
     if (!$('.game')) app.innerHTML = `<div class="wrap"><header class="top">${TITLE}<span class="sm" id="net"></span>${net.solo ? '' : `<span class="sm">房號 ${esc(st.code)}</span>`}<button class="q" data-a="ask">離開</button></header><div class="game"><div class="pic"></div><main class="stage"></main><aside class="side"><div id="side"></div>${chatBox()}</aside></div></div>`;
     const g = game(), sg = $('.stage'), pic = $('.pic'); if (pic.dataset.k !== g.pic.length + g.pic.slice(-160)) { pic.innerHTML = g.pic; pic.dataset.k = g.pic.length + g.pic.slice(-160); }
@@ -290,7 +295,8 @@ function onState(s) {
   }
   if (s.phase === 'end' && recorded !== s.born && !(meta.last === s.born)) { recorded = s.born; meta.last = s.born; meta.runs++; meta.best = Math.max(meta.best, s.layer); if (s.players.some(p => p.id === C.HG.id)) meta.hg++; if (s.node.win) { meta.wins++; if (!meta.ends.includes(s.node.n)) meta.ends.push(s.node.n); } saveMeta(); }
   // 在大廳短暫離線太久而被移除的人，重新連上時自動回到房間
-  if (joined && net && s.phase === 'lobby' && !me_()) { const n = net, c = curChar(); n.dispatch({ type: 'join', char: charFor(c) }).then(ok => ok && n.joined(small(imgs[c.id]))).catch(() => {}); }
+  if (net && s.phase !== 'lobby' && s.done && mp) keepEdits(s.done);
+  if (joined && net && !net.taken && s.phase === 'lobby' && !me_()) { const n = net, c = curChar(); n.dispatch({ type: 'join', char: charFor(c) }).then(ok => ok && n.joined(small(imgs[c.id]))).catch(() => {}); }
   if (view === 'room') render();
 }
 function needChar() { if (curChar()) return true; edit(newChar()); toast('先捏一個角色，再出發。'); return false; }
@@ -317,6 +323,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape') modal(''); });
 // 玩家親手選過的項目，不再用其他版本留下的原值蓋過
 const chose = k => { if (draft.later) delete draft.later[k]; };
 const act = {
+  here: () => guard(async () => { const c = curChar(); if (!await net.claim() && !(await net.dispatch({ type: 'join', char: charFor(c) }) && await net.claim())) toast('暫時未能接手，請再試一次。'); else lastPid = -1; render(); }), aside: () => { quit().catch(() => {}); },
   reload: () => location.reload(), home: () => go('home'), chars: () => { if (!meta.chars.length) edit(newChar()); else go('chars'); }, book: () => go('book'),
   new: () => edit(newChar()), edit: v => edit({ ...meta.chars.find(c => c.id === v), img: imgs[v] || '' }), use: v => { meta.cur = v; saveMeta(); render(); },
   del: v => { const c = meta.chars.find(x => x.id === v); modal(`<h2>刪除${esc(c.name)}？</h2><p style="margin-top:12px">刪除後無法復原。</p><div class="row"><button class="go" data-a="delyes" data-v="${esc(v)}">刪除</button><button data-a="close">取消</button></div>`); },
@@ -336,7 +343,7 @@ const act = {
   solo: () => { if (needChar()) { if (soloSave()) modal('<h2>放棄上次的冒險？</h2><p style="margin-top:12px">開始新冒險，會覆蓋未完成的進度。</p><div class="row"><button class="go" data-a="soloyes">開始新冒險</button><button data-a="close">取消</button></div>'); else solo(); } }, soloyes: () => { modal(''); solo(); }, resume: () => solo(soloSave()),
   host: () => needChar() && guard(async () => enter(await Fire.createRoom(!meta.runs, unseen()))),
   in: () => guard(async () => { const u = await Fire.googleIn(); await signedIn(u); toast('已登入。角色與收藏會跟着帳號走。'); }),
-  out: () => guard(async () => { await Fire.cloudSave(me.uid, meta); await Fire.googleOut(); wipe(); render(); toast('已登出。'); }),
+  out: () => guard(async () => { await Fire.cloudSave(me.uid, meta, join); await Fire.googleOut(); wipe(); render(); toast('已登出。'); }),
   set: (v, d) => send({ type: 'settings', set: { [d.k]: +v } }), start: () => send({ type: 'start' }),
   copy: async () => { const u = `${location.origin}${location.pathname}?room=${st.code}`; try { await navigator.clipboard.writeText(u); toast('邀請連結已複製。'); } catch { toast(`房號：${st.code}`); } },
   ask: () => modal(`<h2>離開冒險？</h2><p style="margin-top:12px">${net.solo ? '進度已經保存，可以在首頁繼續。' : '你離開後，角色會由系統代行。用同一部裝置再輸入房號，便可以回來。'}</p><div class="row"><button class="go" data-a="leave">離開</button><button data-a="close">留下</button></div>`), leave: () => { modal(''); quit().catch(() => {}); },
@@ -360,7 +367,7 @@ addEventListener('error', e => { if (!e.message || /ResizeObserver/.test(e.messa
 
 /* ---------- 啟動 ---------- */
 try { const u = new URL(location.href); if (u.searchParams.has('u')) { u.searchParams.delete('u'); history.replaceState(null, '', u); } } catch { /* 不影響遊玩 */ }
-Up.watch(notice);
-async function signedIn(u) { me = u; if (u && !u.guest) { merge(await Fire.cloudLoad(u.uid)); useCloud(m => Fire.cloudSave(u.uid, m).catch(() => toast('雲端存檔未成功，稍後會再試。'))); await Fire.cloudSave(u.uid, meta); } if (view !== 'room' && view !== 'edit') render(); }
+Up.watch(notice); follow(() => { if (view === 'home' || view === 'chars' || view === 'book') render(); });
+async function signedIn(u) { me = u; if (u && !u.guest) { merge(await Fire.cloudLoad(u.uid)); useCloud(m => Fire.cloudSave(u.uid, m, join).catch(() => toast('雲端存檔未成功，稍後會再試。'))); merge(await Fire.cloudSave(u.uid, meta, join)); } if (view !== 'room' && view !== 'edit') render(); }
 if (cfg) Fire.startFire(cfg, u => { if (!u || u.guest) { me = u; if (view === 'home') render(); } else if (!me || me.uid !== u.uid || me.guest) signedIn(u).catch(e => console.error(e)); });
 render();

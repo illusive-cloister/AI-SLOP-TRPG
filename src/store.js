@@ -1,9 +1,9 @@
 // 局外資料：角色、收集到的頁邊註、結局。先存在瀏覽器，登入後再同步到雲端。
-import { validStats, fitStats, fitLines } from './engine.js';
+import { validStats, fitStats, fitLines, fitEdits } from './engine.js';
 import { STARTERS, TRAITS, PERSONAS } from './content.js';
 import { fitTale, WORLDS, REASONS } from './tales.js';
 const KEY = 'slop.meta';
-const blank = () => ({ chars: [], cur: null, notes: [], ends: [], runs: 0, wins: 0, hg: 0, best: 0, items: [], keeps: [], opened: [], ops: [], gone: [] });
+const blank = () => ({ chars: [], cur: null, notes: [], ends: [], runs: 0, wins: 0, hg: 0, best: 0, items: [], keeps: [], opened: [], ops: [], edits: {}, gone: [] });
 const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}), own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
 // 這個版本不認識的選項（由較新版本的頁面存下）：暫時用預設值顯示，原值收在 later，等認識的版本讀到時還原
 const PICKS = { trait: [k => own(TRAITS, k), 'scribe'], persona: [k => own(PERSONAS, k), 'calm'], skill: [k => STARTERS.includes(k), 'read'], w: [k => own(WORLDS, k), 'own'], y: [k => own(REASONS, k), 'stray'] };
@@ -22,7 +22,7 @@ export function fixChar(c) {
   return o;
 }
 // 整理整份資料：格式不對的欄位用預設值，不認識的欄位原樣保留
-function tidy(x) { const o = { ...blank(), ...obj(x) }; for (const [k, v] of Object.entries(blank())) if (Array.isArray(v) ? !Array.isArray(o[k]) : typeof v === 'number' && !Number.isFinite(o[k])) o[k] = v; o.chars = o.chars.map(fixChar).filter(Boolean); return o; }
+function tidy(x) { const o = { ...blank(), ...obj(x) }; for (const [k, v] of Object.entries(blank())) if (Array.isArray(v) ? !Array.isArray(o[k]) : typeof v === 'number' && !Number.isFinite(o[k])) o[k] = v; o.chars = o.chars.map(fixChar).filter(Boolean); o.edits = { ...obj(o.edits), ...fitEdits(o.edits) }; return o; }
 export let meta = blank();
 try {
   const raw = localStorage.getItem(KEY);
@@ -32,16 +32,22 @@ try {
 let cloud = null, timer = null;
 export const useCloud = f => { cloud = f; };
 const write = () => { try { localStorage.setItem(KEY, JSON.stringify(meta)); } catch { /* 瀏覽器不准儲存 */ } };
-export function saveMeta() { write(); if (cloud) { clearTimeout(timer); const f = cloud; timer = setTimeout(() => f(meta), 700); } }
+export function saveMeta() { write(); if (cloud) { clearTimeout(timer); const f = cloud; timer = setTimeout(async () => { const x = await f(meta); if (x && cloud === f) merge(x); }, 700); } }
 const union = (a, b) => [...new Set([...a, ...b])];
 // 合併兩份資料：同一角色取較新的版本，刪除過的不再出現，次數取較大者
-export function merge(b) {
-  if (!b) return; b = tidy(b); const gone = union(meta.gone, b.gone).slice(-200), m = new Map();
+const newer = (a, b) => { const o = { ...b }; for (const [k, v] of Object.entries(a)) if (!o[k] || !(o[k].t > v.t)) o[k] = v; return o; }; // 每個事件只留最近一次改字
+export function join(meta, b) {
+  b = tidy(b); const gone = union(meta.gone, b.gone).slice(-200), m = new Map();
   for (const c of [...b.chars, ...meta.chars]) { const o = m.get(c.id); if (!gone.includes(c.id) && (!o || (c.t || 0) > (o.t || 0))) m.set(c.id, c); }
-  meta = { ...b, ...meta, chars: [...m.values()], cur: m.has(meta.cur) ? meta.cur : m.has(b.cur) ? b.cur : null, notes: union(meta.notes, b.notes), ends: union(meta.ends, b.ends), runs: Math.max(meta.runs, b.runs), wins: Math.max(meta.wins, b.wins), hg: Math.max(meta.hg, b.hg), best: Math.max(meta.best, b.best), items: union(meta.items, b.items), keeps: union(meta.keeps, b.keeps), opened: union(meta.opened, b.opened).slice(-40), ops: meta.ops.length ? meta.ops : b.ops, gone, last: meta.last || b.last }; write();
+  return { ...b, ...meta, edits: newer(meta.edits, b.edits), chars: [...m.values()], cur: m.has(meta.cur) ? meta.cur : m.has(b.cur) ? b.cur : null, notes: union(meta.notes, b.notes), ends: union(meta.ends, b.ends), runs: Math.max(meta.runs, b.runs), wins: Math.max(meta.wins, b.wins), hg: Math.max(meta.hg, b.hg), best: Math.max(meta.best, b.best), items: union(meta.items, b.items), keeps: union(meta.keeps, b.keeps), opened: union(meta.opened, b.opened).slice(-40), ops: meta.ops.length ? meta.ops : b.ops, gone, last: meta.last || b.last };
 }
+export function merge(b) { if (!b) return; meta = join(meta, b); write(); }
+// 記下這次冒險改過的字
+export function keepEdits(done) { const o = newer(meta.edits, fitEdits(done)); if (JSON.stringify(o) !== JSON.stringify(newer({}, meta.edits))) { meta.edits = o; saveMeta(); } }
+// 同一個瀏覽器的另一個分頁存了新資料：併入這一頁的副本，之後儲存便不會蓋掉它。另一頁登出時，這一頁也清空
+export function follow(done) { globalThis.addEventListener?.('storage', e => { try { if (e.key === KEY + '.out') { cloud = null; clearTimeout(timer); meta = blank(); } else if (e.key === KEY && e.newValue) meta = join(meta, JSON.parse(e.newValue)); else return; done(); } catch { /* 讀不懂便不理會 */ } }); }
 // 登出時清走這部裝置上的副本，避免下一位使用者看到
-export function wipe() { cloud = null; clearTimeout(timer); meta = blank(); write(); }
+export function wipe() { cloud = null; clearTimeout(timer); meta = blank(); write(); try { localStorage.setItem(KEY + '.out', Date.now()); } catch { /* 不影響遊玩 */ } }
 
 // 頭像圖片只存在這部裝置，從不上傳，登出時也會保留
 const IMG = 'slop.img';

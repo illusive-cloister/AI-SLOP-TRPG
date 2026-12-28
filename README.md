@@ -13,6 +13,7 @@
 - `test/store.mjs`、`test/rooms.mjs`（要先啟動模擬器）：壞資料、兩個分頁、新舊版本同房與惡意內容。
 - `test/weapon.mjs`：武器與赤手空拳。
 - `src/words.js`：改字。可以改的詞、接受的字、結果和效果。目前只有三個事件，所以 `src/engine.js` 的 `TRIAL` 令第一扇門必定通往它們；全部寫好後改為 `false`。`node test/words.mjs` 和 `node test/words-net.mjs`（要先啟動模擬器）驗證平手、逾時、斷線都不會自動用去字和墨。
+- `test/tabs.mjs`（要先啟動模擬器，並建置單人版）：同一帳號雙開、兩部裝置同時存檔。
 - `src/voices.js`：六種性格的預設台詞。改完文字執行 `node test/text.mjs`，檢查每組夠 10 句、沒有重複。
 - `src/engine.js`：規則。`reduce(狀態, 動作)`，沒有副作用，亂數種子在狀態裡。
 - `src/net-solo.js`、`src/net-fire.js`：單人存檔、多人連線與帳號。沒有伺服器程式，靠資料庫交易避免衝突。

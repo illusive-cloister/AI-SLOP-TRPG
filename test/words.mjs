@@ -1,6 +1,6 @@
 // 改字：平手、逾時、斷線不會自動用去字和墨；舊存檔得到兩個字；進行中的事件不受影響；第一局必定遇到
 import * as E from '../src/engine.js';
-import { WORDS, EDITS, MOMENT, GOT, BAG_MAX, EDIT_INK } from '../src/words.js';
+import { WORDS, EDITS, MOMENT, GOT, BAG_MAX, EDIT_INK, PAST, version, halve } from '../src/words.js';
 import { EVENTS, HG } from '../src/content.js';
 const ok = (n, x) => { console.log(x ? '✓' : '✗', n); if (!x) process.exitCode = 1; }, copy = x => JSON.parse(JSON.stringify(x));
 const st = { str: 40, dex: 40, int: 40, wil: 40, cha: 40 }, char = i => ({ name: 'P' + i, stats: st, trait: 'watch', persona: 'hot', skill: 'heavy' });
@@ -64,3 +64,15 @@ for (let g = 0; g < G; g++) {
 }
 ok(`${G} 局：字囊從不重複或超過 ${BAG_MAX} 個，墨滴不會變成負數`, !bad); ok(`平均每局遇到 ${(met / G).toFixed(1)} 次可以改字的事件，買字 ${bought} 次`, met / G >= 1 && bought > 20 && wins > 100);
 ok('稿的寫法', [1, 5, 10, 12, 20, 34].map(E.draftName).join() === '第一稿,第五稿,第十稿,第十二稿,第二十稿,第三十四稿');
+
+// 改寫會留下來
+const evs = Object.keys(EDITS), mine = (w = 0) => Object.fromEntries(evs.map(id => [id, { w: Object.keys(EDITS[id].to)[w], n: '舊人' + w, t: 5 }]));
+const withEd = (n, seed, eds) => { let s = E.newRoom({ code: n === 1 ? E.SOLO : 'ABCDE', seed, host: 'p0', settings: { intro: false, tutorial: false } }); for (let i = 0; i < n; i++) s = E.reduce(s, { type: 'join', id: 'p' + i, char: { ...char(i), ed: eds[i] }, now: 1 }); s = E.reduce(s, { type: 'start', id: 'p0', now: 2 }); s = all(s, { type: 'vote', i: seed % 2 }); return all(s, { type: 'ready' }); };
+ok('另一個版本有十句，每句都有版本和名字', PAST.length === 10 && PAST.every(x => x.includes('{版本}') && x.includes('{名字}')));
+ok('版本的句子完整', version(EVENTS.find(e => e.id === 'hood1').x, '捲起來', '睡着了') === '床底下，有一條尾巴正緊張地睡着了。' && version(EVENTS.find(e => e.id === 'candy2').x, '再養一天', '笑一個看看') === '還太瘦，笑一個看看。' && version(EVENTS.find(e => e.id === 'maze2').x, '被撕去', '空着') === '每一頁的結尾都空着。');
+ok('效果減半，異物和裝備改為墨滴', JSON.stringify([halve({ hpAll: 3 }), halve({ hpAll: 1, selfAll: 2 }), halve({ relic: 1, self: -1 }), halve({ selfAll: 2, ink: 4 }), halve({ equip: 1 })]) === '[{"hpAll":1},{"hpAll":1,"selfAll":1},{"ink":3,"self":-1},{"selfAll":1,"ink":2},{"ink":3}]');
+let who = {}, fine = 0, same = 0; for (let i = 0; i < 150; i++) { const s = withEd(3, i * 23 + 1, [mine(0), undefined, mine(1)]), k = s.node.o.findIndex(o => o.past), n = /舊人\d/.exec(s.node.past)[0]; who[n] = 1; if (k === s.node.o.length - 1 && !/[{}]/.test(s.node.past)) fine++; let a = E.reduce(s, { type: 'away', id: 'p1', who: 'p0', val: true, now: 9 }); a = E.reduce(a, { type: 'join', id: 'p0', char: { ...char(0), ed: mine(2) }, now: 10 }); if (a.node.past === s.node.past) same++; const e = all(s, { type: 'vote', i: k }); if (e.phase === 'result' && e.words.length === 2 && e.ink >= s.ink && !e.done) fine++; }
+ok('從全隊的收藏隨機抽一個版本，走進去不用字和墨', Object.keys(who).length === 2 && fine === 300); ok('斷線重連後版本不變', same === 150);
+{ const s = toEvent(2, 6), w = fit(s), e = word(word(s, 'p1', w), 'p0', w), id = s.node.id; ok('同一局不會出現；記下提出的人', !s.node.past && e.done[id].w === w && e.done[id].n === 'P1'); e.phase = 'end'; const n = E.reduce(e, { type: 'again', id: 'p0', now: 3e4 }); ok('再來一局時，全隊都帶着剛才的改法', n.players.every(p => p.ed[id].w === w)); }
+ok('壞資料不會被帶進房間', JSON.stringify(E.fitEdits({ hood1: { w: 'constructor', n: 'x' }, candy2: { w: '笑', n: '<b>一二三四五六七八九十甲乙' }, maze2: 5, zzz: { w: '睡' } })).length < 90 && E.fitEdits(null) && Object.keys(E.fitEdits({ hood1: { w: 'constructor' }, zzz: 1 })).length === 0);
+{ let s = toEvent(2, 6); s = E.reduce(s, { type: 'join', id: 'p0', char: char(0), tab: 'aaa', now: 5 }); const b = E.reduce(s, { type: 'join', id: 'p0', char: char(0), tab: 'bbb', now: 6 }); ok('雙開：舊的一處操作無效，也不能令人離隊；改回後才有效', b.players[0].tab === 'bbb' && !E.reduce(b, { type: 'vote', id: 'p0', i: 0, tab: 'aaa', now: 7 }) && !E.reduce(b, { type: 'leave', id: 'p0', tab: 'aaa', now: 7 }) && !!E.reduce(b, { type: 'vote', id: 'p0', i: 0, tab: 'bbb', now: 7 }) && !!E.reduce(E.reduce(b, { type: 'seat', id: 'p0', tab: 'aaa', now: 8 }), { type: 'vote', id: 'p0', i: 0, tab: 'aaa', now: 9 })); }

@@ -76,3 +76,4 @@ em{font-style:normal}h4{font-size:14px;margin:14px 0 4px;border-bottom:2px solid
 .got>div{display:flex;gap:12px;align-items:center;margin-bottom:8px}.got .tile{width:44px;height:44px;font-size:23px;background:var(--bg)}
 @media(prefers-reduced-motion:no-preference){.wet.fresh{animation:wet .7s ease-out both}@keyframes wet{from{background:var(--ink);color:var(--bg)}}}
 .brand{white-space:nowrap}.brand small{margin-inline-start:8px;font-weight:400;color:var(--dim)}.made{border-top:2px solid var(--ink);padding-top:8px;margin-top:14px;width:fit-content}
+.past{border-inline-start:6px solid #ffcc00;padding-inline-start:14px;margin:14px 0}
