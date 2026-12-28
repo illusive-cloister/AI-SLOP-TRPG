@@ -152,8 +152,8 @@ export const CORS = {
   hidden: { n: '匿名投票', d: '投票結束之前，看不見任何人選了甚麼。', humans: 2, no: ['minority'] }
 };
 
-// 裝備：每人每個部位一件。sk 是裝備附帶的技能
-export const SLOTS = { hand: '手持', head: '頭面', body: '衣着', feet: '鞋履', charm: '飾物' };
+// 武器與裝備：每人每類一件。k 是 hand 的便是武器，每件武器都有自己的戰鬥技能（sk）
+export const SLOTS = { hand: '武器', head: '頭面', body: '衣着', feet: '鞋履', charm: '飾物' };
 export const EQUIP = {
   axe: { n: '獵人的斧頭', k: 'hand', d: '體魄 +5', st: { str: 5 }, sk: 'cleave',
     x: '木柄上刻滿了「正」字，記着牠被砍中的次數。最後一筆只寫了一半。' },
@@ -242,7 +242,7 @@ export const SKILLS = {
   ward: { n: '防守', st: 'wil', base: 1, d: '全隊下一次受到的傷害 −2。', guard: 2, x: '站在前面。有時候，這已經是全部的劇情。' },
   heavy: { n: '重擊', st: 'str', d: '造成 6 點傷害。', dmg: 6, x: '把所有的猶豫都掄出去。' },
   dash: { n: '疾步', st: 'dex', d: '造成 3 點傷害，並躲開敵人的下一次攻擊。', dmg: 3, dodge: 1, x: '踩着字與字之間的空隙。它低頭時，你已經在下一行。' },
-  read: { n: '看破', st: 'int', d: '造成 2 點傷害，找出弱點，之後全隊傷害 +1（最多 +3）。', dmg: 2, expose: 1, x: '每個角色都有一處，是作者寫得心虛的地方。' },
+  read: { n: '看破', st: 'int', d: '造成 2 點傷害，找出弱點，之後全隊傷害 +1（最多 +3）。', dmg: 2, expose: 1, know: 1, x: '每個角色都有一處，是作者寫得心虛的地方。' },
   talk: { n: '勸說', st: 'cha', d: '造成 2 點傷害，敵人下一次攻擊 −2。', dmg: 2, soften: 2, x: '「你也不想這樣的，對吧？」它停了一下。它真的想了一下。' },
   calm: { n: '定神', st: 'wil', d: '全隊恢復 2 點自我。', calm: 2, x: '一起念一遍自己的名字。慢慢念，不要漏字。' },
   copy: { n: '謄寫', st: 'int', d: '造成 3 點傷害，隊伍得 2 滴墨。', dmg: 3, ink: 2, x: '把它的動作抄下來，再替它寫錯一個字。' },
@@ -252,16 +252,19 @@ export const SKILLS = {
   allin: { n: '孤注一擲', st: 'dex', d: '造成 9 點傷害；失敗時自己失去 2 點生命。', dmg: 9, cost: 2, x: '硬幣在半空轉了很久。你忽然發現它兩面都沒有圖案。' },
   spoil: { n: '劇透', st: 'int', d: '造成 3 點傷害，並製造 1 點破綻。', dmg: 3, expose: 1, x: '「我看過這本，你在第三章就死了。」它的動作明顯慢了下來。' },
   deja: { n: '似曾相識', st: 'int', d: '造成 2 點傷害，製造 1 點破綻，全隊下一次受到的傷害 −1。', dmg: 2, expose: 1, guard: 1, x: '「它接下來會往左。」迴觀沒有解釋她怎麼知道。' },
-  cleave: { n: '劈開', st: 'str', d: '造成 6 點傷害。', dmg: 6, x: '斧頭比你更清楚該落在哪裡。' },
+  cleave: { n: '劈開', st: 'str', d: '造成 6 點傷害，失敗仍有 2 點。', dmg: 6, miss: 2, x: '斧頭比你更清楚該落在哪裡。' },
   brow: { n: '點睛', st: 'dex', d: '造成 4 點傷害，敵人下一次攻擊 −1。', dmg: 4, soften: 1, x: '替它畫上眼睛。它第一次看清楚自己，愣住了。' },
   gloss: { n: '批註', st: 'int', d: '造成 4 點傷害，並製造 1 點破綻。', dmg: 4, expose: 1, x: '在它身旁寫上「此處存疑」。它也開始懷疑自己。' },
   toll: { n: '無聲之鈴', st: 'cha', d: '造成 4 點傷害，全隊下一次受到的傷害 −1。', dmg: 4, guard: 1, x: '沒有響。但它轉過頭去，看了很久。' },
   unburn: { n: '倒燃', st: 'wil', d: '造成 4 點傷害，全隊恢復 1 點自我。', dmg: 4, calm: 1, x: '把已經燒掉的東西，一點一點地還回來，包括疼痛。' },
-  knock: { n: '敲骨', st: 'dex', d: '造成 4 點傷害。', dmg: 4, x: '咚，咚。請問，裡面還有人嗎？' },
-  sever: { n: '斷髮', st: 'dex', d: '造成 5 點傷害。', dmg: 5, x: '一刀下去，斷的是它與這個故事的關係。' }
+  knock: { n: '敲骨', st: 'dex', d: '造成 4 點傷害，並找出敵人的弱點。', dmg: 4, know: 1, x: '咚，咚。請問，裡面還有人嗎？' },
+  sever: { n: '斷髮', st: 'dex', d: '造成 5 點傷害，自己恢復 1 點生命。', dmg: 5, drain: 1, x: '一刀下去，斷的是它與這個故事的關係。' },
+  fist: { n: '赤手空拳', st: 'best', d: '造成 3 點傷害，失敗仍有 1 點；成功時敵人下一次攻擊 −1。', dmg: 3, miss: 1, soften: 1, x: '兩手空空。所以抓得住它的手腕。' }
 };
 export const STARTERS = ['heavy', 'dash', 'read', 'talk', 'calm'];
 // 每個出身的專屬技能
+// 沒有武器時的招式。內置角色可以用 bare 指定自己的一招
+export const BARE = 'fist';
 export const TRAIT_SKILL = { scribe: 'copy', watch: 'vigil', liar: 'bluff', healer: 'stitch', gambler: 'allin', reader: 'spoil' };
 
 // 分岔路口：選了才知道會遇上甚麼。pace 是這條路走得多快
@@ -453,7 +456,7 @@ export const BOSSES = {
 // 迴觀
 export const HG = {
   id: 'huiguan', name: '迴觀', intro: '白髮的少女。她說她只是順路。', ai: true, color: 0, trait: 'reader', persona: 'hg',
-  stats: { str: 20, dex: 40, int: 55, wil: 50, cha: 35 }, skill: 'deja'
+  stats: { str: 20, dex: 40, int: 55, wil: 50, cha: 35 }, skill: 'deja', bare: null // 赤手空拳的招式未定，暫時沒有
 };
 export const HG_LINES = {
   ok: [
