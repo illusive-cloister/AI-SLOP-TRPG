@@ -1,0 +1,21 @@
+// 出身：句子和選項屬於同一位真人；由那個人執行；迴觀不使用；重連不變；並量度出現的次數
+import * as E from '../src/engine.js'; import { SEE, WAY, GLANCE } from '../src/origins.js'; import { EVENTS, HG, TRAITS } from '../src/content.js';
+const ok = (n, x) => { console.log(x ? '✓' : '✗', n); if (!x) process.exitCode = 1; }, copy = x => JSON.parse(JSON.stringify(x)), T = Object.keys(TRAITS), st = { str: 40, dex: 40, int: 40, wil: 40, cha: 40 };
+const start = (n, seed, tr) => { let s = E.newRoom({ code: n === 1 ? E.SOLO : 'ABCDE', seed, host: 'p0', settings: { intro: false, tutorial: false } }); for (let i = 0; i < n; i++) s = E.reduce(s, { type: 'join', id: 'p' + i, char: { name: '名' + i, stats: st, trait: tr[i], persona: 'hot', skill: 'heavy' }, now: 1 }); return E.reduce(s, { type: 'start', id: 'p0', now: 2 }); };
+let r = 11; const R = m => { r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff; return (r >> 8) % m; };
+let bad = [], ways = 0, sees = 0, gl = 0, ev = 0, six = 0, hurt = 0, games = 0, again = 0; const solo = {}, soloN = {}, twice = [];
+for (let g = 0; g < 900; g++) { const n = g % 3 ? 1 : 2 + g % 9 / 3, tr = Array.from({ length: 4 }, (_, i) => T[((g / 3 | 0) + i * 2) % 6]); let s = start(n, g * 991 + 7, tr), now = 10, c = 0, mine = 0; const gls = {}; games++;
+  while (s.phase !== 'end') { if (++c > 3000) throw Error('卡住'); const pid = s.pid, nd = s.node; for (const p of s.players) if (!p.down) { p.hp = Math.max(p.hp, 12); p.self = Math.max(p.self, 12); }
+    if (s.phase === 'vote' && nd.type === 'event') { ev++; if (SEE[nd.id]) six++; const k = nd.o.findIndex(o => o.who), w = k >= 0 && nd.o[k], who = nd.see && s.players.find(p => p.id === nd.see.id);
+      if (nd.see) { sees++; if (!who || who.ai || /[{}]/.test(nd.see.x)) bad.push('句子'); if (!SEE[nd.id]) { gl++; if (gls[s.layer]) bad.push('同一稿兩句通用句'); gls[s.layer] = 1; } }
+      if (w) { ways++; mine++; if (w.who !== nd.see.id || w.t !== WAY[nd.id][who.trait].t) bad.push('選項與句子不同人'); if (nd.trap === k) bad.push('被動手腳');
+        const hs = s.players.filter(p => !p.ai), others = hs.filter(p => p.id !== w.who); let t = copy(s); for (const p of t.players) Object.assign(p, { hand: null, head: null, body: null, feet: null, charm: null }); for (const p of [...others, who]) t = E.reduce(t, { type: 'vote', id: p.id, i: k, now }) || t; if (t.phase !== 'result' || t.node.actor !== w.who || t.node.x !== w.ok || t.node.roll) bad.push('執行者'); else for (const kk of ['hp', 'self']) if (w.okf[kk] < 0) { const d = t.players.find(p => p.id === w.who)[kk] - s.players.find(p => p.id === w.who)[kk]; if (d < 0 || w.okf[kk + 'All'] || (w.okf.relic && d >= 0 && t.relics.length > s.relics.length)) hurt++; else bad.push('代價沒有落在那個人身上'); }
+        if (n > 1) { let a = E.reduce(s, { type: 'away', id: others[0].id, who: w.who, val: true, now }); a = a && E.reduce(a, { type: 'away', id: others[0].id, who: w.who, val: false, now }); if (a && a.pid === s.pid && JSON.stringify(a.node) === JSON.stringify(nd)) again++; } } }
+    else if (nd.see) bad.push('不應出現');
+    for (const p of s.players.filter(p => !p.ai)) { if (s.pid !== pid) break; const a = s.phase === 'vote' ? { type: 'vote', i: nd.type === 'cross' ? 0 : R(nd.o.length) } : s.phase === 'combat' ? { type: 'act', act: p.down ? 'whisper' : 'hit' } : s.phase === 'pick' ? { type: 'pick', i: R(2) } : { type: 'ready' }; s = E.reduce(s, { ...a, id: p.id, now: ++now }) || s; } }
+  if (n === 1) { solo[tr[0]] = (solo[tr[0]] || 0) + mine; soloN[tr[0]] = (soloN[tr[0]] || 0) + 1; if (mine) twice.push(1); } }
+ok(`${games} 局：句子、選項、執行者全部正確`, !bad.length); if (bad.length) console.log([...new Set(bad)]);
+ok(`代價落在執行者身上（${hurt} 次），離線再回來後不變（${again} 次）`, hurt > 50 && again > 10);
+console.log(`每局 ${(ev / games).toFixed(1)} 個事件，其中試做的 ${(six / games).toFixed(1)} 個；留意到的事 ${(sees / games).toFixed(1)} 句（通用 ${(gl / games).toFixed(1)}）；出身選項 ${(ways / games).toFixed(2)} 個`);
+console.log('單人每局見到自己出身的選項：', Object.fromEntries(T.map(k => [TRAITS[k].n, +(solo[k] / soloN[k]).toFixed(2)])), `最少一次的局 ${(twice.length / Object.values(soloN).reduce((a, b) => a + b) * 100).toFixed(0)}%`);
+const only = start(1, 5, ['liar']); only.players[0].away = true; ok('墨不足時不出現要付墨的選項', Object.values(WAY).flatMap(w => Object.values(w)).filter(w => w.okf.ink < 0).length === 3);

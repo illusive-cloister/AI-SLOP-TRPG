@@ -2,9 +2,10 @@
 // 狀態是純資料，亂數種子也在裡面，所以每個人的畫面必定一致。
 import { STATS, TRAITS, PERSONAS, STORIES, EVENTS, MUTS, CORS, SLOTS, EQUIP, RELICS, SKILLS, STARTERS, TRAIT_SKILL, BARE, PATHS, PACE, NARR, ENEMIES, BOSSES, HG, HG_LINES, HG_REST, HG_REST_SOLO, PROLOGUE, TIP_FIGHT, NOTES, NOTES_SOLO, NOTE_KEY } from './content.js';
 import { WORDS, BAG_MAX, EDIT_INK, WORD_COST, EDITS, MOMENT, GOT, PAST, version, halve } from './words.js';
+import { SEE, WAY, GLANCE } from './origins.js';
 import { REASONS, ENTER, clean, fitTale, taleOf, temptNode } from './tales.js';
 
-export const VER = 6; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
+export const VER = 7; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
 export const LAYERS = 5, GOAL = 5; // GOAL：走完一稿需要的探索步數
 export const STAT_MIN = 15, STAT_MAX = 60, STAT_SUM = 200, STAT_CAP = 90;
 export const DIFFS = {
@@ -101,6 +102,13 @@ function pastVersion(s, node) {
   const m = { 版本: version(node.x, node.edit, e.a), 名字: n };
   node.past = fresh(s, 'past', PAST).replace(/\{(版本|名字)\}/g, (_, k) => m[k]).replace('。』，', '』，');
   node.o.push({ t: '走進那個版本', tend: 'r', ok: e.ok, okf: halve(e.fx), past: true });
+}
+// 出身：隊中一位真人角色留意到的事，以及只有這種出身才有的做法。做法由那個角色執行；留意到的事必定來自同一個人，作為預兆
+function originView(s, node) {
+  const ps = s.players.filter(p => !p.ai && !p.away && !p.down); if (!ps.length) return;
+  const way = p => { const w = (WAY[node.id] || {})[p.trait]; return w && s.ink + Math.min(0, w.okf.ink || 0) >= 0 ? w : null; }, able = ps.filter(way), p = pick(s, able.length ? able : ps); let x;
+  if (SEE[node.id]) x = SEE[node.id][p.trait]; else { if (s.glanceL === s.layer) return; s.glanceL = s.layer; x = fresh(s, 'glance-' + p.trait, GLANCE[p.trait]); } // 通用句每稿最多一次
+  node.see = { id: p.id, x: x.split('{名字}').join(p.name) }; if (able.length) node.o.push({ ...way(p), who: p.id });
 }
 // 改字的條件：過半數在線的真人同意。平手、逾時或有人離線都不會自動用去字和墨
 export const canEdit = (s, w) => (s.words || []).includes(w) && s.ink >= EDIT_INK;
@@ -286,7 +294,8 @@ function openEvent(s, now) {
   let pool = EVENTS.filter(e => e.s === s.story && !s.used.includes(e.id));
   if (!pool.length) pool = EVENTS.filter(e => e.s === s.story);
   const ed = pool.filter(e => EDITS[e.id]); // 可以改字的事件先出現
-  const e = pick(s, TRIAL && ed.length ? ed : pool); s.used.push(e.id);
+  const own = pool.filter(e => s.players.some(p => !p.ai && !p.away && !p.down && (WAY[e.id] || {})[p.trait])); // 其次是隊中出身用得着的事件
+  const e = pick(s, TRIAL && ed.length ? ed : own.length ? own : pool); s.used.push(e.id);
   const m = MUTS[s.mut], o = e.o.map(x => ({ ...x }));
   o.push({ ...m.ex[s.exN++ % m.ex.length], mutx: true });
   const node = { type: 'event', id: e.id, n: e.n, x: e.x, at: fill(s, fresh(s, 'at' + s.mut, m.at)), o };
@@ -301,6 +310,7 @@ function openEvent(s, now) {
     }
   }
   if (node.edit) pastVersion(s, node); // 在口供不一之後加入，不會被動手腳
+  originView(s, node);
   openVote(s, node, now);
 }
 function openPath(s, now) {
@@ -477,7 +487,7 @@ function resolveVote(s, now) {
     if (!roll.good && hasCor(s, 'bleed')) { const d = hurt(s, actor, 'self', 1, out); if (d) out.push(`墨蝕：${actor.name} 自我 −${d}`); }
     sayer = say(s, actor, actor.down ? 'down' : roll.k === 'crit' ? 'crit' : roll.good ? 'ok' : 'no');
   } else {
-    actor = s.players.find(p => ids.includes(p.id) && !p.down) || standing(s)[0]; text = o.ok; if (o.tend) s.tend[o.tend]++;
+    actor = (o.who && s.players.find(p => p.id === o.who && !p.down)) || s.players.find(p => ids.includes(p.id) && !p.down) || standing(s)[0]; text = o.ok; if (o.tend) s.tend[o.tend]++;
     if (o.word) { s.words = s.words.filter(x => x !== o.word); s.ink -= EDIT_INK; s.done = { ...s.done, [nd.id]: { w: o.word, n: o.by, t: now } }; out.push(`用去「${o.word}」和 ${EDIT_INK} 滴墨`); }
     apply(s, o.okf, actor, out);
   }
