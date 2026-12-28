@@ -12,7 +12,6 @@
           "$x": { ".validate": false }
         },
         "p": { "$uid": { ".validate": "$uid === auth.uid && newData.isBoolean()" } },
-        "a": { "$uid": { ".validate": "$uid === auth.uid && newData.isString() && newData.val().length < 30000" } },
         "c": { "$id": {
           ".validate": "newData.hasChildren(['u','n','x','t']) && newData.child('u').val() === auth.uid",
           "u": { ".validate": "newData.isString()" },
@@ -30,7 +29,7 @@
         ".write": "auth != null && auth.uid === $uid",
         ".validate": "newData.hasChildren(['t','j'])",
         "t": { ".validate": "newData.isNumber()" },
-        "j": { ".validate": "newData.isString() && newData.val().length < 600000" },
+        "j": { ".validate": "newData.isString() && newData.val().length < 60000" },
         "$x": { ".validate": false }
       }
     }

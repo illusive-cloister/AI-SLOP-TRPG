@@ -48,14 +48,13 @@ export async function openRoom(code, cb) {
   if (!(await get(ref(db, `${base}/s`))).exists()) throw new Error('找不到這個房號。請核對一次，或請房主重新開房。');
   const offs = []; let state = null, present = {}, gone = {}, tick, closed = false;
   const me = ref(db, `${base}/p/${uid}`);
-  const net = { uid, code, now, avatars: {},
+  const net = { uid, code, now,
     async dispatch(a) {
       if (closed) return false;
       const r = await runTransaction(ref(db, `${base}/s`), cur => { if (!cur) return cur; const n = reduce(JSON.parse(cur.j), { id: uid, ...a, now: now() }); return n ? pack(n) : undefined; }, { applyLocally: false });
       return r.committed;
     },
     chat(n, x) { return push(ref(db, `${base}/c`), { u: uid, n: n.slice(0, 12), x: x.slice(0, 200), t: now() }); },
-    setAvatar(x) { return x ? set(ref(db, `${base}/a/${uid}`), x) : remove(ref(db, `${base}/a/${uid}`)); },
     async leave() {
       const last = !state || state.players.filter(p => !p.ai && !p.away && p.id !== uid).length === 0;
       await net.dispatch({ type: 'leave' }); closed = true; clearInterval(tick); offs.forEach(f => f());
@@ -65,7 +64,6 @@ export async function openRoom(code, cb) {
   offs.push(onValue(ref(db, '.info/connected'), x => { cb.online(!!x.val()); if (x.val()) onDisconnect(me).remove().then(() => { if (!closed) set(me, true); }); }));
   offs.push(onValue(ref(db, `${base}/s`), x => { if (!x.exists()) { if (!closed) cb.gone(); return; } state = JSON.parse(x.val().j); cb.state(state); }));
   offs.push(onValue(ref(db, `${base}/p`), x => { present = x.val() || {}; cb.present(present); }));
-  offs.push(onValue(ref(db, `${base}/a`), x => { net.avatars = x.val() || {}; cb.avatars(); }));
   offs.push(onChildAdded(query(ref(db, `${base}/c`), limitToLast(60)), x => cb.chat(x.val())));
   // 每秒檢查：時間到便推進；有人斷線超過 8 秒便由系統代行。由排最前的在線玩家負責，其他人稍後補上。
   let busy = false;

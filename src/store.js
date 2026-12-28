@@ -16,3 +16,9 @@ export function merge(b) {
 }
 // 登出時清走這部裝置上的副本，避免下一位使用者看到
 export function wipe() { cloud = null; clearTimeout(timer); meta = blank(); write(); }
+
+// 頭像圖片只存在這部裝置，從不上傳，登出時也會保留
+const IMG = 'slop.img';
+export let imgs = {};
+try { imgs = JSON.parse(localStorage.getItem(IMG) || '{}') || {}; } catch { /* 沒有圖片 */ }
+export function setImg(id, x) { if (x) imgs[id] = x; else delete imgs[id]; try { localStorage.setItem(IMG, JSON.stringify(imgs)); return true; } catch { return false; } }

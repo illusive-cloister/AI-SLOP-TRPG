@@ -70,7 +70,7 @@ export function validStats(st) {
 }
 function makePlayer(id, c) {
   const lines = {}; for (const k of ['ok', 'crit', 'no', 'hurt', 'down', 'win']) { const t = clean(c.lines && c.lines[k], 40); if (t) lines[k] = t; }
-  return { id, name: clean(c.name, 12) || '無名氏', color: Math.abs(c.color | 0) % 6, stats: { ...c.stats }, trait: TRAITS[c.trait] ? c.trait : 'scribe', persona: PERSONAS[c.persona] || c.persona === 'hg' ? c.persona : 'calm', lines,
+  return { id, cid: clean(c.cid, 24), name: clean(c.name, 12) || '無名氏', color: Math.abs(c.color | 0) % 6, stats: { ...c.stats }, trait: TRAITS[c.trait] ? c.trait : 'scribe', persona: PERSONAS[c.persona] || c.persona === 'hg' ? c.persona : 'calm', lines,
     ai: !!c.ai, away: false, down: false, scar: 0, hand: null, wear: null, fresh: true, saved: false, hp: 0, self: 0 };
 }
 
