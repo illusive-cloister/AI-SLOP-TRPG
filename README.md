@@ -12,7 +12,7 @@
 - `src/scrub.js`：清理從網絡收到的房間資料。
 - `test/store.mjs`、`test/rooms.mjs`（要先啟動模擬器）：壞資料、兩個分頁、新舊版本同房與惡意內容。
 - `test/weapon.mjs`：武器與赤手空拳。
-- `src/words.js`：改字。可以改的詞、接受的字、結果和效果。目前只有三個事件，所以 `src/engine.js` 的 `TRIAL` 令第一扇門必定通往它們；全部寫好後改為 `false`。`node test/words.mjs` 和 `node test/words-net.mjs`（要先啟動模擬器）驗證平手、逾時、斷線都不會自動用去字和墨。
+- `src/words.js`：改字。可以改的詞、接受的字、結果和效果。每個事件都要有三個字的改法。`node test/words.mjs` 和 `node test/words-net.mjs`（要先啟動模擬器）驗證平手、逾時、斷線都不會自動用去字和墨。
 - `test/tabs.mjs`（要先啟動模擬器，並建置單人版）：同一帳號雙開、兩部裝置同時存檔。
 - `src/wrap.js`：中文換行，自動套用到所有畫面，寫文字時不用理會。`node test/wrap.mjs` 檢查全部文字；`node test/lines.mjs`（先建置單人版）用三種闊度走遍各畫面，並在每個輸入欄試惡意內容。
 - `src/looks.js`：外貌的欄位、選項，以及旁人提到外貌的句子。存檔存的是選項文字，欄位編號不可改（日後紙娃娃也用它）。
@@ -21,6 +21,8 @@
 - `src/origins.js`：不同出身留意到的事，以及出身獨有的選項。`node test/origins.mjs` 檢查執行者並量度出現次數。
 - `src/stand.js`：玩家上傳的立繪。負責縮小、保留透明、存在裝置（IndexedDB）和顯示。測試是 `node test/stand.mjs`。
 - `src/pack.js`、`src/dict.js`：房間資料的壓縮格式。`dict.js` 一個字也不可改。多人立繪與資料庫規則的測試是 `node test/net-stand.mjs`，需要模擬器。
+- `src/stories/`：新故事，一個檔案一個故事，包括事件、改字、專屬做法、碎片、託付和插圖。加故事時加一個檔案，再在 `index.js` 加一行，並把 `engine.js` 的 `VER` 加一。
+- `src/seep.js`：角色原本的世界在途中重提的句子，每種世界十句。
 - `src/shards.js`：碎片、跨頁和跨層任務的文字、標籤與圖示。新增一種碎片只需要改這個檔案：`MOTIFS` 加一項、最少兩個故事貼標籤、`BORROW` 和 `PASS` 各十句。新增故事時，`TAGS`、`TRACE`、`CARRY` 都要有。`node test/shards.mjs` 會檢查有沒有漏。
 - `src/slip.js`：旁白說錯了的文字。測試是 `node test/slip.mjs`。
 - `test/coverage.mjs`：覆蓋檢查。列出每個可捏的選項有多少句文字、多少個事件用到、一局平均被提到幾次。**每次增加內容或可捏的選項都要跑一次**；新增角色欄位而沒有登記會報錯。未達標準便不通過，不可上線；標準寫在該檔的 `min` 和 `LOOK_MIN`，放寬要寫明原因。

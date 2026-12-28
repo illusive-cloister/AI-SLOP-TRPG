@@ -1,6 +1,6 @@
 // 覆蓋檢查：每個可捏的選項有多少句文字、多少個事件用到、一局平均被提到幾次。每次增加內容都要跑一次。
 // 用法：node test/coverage.mjs [局數]。角色多了新欄位而沒有在這裡登記，會直接報錯；有選項從來沒有被提到，也會報錯。
-import * as E from '../src/engine.js'; import * as C from '../src/content.js'; import * as Q from '../src/tales.js'; import * as O from '../src/origins.js'; import * as L from '../src/looks.js'; import { WAYS } from '../src/ways.js';
+import * as E from '../src/engine.js'; import * as C from '../src/content.js'; import * as Q from '../src/tales.js'; import * as O from '../src/origins.js'; import * as L from '../src/looks.js'; import { WAYS } from '../src/ways.js'; import { SEEP } from '../src/seep.js';
 const N = +process.argv[2] || 240, len = x => Object.values(x).flat().length, ev = f => C.EVENTS.filter(f).length;
 // opts 選項；lines 句數；events 用到它的事件數；hit(node, p, s) 這一幕有沒有因為 p 的這個選項而出現文字
 const way = f => Object.values(WAYS).flat().filter(w => w.c.split('|').some(f)).length, wayEv = f => Object.values(WAYS).filter(a => a.some(w => w.c.split('|').some(f))).length;
@@ -9,7 +9,7 @@ const KINDS = {
   trait: { n: '出身', opts: Object.keys(C.TRAITS), name: k => C.TRAITS[k].n, lines: k => O.GLANCE[k].length + Object.values(O.SEE).length + Object.values(O.WAY).filter(w => w[k]).length + way(c => c === 'trait:' + k), events: k => ev(e => (O.WAY[e.id] || {})[k]) + wayEv(c => c === 'trait:' + k), min: [18, 3, 1.5], hit: (nd, p) => nd.see && nd.see.id === p.id && nd.see.k === 'trait' },
   persona: { n: '性格', opts: Object.keys(C.PERSONAS), name: k => C.PERSONAS[k].n, lines: k => len(C.PERSONAS[k].l), events: () => '全部', min: [60, 0, 5], hit: (nd, p) => (nd.say && nd.say.id === p.id) || (nd.feed || []).some(f => f.say && f.say.id === p.id) },
   skill: { n: '起始技能', opts: C.STARTERS, name: k => C.SKILLS[k].n, lines: k => way(c => c === 'skill:' + k) * 3, events: k => wayEv(c => c === 'skill:' + k), min: [6, 2, 0.2], why: '技能只有獨有的做法，沒有通用句；戰鬥中的使用不計', hit: (nd, p) => (nd.o || []).some(o => o.by === 'skill' && o.who === p.id && o.bn === C.SKILLS[p.skill].n) },
-  world: { n: '角色的世界', opts: Object.keys(Q.WORLDS), name: k => Q.WORLDS[k].n, get: p => p.tale.w, lines: k => ['x', 's', 'w'].filter(f => Q.WORLDS[k][f]).length, events: () => 0, min: [3, 0, 1], why: '世界目前只有開場和誘惑兩處文字，途中重提裂口的句子未寫', hit: (nd, p) => nd.type === 'open' || (nd.type === 'tempt' && nd.t.includes(p.id)) },
+  world: { n: '角色的世界', opts: Object.keys(Q.WORLDS), name: k => Q.WORLDS[k].n, get: p => p.tale.w, lines: k => ['x', 's', 'w'].filter(f => Q.WORLDS[k][f]).length + SEEP[k].length, events: () => 0, min: [13, 0, 4], why: '世界是背景，不屬於任何一個事件', hit: (nd, p) => (nd.seep && nd.seep.id === p.id) || nd.type === 'open' || (nd.type === 'tempt' && nd.t.includes(p.id)) },
   reason: { n: '走進去的原因', opts: Object.keys(Q.REASONS), name: k => Q.REASONS[k].n, get: p => p.tale.y, lines: k => Q.REASONS[k].clue.length + 1 + Q.REASONS[k].t.o.length + Q.REASONS[k].end.o.length, events: () => 1, min: [8, 1, 3], hit: (nd, p) => nd.type === 'open' || nd.type === 'choice' || !!(nd.clue && nd.clue[p.id] !== undefined) || (nd.type === 'tempt' && nd.t.includes(p.id)) },
   facts: { n: '不會說錯的三件事', opts: ['filled'], name: () => '有填寫', get: () => 'filled', lines: () => 30, events: () => 0, min: [10, 0, 0.5], hit: (nd, p) => nd.type === 'slip' && nd.who === p.id }
 };

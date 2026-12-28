@@ -1,6 +1,7 @@
 // 碎片、跨頁和跨層任務的全部文字與標籤。引擎和畫面只讀這裡的資料表，不寫死任何一種意象。
 // 加一種新意象：在 MOTIFS 加一項（名稱、聲音、圖示路徑）、替最少兩個故事貼標籤、BORROW 和 PASS 各寫十句。test/shards.mjs 會檢查有沒有漏
 // MOTIFS：意象。每個故事貼一至兩個；新故事只要貼上標籤和寫好 TRACE、CARRY，便能接上所有舊故事
+import { mergeInto } from './stories/index.js';
 export const MOTIFS = { // n 名稱、hint 選之前聽見的聲音、i 圖示（24×24 的 SVG 路徑，只用三角形和方形）
   sea: { n: '海', hint: '潮聲', i: 'M1 13l5.5-7 5.5 7 5.5-7L23 13zM1 21l5.5-6 5.5 6 5.5-6 5.5 6z' },
   glass: { n: '鏡', hint: '一閃一閃的反光', i: 'M12 1l8 11-8 11-8-11zM12 6l-4.4 6H12z' },
@@ -123,6 +124,16 @@ export const ERRAND_WAYS = { maze: [
   ['trait:watch', '{名字}留意到，潮水每漲一次，都比上一次慢一點。', '守到天黑，讓它連夜裡的海也看一遍', 'm', '夜裡的海沒有甚麼好看，只有聲音。紙角看得很專心。', { selfAll: 4, prog: -1 }]
 ] };
 
+// 新故事的標籤、痕跡、做法和託付，連同原有故事的六件託付，都在 src/stories/
+for (const [o, k] of [[TAGS, 'TAGS'], [TRACE, 'TRACE'], [CARRY, 'CARRY'], [ERRANDS, 'ERRANDS']]) mergeInto(o, k);
+// 用獨有做法完成託付時的紀念品（Claude 補寫，九火未審閱）
+const OWN = {
+  raksha: ['摺在手帕裡的煤屑', '手帕是黑的，只有摺痕是白的。'], hood: ['一小截門框', '量過了，剛好是一個孩子加一個籃子的高度。'], candy: ['眼鏡盒', '裡面沒有眼鏡。盒底寫着：看清楚了，謝謝。'],
+  mermaid: ['貝殼上的一道綠紋', '用指甲刮不掉。下雨前，顏色會深一點。'], snow: ['濕過的布包', '晾乾之後，仍然比別的布涼一點。'], skin: ['一小包海鹽', '嚐起來像眼淚，不過高興得多。'], bird: ['一片刻着「二」的薄石', '它不急着用。'],
+  perseus: ['一片很小的蛇鱗', '對着光轉一轉，裡面有一片葉子。'], rapunzel: ['打了結的金線', '結打得很緊。數一數，剛好是一片海的長度。'], seven: ['蘋果核', '裡面有七粒種子。多數了一次，仍然是七粒。'], sirens: ['歌譜的下半頁', '只有一個音符，寫得很大，後面是休止符。']
+};
+for (const [k, e] of Object.entries(ERRANDS)) { if (OWN[k]) e.own = { k: OWN[k][0], d: OWN[k][1] }; if (e.ways) ERRAND_WAYS[k] = e.ways; }
+
 /* ---------- 由上面的資料表推算，加新內容時不用改 ---------- */
 export const SHARD_MAX = 2, SHARD_COST = 5;
 export const storiesOf = m => Object.keys(TAGS).filter(k => TAGS[k].includes(m));
@@ -130,6 +141,6 @@ export const isMotif = m => Object.hasOwn(MOTIFS, m) && Object.hasOwn(BORROW, m)
 export const errandOf = k => (typeof k === 'string' && Object.hasOwn(ERRANDS, k) ? ERRANDS[k] : null);
 const E_ID = 'errand-'; // 任務一幕的編號，例如 errand-maze
 export const errandId = k => E_ID + k;
-export const ERRAND_WAY = Object.fromEntries(Object.entries(ERRAND_WAYS).map(([k, a]) => [E_ID + k, a.map(([c, see, t, tend, ok, okf]) => ({ c, see, t, tend, ok, okf }))]));
+export const ERRAND_WAY = Object.fromEntries(Object.entries(ERRAND_WAYS).map(([k, a]) => [E_ID + k, a.map(x => { if (!Array.isArray(x)) return x; const [c, see, t, tend, ok, okf] = x; return { c, see, t, tend, ok, okf }; })]));
 // 紀念品。編號是「任務＋第幾個做法」，獨有做法用 own
 export const ERRAND_KEEPS = Object.entries(ERRANDS).flatMap(([k, e]) => [...e.o.map((o, i) => ({ id: E_ID + k + i, n: o.k, d: o.d })), { id: E_ID + k + 'own', n: e.own.k, d: e.own.d }].map(x => ({ ...x, how: '有人會託你帶一件東西。帶到了，便有機會得到。' })));

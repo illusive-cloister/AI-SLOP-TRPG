@@ -1,4 +1,5 @@
 // 故事內容。想改文字，只需要改這個檔案。
+import { NEW, mergeInto } from './stories/index.js';
 export const STATS = { str: '體魄', dex: '靈巧', int: '知識', wil: '意志', cha: '魅力' };
 
 export const TRAITS = {
@@ -601,3 +602,6 @@ export const NOTES = [
   '夾在書頁的紙條：他們的名字，我都抄下來了。只是抄下來而已。',
   '系統日誌：重寫進度 100%。與原文比對：不相符。原文：不存在。重新開始。'
 ];
+
+// 新故事放在 src/stories/，在這裡併入
+mergeInto(STORIES, 'STORY'); mergeInto(ENEMIES, 'ENEMY'); for (const m of NEW) EVENTS.push(...m.EVENTS);

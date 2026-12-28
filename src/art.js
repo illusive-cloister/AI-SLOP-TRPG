@@ -1,4 +1,5 @@
 // 插圖：只用三角形和方形砌成。異變會真的改動畫面，侵蝕愈重，畫面碎得愈厲害。
+import { NEW } from './stories/index.js';
 const Y = '#ffcc00', R = '#f04e23', B = '#0039a6', N = '#002868', K = '#0a0a0a', W = '#ffffff', P = '#f4f1ea';
 const g = (pts, f) => `<path d="M${pts}z" fill="${f}"/>`;
 const tri = (x, y, w, h, f, s) => g(`${x} ${y}l${w / 2} ${-h}l${w / 2} ${h}`, f) + (s ? g(`${x + w / 2} ${y - h}l${w / 2} ${h}h${-w * .38}`, s) : '');
@@ -19,6 +20,7 @@ const S = {
   sky: [B, () => g('0 0h330L0 250', '#0a47b8') + g('800 0v360H560', N) + [[180, 90, 20], [232, 190, 12], [120, 230, 27], [330, 70, 15], [400, 250, 24]].map(([x, y, r], i) => i % 2 ? dia(x, y, r, W, '#c5d2ee') : tri(x - r, y + r, r * 2, r * 1.8, W, '#c5d2ee')).join('')],
   void: [K, () => Array.from({ length: 26 }, (_, i) => { const x = (i * 197) % 800, y = (i * 131) % 340, r = 8 + (i * 7) % 34; return i % 3 ? tri(x - r, y + r, r * 2, r * 1.8, [W, R, '#2b2b2b', B][i % 4]) : box(x, y, r * 1.6, r * 1.6, ['#2b2b2b', Y, W][i % 5 % 3]); }).join('') + tri(300, 360, 200, 270, W, '#dcd6ca') + tri(364, 360, 72, 120, K)]
 };
+for (const m of NEW) S[Object.keys(m.STORY)[0]] = m.ART(K, Y, R, B, N, W, P, tri, box, dia); // 新故事的插圖在 src/stories/
 const waves = (y, f, o) => `<path d="M0 ${y}${'l50 -26l50 26'.repeat(8)}V400H0z" fill="${f}" opacity="${o}"/>`;
 const wrap = (x, m) => ({
   swap: `<g transform="translate(800 0) scale(-1 1)" style="filter:invert(1)">${x}</g>`, mute: `<g style="filter:grayscale(1)">${x}</g>`, back: `<g transform="rotate(180 400 180)">${x}</g>`, giant: `<g transform="translate(-440 -270) scale(2.1)">${x}</g>`,

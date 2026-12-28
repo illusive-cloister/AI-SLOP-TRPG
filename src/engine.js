@@ -7,9 +7,10 @@ import { WAYS } from './ways.js';
 import { LOOKS, fitLook, lookList, linesFor, fillLook } from './looks.js';
 import { OPEN, RIGHT, WRONG, FALSE } from './slip.js';
 import { MOTIFS, TAGS, BORROW, PASS, TRACE, KNOWN, CARRY, CARRYING, LEAP, SHARD_MAX, SHARD_COST, ERRAND_WAY, storiesOf, isMotif, errandOf, errandId } from './shards.js';
+import { SEEP } from './seep.js';
 import { REASONS, ENTER, clean, fitTale, taleOf, temptNode, factsOf } from './tales.js';
 
-export const VER = 10; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
+export const VER = 11; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
 export const LAYERS = 5, GOAL = 5; // GOAL：走完一稿需要的探索步數
 export const STAT_MIN = 15, STAT_MAX = 60, STAT_SUM = 200, STAT_CAP = 90;
 export const DIFFS = {
@@ -160,8 +161,6 @@ export const canEdit = (s, w) => (s.words || []).includes(w) && s.ink >= EDIT_IN
 export const editNeed = s => Math.floor(voters(s).length / 2) + 1;
 const editVotes = (s, i) => voters(s).filter(p => s.votes[p.id] === i).length;
 const editOption = (id, w, by) => { const e = EDITS[id].to[w]; return { t: `把「${EDITS[id].at}」改成「${e.a}」`, tend: 'r', ok: e.ok, okf: e.fx, word: w, by }; };
-// 試玩期間只有少數事件可以改字，所以第一扇門必定通往其中一個故事。其他事件都寫好改字之後，把這裡改為 false
-const TRIAL = true, EDIT_STORIES = [...new Set(EVENTS.filter(e => EDITS[e.id]).map(e => e.s))];
 
 /* ---------- 碎片與跨頁 ---------- */
 // 手上的碎片。不認識的種類（例如來自較新的版本）當作沒有
@@ -234,6 +233,16 @@ function resolveSlip(s, i, how, now) {
   log(s, '旁白開口', `劃去「${nd.o[i].t}」`, null, out); s.next = nd.then;
   showResult(s, { type: 'result', n: '旁白開口', x, how, fx: out, from: 'slip', slip: { o: nd.o.map(o => o.t), cut: i, right, wrong } }, now); checkWipe(s);
 }
+
+/* ---------- 角色原本的世界 ---------- */
+// 某個人的世界偶爾滲進故事裡，只作背景。每次一位真人，輪流；離線、倒下和迴觀都不會被提到
+function seep(s) {
+  const ps = cast(s); if (!ps.length) return {};
+  const rec = s.sp || (s.sp = {}), m = Math.min(...ps.map(p => rec[p.id] || 0)), p = pick(s, ps.filter(p => (rec[p.id] || 0) === m)), w = SEEP[taleOf(p).w] ? taleOf(p).w : 'own';
+  rec[p.id] = m + 1; return { seep: { id: p.id, x: fresh(s, 'seep-' + w, SEEP[w]).replaceAll('{名字}', () => p.name) } };
+}
+// 翻到新的一稿：五稿之中兩次，無限冒險每兩稿一次。剛跨頁的一稿已經有很多句子，留給下一稿
+const seepLayer = (s, busy) => { if (s.layer < 2 || busy) return {}; const n = s.spL || 0; if (s.endless ? s.layer % 2 : n >= (s.layer < 4 ? 1 : 2)) return {}; s.spL = n + 1; return seep(s); };
 
 /* ---------- 頁邊註 ---------- */
 export const SOLO = '單人'; // 單人模式的房號
@@ -359,7 +368,6 @@ function rollCors(s, layer) {
 }
 function doorOptions(s) {
   let st = shuffle(s, Object.keys(STORIES).filter(k => !s.seen.includes(k)));
-  if (TRIAL && s.layer === 0) st = shuffle(s, EDIT_STORIES);
   if (st.length < 2) st = shuffle(s, Object.keys(STORIES).filter(k => k !== s.story));
   const mu = shuffle(s, Object.keys(MUTS).filter(k => k !== s.mut));
   const o = [0, 1].map(i => ({ t: STORIES[st[i]].door, d: MUTS[mu[i]].door + '。', story: st[i], mut: mu[i] }));
@@ -386,10 +394,10 @@ function enterLayer(s, o, now) {
   if (!first) out.push('翻頁時喘了一口氣：全隊生命與自我 +3');
   if (o.rift || o.leap) gainRelic(s, out);
   if (o.leap && teamSize(s) >= 4) gainRelic(s, out); // 人愈多，跳過的學習和戰利品愈多，所以多掉一件（模擬調校）
-  // 出發時兩個不同的字，其中一個必定用得着；之後每翻到新的一稿再得一個
-  const ev = EVENTS.find(e => e.s === s.story && EDITS[e.id]), got = first ? [giveWord(s, ev ? Object.keys(EDITS[ev.id].to) : WORDS), giveWord(s)] : [giveWord(s)];
+  // 出發時兩個不同的字，之後每翻到新的一稿再得一個。每次都先給這個故事用得着的字
+  const evs = EVENTS.filter(e => e.s === s.story && EDITS[e.id] && !s.used.includes(e.id)), use = [...new Set(evs.flatMap(e => Object.keys(EDITS[e.id].to)))], got = first ? [giveWord(s, use), giveWord(s)] : [giveWord(s, use.length ? use : WORDS)];
   const words = got.filter(Boolean).map(w => ({ w, x: fresh(s, 'got', GOT).replace('{字}', w) }));
-  showLayer(s, out, now, words, arrival(s, o));
+  const more = arrival(s, o); showLayer(s, out, now, words, { ...more, ...seepLayer(s, more.pass || more.toting) });
 }
 export const layerName = s => `異變的故事${s.cors.length ? '（侵蝕）' : ''}`;
 function showLayer(s, out, now, words = [], more = {}) {
@@ -415,9 +423,11 @@ function openEvent(s, now) {
   if (openTempt(s, now)) return;
   let pool = EVENTS.filter(e => e.s === s.story && !s.used.includes(e.id));
   if (!pool.length) pool = EVENTS.filter(e => e.s === s.story);
-  const ed = pool.filter(e => EDITS[e.id]); // 可以改字的事件先出現
-  const own = pool.filter(e => s.players.some(p => !p.ai && !p.away && !p.down && ((WAY[e.id] || {})[p.trait] || (WAYS[e.id] || []).some(w => w.c === 'trait:' + p.trait)))); // 其次是隊中出身用得着的事件
-  const e = pick(s, TRIAL && ed.length ? ed : own.length ? own : pool.some(e => waysOf(s, e.id).length) ? pool.filter(e => waysOf(s, e.id).length) : pool); s.used.push(e.id);
+  const keep = f => { const a = pool.filter(f); if (a.length) pool = a; };
+  if (!s.used.length) keep(e => EDITS[e.id] && (s.words || []).some(w => EDITS[e.id].to[w])); // 第一個事件必定有用得着的字
+  keep(e => cast(s).some(p => (WAY[e.id] || {})[p.trait] || (WAYS[e.id] || []).some(w => w.c === 'trait:' + p.trait))); // 其次是隊中出身用得着的事件
+  keep(e => waysOf(s, e.id).length);
+  const e = pick(s, pool); s.used.push(e.id);
   const m = MUTS[s.mut], o = e.o.map(x => ({ ...x }));
   const flex = flexFor(s, e.id); if (!flex) o.push({ ...m.ex[s.exN++ % m.ex.length], mutx: true });
   const node = { type: 'event', id: e.id, n: e.n, x: e.x, at: fill(s, fresh(s, 'at' + s.mut, m.at)), o };
@@ -454,7 +464,8 @@ function openRest(s, now) {
   if (hg) { x += '\n\n' + fresh(s, 'hgrest', isSolo(s) && knows(s, NOTE_KEY) ? [...HG_REST, ...HG_REST_SOLO] : HG_REST); }
   const o = [{ t: '包紮傷口', d: '全隊生命 +5', r: 'hp' }, { t: '輪流說自己的事', d: '全隊自我 +5', r: 'self' }, { t: '翻找四周', d: '墨滴 +6', r: 'ink' }];
   if (s.players.some(p => p.down)) o.unshift({ t: '修補殘頁', d: '一位倒下的隊友歸隊，恢復一半生命與自我', r: 'mend' });
-  openVote(s, seen(s, { type: 'rest', n: '空行', x, o }, 'any'), now);
+  const node = { type: 'rest', n: '空行', x, o }; if (s.layer >= 2 && !s.spR) { s.spR = 1; Object.assign(node, seep(s)); }
+  openVote(s, node.seep ? node : seen(s, node, 'any'), now);
 }
 function openShop(s, now) {
   const e = gearOffer(s).map(id => ({ k: 'equip', id, cost: 7 }));
@@ -756,7 +767,7 @@ function endPick(s, now) {
     const id = s.tend.r > s.tend.m || (s.tend.r === s.tend.m && rnd(s) < 0.5) ? 'proof' : 'ever', b = BOSSES[id];
     for (const p of s.players) if (p.down) { p.down = false; p.hp = Math.ceil(maxHp(s, p) / 2); p.self = Math.ceil(maxSelf(s, p) / 2); } else { heal(s, p, 'hp', 3 + left); heal(s, p, 'self', 3 + left); }
     s.next = { go: 'boss', boss: id }; s.boss = id;
-    return showResult(s, { type: 'boss', n: b.n, x: s.endless ? '頁尾傳來熟悉的聲音。它又在等你們了，而且這次讀得更仔細。' : b.why, x2: `這裡是${draftName(s.layer)}的盡頭。${s.endless ? '' : '打敗守在這裡的首領，便會寫下結局；之後可以結束，也可以繼續冒險。'}\n\n翻頁之前，全隊恢復 3 點生命與自我，殘頁也被重新釘好。`, ...more, fx: [`修補了 ${s.tend.m} 次，改寫了 ${s.tend.r} 次`, ...(left ? [`用剩的 ${left} 塊碎片補進書脊：全隊生命與自我再 +${left}`] : [])] }, now);
+    return showResult(s, { type: 'boss', n: b.n, x: s.endless ? '頁尾傳來熟悉的聲音。它又在等你們了，而且這次讀得更仔細。' : b.why, x2: `這裡是${draftName(s.layer)}的盡頭。${s.endless ? '' : '打敗守在這裡的首領，便會寫下結局；之後可以結束，也可以繼續冒險。'}\n\n翻頁之前，全隊恢復 3 點生命與自我，殘頁也被重新釘好。`, ...more, ...seep(s), fx: [`修補了 ${s.tend.m} 次，改寫了 ${s.tend.r} 次`, ...(left ? [`用剩的 ${left} 塊碎片補進書脊：全隊生命與自我再 +${left}`] : [])] }, now);
   }
   advance(s, now);
 }
