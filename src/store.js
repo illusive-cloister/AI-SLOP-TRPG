@@ -1,6 +1,7 @@
 // 局外資料：角色、收集到的頁邊註、結局。先存在瀏覽器，登入後再同步到雲端。
 import { validStats, fitStats, fitLines, fitEdits, fitFacts, BIO_MAX } from './engine.js';
 import { STARTERS, TRAITS, PERSONAS } from './content.js';
+import { LOOK_KEYS, fitLook } from './looks.js';
 import { clean, fitTale, WORLDS, REASONS } from './tales.js';
 const KEY = 'slop.meta';
 const blank = () => ({ chars: [], cur: null, notes: [], ends: [], runs: 0, wins: 0, hg: 0, best: 0, items: [], keeps: [], opened: [], ops: [], edits: {}, gone: [] });
@@ -17,7 +18,7 @@ export function fixChar(c) {
     now[k] = knows(v) ? v : base;
     if (k in later) { if (now[k] !== base) delete later[k]; else if (knows(later[k])) { now[k] = later[k]; delete later[k]; } }
   }
-  const o = { ...c, name: typeof c.name === 'string' && c.name ? c.name : '無名氏', bio: clean(c.bio, BIO_MAX), facts: fitFacts(c.facts), stats: validStats(c.stats) ? c.stats : fitStats(obj(c.stats)), trait: now.trait, persona: now.persona, skill: now.skill, lines: fitLines(c.lines), tale: { ...old, ...fitTale({ ...old, w: now.w, y: now.y }) } };
+  const o = { ...c, name: typeof c.name === 'string' && c.name ? c.name : '無名氏', bio: clean(c.bio, BIO_MAX), facts: fitFacts(c.facts), look: { ...Object.fromEntries(Object.entries(obj(c.look)).filter(([k]) => !LOOK_KEYS.includes(k))), ...fitLook(c.look) }, stats: validStats(c.stats) ? c.stats : fitStats(obj(c.stats)), trait: now.trait, persona: now.persona, skill: now.skill, lines: fitLines(c.lines), tale: { ...old, ...fitTale({ ...old, w: now.w, y: now.y }) } };
   if (Object.keys(later).length) o.later = later; else delete o.later;
   return o;
 }
