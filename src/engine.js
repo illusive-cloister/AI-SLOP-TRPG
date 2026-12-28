@@ -3,9 +3,10 @@
 import { STATS, TRAITS, PERSONAS, STORIES, EVENTS, MUTS, CORS, SLOTS, EQUIP, RELICS, SKILLS, STARTERS, TRAIT_SKILL, BARE, PATHS, PACE, NARR, ENEMIES, BOSSES, HG, HG_LINES, HG_REST, HG_REST_SOLO, PROLOGUE, TIP_FIGHT, NOTES, NOTES_SOLO, NOTE_KEY } from './content.js';
 import { WORDS, BAG_MAX, EDIT_INK, WORD_COST, EDITS, MOMENT, GOT, PAST, version, halve } from './words.js';
 import { SEE, WAY, GLANCE } from './origins.js';
-import { REASONS, ENTER, clean, fitTale, taleOf, temptNode } from './tales.js';
+import { OPEN, RIGHT, WRONG, FALSE } from './slip.js';
+import { REASONS, ENTER, clean, fitTale, taleOf, temptNode, factsOf } from './tales.js';
 
-export const VER = 7; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
+export const VER = 8; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
 export const LAYERS = 5, GOAL = 5; // GOAL：走完一稿需要的探索步數
 export const STAT_MIN = 15, STAT_MAX = 60, STAT_SUM = 200, STAT_CAP = 90;
 export const DIFFS = {
@@ -37,7 +38,8 @@ const gear = p => Object.keys(SLOTS).map(k => p[k]).filter(Boolean).map(id => EQ
 const gearSum = (p, k) => gear(p).reduce((n, g) => n + (g[k] || 0), 0);
 export const standing = s => s.players.filter(p => !p.down);
 export const humans = s => s.players.filter(p => !p.ai && !p.away);
-export const voters = s => humans(s);
+// 有權投票的人。旁白說錯了的時候，由隊友認出來，本人不投票；只剩本人在線時才由本人決定
+export const voters = s => { const h = humans(s); if (!s.node || s.node.type !== 'slip') return h; const o = h.filter(p => p.id !== s.node.who); return o.length ? o : h; };
 export const hasCor = (s, id) => s.cors.includes(id);
 export function statOf(s, p, k) {
   if (k === 'best') return Math.max(statOf(s, p, 'str'), statOf(s, p, 'dex'));
@@ -118,6 +120,26 @@ const editOption = (id, w, by) => { const e = EDITS[id].to[w]; return { t: `把�
 // 試玩期間只有少數事件可以改字，所以第一扇門必定通往其中一個故事。其他事件都寫好改字之後，把這裡改為 false
 const TRIAL = true, EDIT_STORIES = [...new Set(EVENTS.filter(e => EDITS[e.id]).map(e => e.s))];
 
+/* ---------- 旁白說錯了 ---------- */
+// 自我曾經跌到六成或以下的真人角色（shaky），翻到新的一稿或走到營火前，會被旁白說錯一件事。全隊每一稿最多一次。迴觀從不參與
+const SHAKY = 0.6, SHAKY_LATE = 0.8; // 數值由模擬調校。到了第三稿還未遇過，便放寬一點，令多數冒險至少遇到一次
+const named = (x, m) => x.replace(/\{(名字|錯的事)\}/g, (_, k) => m[k]);
+function openSlip(s, then, now) {
+  if (s.slipL === s.layer) return false;
+  const can = s.players.filter(p => !p.ai && !p.down && !p.away && p.shaky).map(p => ({ p, own: p.facts || [], all: [...(p.facts || []), ...factsOf(p)] })).filter(x => x.all.length > 1); if (!can.length) return false;
+  const { p, own, all } = pick(s, can), real = own.length > 1 ? shuffle(s, own).slice(0, 2) : all.slice(0, 2);
+  const mates = s.players.filter(q => !q.ai && q.id !== p.id).flatMap(q => q.facts || []).filter(x => !all.includes(x)), fake = mates.length ? pick(s, mates) : fresh(s, 'false', FALSE.filter(x => !own.includes(x)));
+  s.slipL = s.layer; p.shaky = false; const list = shuffle(s, [...real, fake]);
+  openVote(s, { type: 'slip', who: p.id, n: '旁白開口', x: named(fresh(s, 'slip', OPEN), { 名字: p.name }), o: list.map(t => ({ t })), fake: list.indexOf(fake), then }, now); return true;
+}
+function resolveSlip(s, i, how, now) {
+  const nd = s.node, p = s.players.find(q => q.id === nd.who), right = i === nd.fake, wrong = nd.o[nd.fake].t, out = [];
+  if (right) { const d = heal(s, p, 'self', 3); out.push(d ? `${p.name} 自我 +${d}` : `${p.name}的自我已經滿了`); p.mis = null; } else { const d = hurt(s, p, 'self', 1, out); if (d) out.push(`${p.name} 自我 −${d}`); p.mis = wrong; }
+  const x = named(right ? fresh(s, 'right', RIGHT) : fresh(s, 'wrong', WRONG), { 名字: p.name, 錯的事: wrong });
+  log(s, '旁白開口', `劃去「${nd.o[i].t}」`, null, out); s.next = nd.then;
+  showResult(s, { type: 'result', n: '旁白開口', x, how, fx: out, from: 'slip', slip: { o: nd.o.map(o => o.t), cut: i, right, wrong } }, now); checkWipe(s);
+}
+
 /* ---------- 頁邊註 ---------- */
 export const SOLO = '單人'; // 單人模式的房號
 const isSolo = s => s.code === SOLO;
@@ -147,6 +169,8 @@ export function validStats(st) {
 // 一按即用的配點，總和都是 STAT_SUM
 const P = (n, d, ...v) => ({ n, d, st: Object.fromEntries(['str', 'dex', 'int', 'wil', 'cha'].map((k, i) => [k, v[i]])) });
 export const PRESETS = [P('平均', '甚麼都會一點，沒有明顯弱點。第一次玩可以選這個。', 40, 40, 40, 40, 40), P('強壯', '生命最多，擅長正面打架和用力氣解決問題。', 60, 45, 25, 45, 25), P('敏捷', '通常比敵人先行動，逃走也最容易，但不太耐打。', 35, 60, 40, 30, 35), P('博學', '擅長看穿機關和謎題，打架時靠頭腦。', 30, 35, 60, 45, 30), P('堅定', '自我最多，不容易被故事改寫，適合保護隊友。', 45, 30, 35, 60, 30), P('能言善道', '擅長說服和交涉，遇到會說話的角色時很有用。', 30, 35, 40, 35, 60)];
+export const FACT_N = 3, FACT_MAX = 12; // 「無論由誰來說，都不會說錯的事」：幾件、每件最多幾個字
+export const fitFacts = a => (Array.isArray(a) ? [...new Set(a.slice(0, FACT_N).map(x => clean(x, FACT_MAX)).filter(Boolean))] : []);
 export const BIO_MAX = 80; // 角色簡介的字數上限
 // 自訂台詞：每個場合最多 5 句。舊角色每個場合只有一句文字，這裡一併轉成列表
 export const LINE_MAX = 5, LINE_KEYS = ['ok', 'crit', 'no', 'hurt', 'down', 'win'];
@@ -156,12 +180,12 @@ export function fitLines(x) {
 }
 function makePlayer(id, c) {
   const lines = fitLines(c.lines);
-  return { id, cid: clean(c.cid, 24), name: clean(c.name, 12) || '無名氏', bio: clean(c.bio, BIO_MAX), color: Math.abs(c.color | 0) % 6, stats: { ...c.stats }, trait: TRAITS[c.trait] ? c.trait : 'scribe', persona: PERSONAS[c.persona] || c.persona === 'hg' ? c.persona : 'calm', skill: STARTERS.includes(c.skill) || (c.ai && SKILLS[c.skill]) ? c.skill : 'read', learn: [], tick: {}, cd: {}, known: fitNotes(c.known), ed: fitEdits(c.ed), tale: fitTale(c.tale), op: Array.isArray(c.op) ? c.op.filter(i => Number.isInteger(i) && ENTER[i]).slice(-5) : [], q: {}, lines,
+  return { id, cid: clean(c.cid, 24), name: clean(c.name, 12) || '無名氏', bio: clean(c.bio, BIO_MAX), facts: fitFacts(c.facts), color: Math.abs(c.color | 0) % 6, stats: { ...c.stats }, trait: TRAITS[c.trait] ? c.trait : 'scribe', persona: PERSONAS[c.persona] || c.persona === 'hg' ? c.persona : 'calm', skill: STARTERS.includes(c.skill) || (c.ai && SKILLS[c.skill]) ? c.skill : 'read', learn: [], tick: {}, cd: {}, known: fitNotes(c.known), ed: fitEdits(c.ed), tale: fitTale(c.tale), op: Array.isArray(c.op) ? c.op.filter(i => Number.isInteger(i) && ENTER[i]).slice(-5) : [], q: {}, lines,
     ...(c.ai && c.bare !== undefined ? { bare: SKILLS[c.bare] ? c.bare : null } : {}), ai: !!c.ai, away: false, down: false, scar: 0, hand: null, head: null, body: null, feet: null, charm: null, fresh: true, saved: false, hp: 0, self: 0 };
 }
 
 /* ---------- 流程工具 ---------- */
-function setPhase(s, phase, now) { s.phase = phase; s.pid++; s.votes = {}; s.ready = {}; s.deadline = 0; s.now = now || s.now || 0; armTimer(s); }
+function setPhase(s, phase, now) { s.phase = phase; for (const p of s.players) if (!p.ai && !p.down && p.self > 0 && p.self <= maxSelf(s, p) * (!s.slipL && s.layer >= 3 ? SHAKY_LATE : SHAKY)) p.shaky = true; s.pid++; s.votes = {}; s.ready = {}; s.deadline = 0; s.now = now || s.now || 0; armTimer(s); }
 function armTimer(s) {
   const t = s.settings.timer;
   s.deadline = 0;
@@ -460,16 +484,17 @@ export function winner(s) {
   const plain = s.node.o.filter(o => !o.word).length, lost = cnt.slice(plain).some(x => x); cnt.length = plain;
   const some = cnt.filter(x => x > 0);
   if (!some.length) return { i: s.node.type === 'cross' ? 0 : int(s, s.node.o.filter(o => !o.quit && !o.word).length), cnt, none: true, lost };
-  const m = hasCor(s, 'minority') ? Math.min(...some) : Math.max(...some);
+  const m = hasCor(s, 'minority') && s.node.type !== 'slip' ? Math.min(...some) : Math.max(...some);
   const tied = cnt.map((x, i) => (x === m ? i : -1)).filter(i => i >= 0);
   return { i: pick(s, tied), cnt, tie: tied.length > 1, lost };
 }
 function resolveVote(s, now) {
   const w = winner(s), nd = s.node, o = nd.o[w.i], ids = Object.keys(s.votes).filter(id => s.votes[id] === w.i);
-  const how = (w.lost ? '同意改字的人不過半，字和墨都沒有用去。' : '') + (w.none ? w.lost ? '由故事自行決定。' : '沒有人投票，由故事自行決定。' : w.tie ? '票數相同，由故事自行決定。' : (hasCor(s, 'minority') && w.cnt.filter(x => x).length > 1 ? '少數服從：得票最少的一方勝出。' : ''));
+  const how = (w.lost ? '同意改字的人不過半，字和墨都沒有用去。' : '') + (w.none ? w.lost ? '由故事自行決定。' : '沒有人投票，由故事自行決定。' : w.tie ? '票數相同，由故事自行決定。' : (hasCor(s, 'minority') && nd.type !== 'slip' && w.cnt.filter(x => x).length > 1 ? '少數服從：得票最少的一方勝出。' : ''));
+  if (nd.type === 'slip') return resolveSlip(s, w.i, how, now);
   if (nd.type === 'door') return o.quit ? finish(s, true, now) : enterLayer(s, o, now);
   if (nd.type === 'cross') { if (!o.on) return finish(s, true, now); s.endless = true; log(s, '翻到書外的下一頁'); s.next = null; return openDoor(s, now); }
-  if (nd.type === 'path') { s.next = null; s.pace = o.pace; log(s, '分岔的句子', o.t); if (o.to === 'event') return openEvent(s, now); if (o.to === 'rest') return openRest(s, now); if (o.to === 'shop') return openShop(s, now); return openCombat(s, STORIES[s.story].enemy, now); }
+  if (nd.type === 'path') { s.next = null; s.pace = o.pace; log(s, '分岔的句子', o.t); if (o.to === 'event') return openEvent(s, now); if (o.to === 'rest') { for (const p of s.players) if (p.mis) p.mis = null; return openSlip(s, { go: 'rest' }, now) || openRest(s, now); } if (o.to === 'shop') return openShop(s, now); return openCombat(s, STORIES[s.story].enemy, now); }
   if (nd.type === 'rest') return resolveRest(s, o, how, now);
   // 事件、序章、終章
   const out = []; s.next = null; s.loot = 0; s.extra = 0; s.fell = [];
@@ -536,7 +561,9 @@ function advance(s, now) {
   switch (nx.go) {
     case 'pro': return openPrologue(s, nx.k, now);
     case 'door': return openDoor(s, now);
-    case 'event': return openEvent(s, now);
+    case 'event': return openSlip(s, { go: 'told' }, now) || openEvent(s, now);
+    case 'told': return openEvent(s, now);
+    case 'rest': return openRest(s, now);
     case 'combat': return openCombat(s, nx.enemy, now);
     case 'boss': return openCombat(s, nx.boss, now, true);
     case 'begin': return s.settings.tutorial ? openPrologue(s, 0, now) : openDoor(s, now);
@@ -718,7 +745,7 @@ export function reduce(old, a) {
       if (DIFFS[t.diff]) s.settings.diff = t.diff; if ([0, 30, 60, 90].includes(t.timer)) s.settings.timer = t.timer;
       for (const k of ['tutorial', 'guide', 'intro']) if (typeof t[k] === 'boolean') s.settings[k] = t[k]; break; }
     case 'start': if (a.id !== s.host || s.phase !== 'lobby' || !s.players.length) return null; begin(s, now); break;
-    case 'vote': if (s.phase !== 'vote' || !me || !(a.i >= 0 && a.i < s.node.o.length) || s.votes[a.id] === a.i) return null; s.votes[a.id] = a.i; maybeResolve(s, now); break;
+    case 'vote': if (s.phase !== 'vote' || !me || !(a.i >= 0 && a.i < s.node.o.length) || (s.node.type === 'slip' && !voters(s).includes(me)) || s.votes[a.id] === a.i) return null; s.votes[a.id] = a.i; maybeResolve(s, now); break;
     case 'word': { // 提出改字：加一個選項，同時投自己一票。已有人提出同一個字，便當作附議
       const nd = s.node; if (s.phase !== 'vote' || !me || !nd.edit || !EDITS[nd.id].to[a.w] || !canEdit(s, a.w)) return null;
       let i = nd.o.findIndex(o => o.word === a.w); if (i < 0) i = nd.o.push(editOption(nd.id, a.w, me.name)) - 1;

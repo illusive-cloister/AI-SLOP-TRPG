@@ -16,6 +16,8 @@
 - `test/tabs.mjs`（要先啟動模擬器，並建置單人版）：同一帳號雙開、兩部裝置同時存檔。
 - `src/wrap.js`：中文換行，自動套用到所有畫面，寫文字時不用理會。`node test/wrap.mjs` 檢查全部文字；`node test/lines.mjs`（先建置單人版）用三種闊度走遍各畫面，並在每個輸入欄試惡意內容。
 - `src/origins.js`：不同出身留意到的事，以及出身獨有的選項。`node test/origins.mjs` 檢查執行者並量度出現次數。
+- `src/slip.js`：旁白說錯了的文字。測試是 `node test/slip.mjs`。
+- `test/coverage.mjs`：覆蓋檢查。列出每個可捏的選項有多少句文字、多少個事件用到、一局平均被提到幾次。**每次增加內容或可捏的選項都要跑一次**；新增角色欄位而沒有登記會報錯。
 - `src/voices.js`：六種性格的預設台詞。改完文字執行 `node test/text.mjs`，檢查每組夠 10 句、沒有重複。
 - `src/engine.js`：規則。`reduce(狀態, 動作)`，沒有副作用，亂數種子在狀態裡。
 - `src/net-solo.js`、`src/net-fire.js`：單人存檔、多人連線與帳號。沒有伺服器程式，靠資料庫交易避免衝突。

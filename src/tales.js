@@ -68,6 +68,8 @@ export const SMALL_MAX = 40;
 export const clean = (x, n) => [...String(x == null ? '' : x).replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, ' ').trim()].slice(0, n).join('');
 // 角色的來歷。w 世界、x 自訂裂口、s 要不要小事、m 自己寫的小事（空白即跟隨世界）、y 原因、o 尋找的對象、i 重要的人或東西、k 它是人（who）、東西（thing）還是沒有說明（空白）。舊角色沒有這些，當作自訂世界、誤入
 export function fitTale(t) { t = t && typeof t === 'object' ? t : {}; return { w: Object.hasOwn(WORLDS, t.w) ? t.w : 'own', x: clean(t.x, 60), s: t.s !== false, y: Object.hasOwn(REASONS, t.y) ? t.y : 'stray', o: clean(t.o, 8), i: clean(t.i, 20), m: clean(t.m, SMALL_MAX), k: t.k === 'who' || t.k === 'thing' ? t.k : '' }; }
+// 角色本人的描述不夠兩件時，用來歷補上
+export const factsOf = p => { const t = taleOf(p), a = []; if (t.w !== 'own') a.push(`來自${WORLDS[t.w].n}`); if (t.s && (t.m || t.w !== 'own')) a.push(`記得出門前的事：${(t.m ? own(t) : WORLDS[t.w].s).replace(/。$/, '').replace(/你/g, '自己')}`); return a; };
 export const taleOf = p => p.tale || fitTale();
 const fill = (t, m) => t.replace(/\{([^{}]+)\}/g, (a, k) => (k in m ? m[k] : a));
 const uniq = a => [...new Set(a)];
