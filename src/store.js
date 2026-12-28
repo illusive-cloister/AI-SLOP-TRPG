@@ -1,10 +1,10 @@
 // 局外資料：角色、收集到的頁邊註、結局。先存在瀏覽器，登入後再同步到雲端。
-import { validStats, fitStats } from './engine.js';
+import { validStats, fitStats, fitLines } from './engine.js';
 import { STARTERS } from './content.js';
 const KEY = 'slop.meta';
 const blank = () => ({ chars: [], cur: null, notes: [], ends: [], runs: 0, wins: 0, hg: 0, best: 0, items: [], gone: [] });
 // 舊版角色：能力總和縮到新的上限，補上起始技能
-const fix = c => ({ ...c, stats: validStats(c.stats) ? c.stats : fitStats(c.stats), skill: STARTERS.includes(c.skill) ? c.skill : 'read', lines: c.lines || {} });
+const fix = c => ({ ...c, stats: validStats(c.stats) ? c.stats : fitStats(c.stats), skill: STARTERS.includes(c.skill) ? c.skill : 'read', lines: fitLines(c.lines) });
 export let meta = blank();
 try { meta = { ...blank(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; meta.chars = meta.chars.map(fix); } catch { /* 沒有舊資料 */ }
 let cloud = null, timer = null;

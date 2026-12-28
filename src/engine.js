@@ -51,7 +51,8 @@ export const maxSelf = (s, p) => Math.max(1, 10 + Math.floor(p.stats.wil / 10) +
 export function chance(s, p, opt, sup, trap) {
   if (opt.st === 'best') opt = { ...opt, st: bestStat(s, p) };
   let v = statOf(s, p, opt.st) + mutMod(s, opt.st) + (opt.mod || 0) + sup * (5 + relicSum(s, 'assist'));
-  if (p.trait === 'liar' && sup === 0) v += 15;
+  // 騙子：有真人隊友沒有支持，或隊伍裡沒有其他真人，事件判定 +15；戰鬥一律 +5
+  if (p.trait === 'liar') { const mates = humans(s).filter(q => q.id !== p.id).length; v += s.phase === 'combat' ? 5 : !mates || sup < mates ? 15 : 0; }
   if (p.trait === 'reader' && p.fresh) v += 20;
   if (trap) v -= 30;
   return Math.max(5, Math.min(95, v));
@@ -59,7 +60,8 @@ export function chance(s, p, opt, sup, trap) {
 export function bestActor(s, opt, ids) {
   const list = s.players.filter(p => ids.includes(p.id) && !p.down);
   const pool = list.length ? list : standing(s);
-  return pool.reduce((b, p) => (!b || chance(s, p, opt, 0) > chance(s, b, opt, 0) ? p : b), null);
+  const sc = p => chance(s, p, opt, ids.filter(id => id !== p.id).length);
+  return pool.reduce((b, p) => (!b || sc(p) > sc(b) ? p : b), null);
 }
 export const teamSize = s => s.players.length;
 
@@ -79,8 +81,14 @@ export function fitStats(st) {
 export function validStats(st) {
   return !!st && KEYS.every(k => Number.isInteger(st[k]) && st[k] >= STAT_MIN && st[k] <= STAT_MAX && true) && KEYS.reduce((n, k) => n + st[k], 0) <= STAT_SUM;
 }
+// 自訂台詞：每個場合最多 5 句。舊角色每個場合只有一句文字，這裡一併轉成列表
+export const LINE_MAX = 5, LINE_KEYS = ['ok', 'crit', 'no', 'hurt', 'down', 'win'];
+export function fitLines(x) {
+  const o = {}; for (const k of LINE_KEYS) { const v = x && x[k], a = (Array.isArray(v) ? v : [v]).map(t => clean(t, 40)).filter(Boolean).slice(0, LINE_MAX); if (a.length) o[k] = a; }
+  return o;
+}
 function makePlayer(id, c) {
-  const lines = {}; for (const k of ['ok', 'crit', 'no', 'hurt', 'down', 'win']) { const t = clean(c.lines && c.lines[k], 40); if (t) lines[k] = t; }
+  const lines = fitLines(c.lines);
   return { id, cid: clean(c.cid, 24), name: clean(c.name, 12) || '無名氏', color: Math.abs(c.color | 0) % 6, stats: { ...c.stats }, trait: TRAITS[c.trait] ? c.trait : 'scribe', persona: PERSONAS[c.persona] || c.persona === 'hg' ? c.persona : 'calm', skill: STARTERS.includes(c.skill) || c.skill === 'deja' ? c.skill : 'read', learn: [], tick: {}, cd: {}, lines,
     ai: !!c.ai, away: false, down: false, scar: 0, hand: null, head: null, body: null, feet: null, charm: null, fresh: true, saved: false, hp: 0, self: 0 };
 }
@@ -97,9 +105,9 @@ function armTimer(s) {
 function log(s, h, c, r, f) { const e = { L: s.layer, h }; if (c) e.c = c; if (r) e.r = r; if (f && f.length) e.f = f.slice(0, 6); s.log.push(e); if (s.log.length > 60) s.log.splice(0, s.log.length - 60); }
 function say(s, p, k) {
   if (!p) return null;
-  const own = p.lines && p.lines[k];
+  const v = p.lines && p.lines[k], own = Array.isArray(v) ? v : v ? [v] : [];
   const pool = p.persona === 'hg' ? HG_LINES[k] : PERSONAS[p.persona].l[k];
-  return { id: p.id, name: p.name, t: own || fresh(s, p.persona + k, pool) };
+  return { id: p.id, name: p.name, t: own.length ? fresh(s, p.id + k, own) : fresh(s, p.persona + k, pool) };
 }
 const fill = (s, t) => { const st = STORIES[s.story]; return st ? t.replaceAll('{a}', st.cast[0]).replaceAll('{b}', st.cast[1]) : t; };
 
