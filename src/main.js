@@ -4,7 +4,7 @@ import { art } from './art.js';
 import { portrait, onMissing } from './portrait.js';
 import * as Up from './update.js';
 import * as Q from './tales.js';
-import { meta, saveMeta, merge, useCloud, wipe, imgs, setImg } from './store.js';
+import { meta, saveMeta, merge, fixChar, useCloud, wipe, imgs, setImg } from './store.js';
 import { soloNet, soloSave } from './net-solo.js';
 import { firebaseConfig } from './config.js';
 import * as Fire from './net-fire.js';
@@ -300,7 +300,7 @@ const act = {
   saveyes: () => { modal(''); draft.t = Date.now(); if (!setImg(draft.id, draft.img)) toast('圖片太大，這部裝置未能保存。'); delete draft.img; if (!smallOwn) draft.tale.m = ''; draft.lines = E.fitLines(draft.lines); draft.tale = Q.fitTale(draft.tale); const i = meta.chars.findIndex(c => c.id === draft.id); if (i >= 0) meta.chars[i] = draft; else meta.chars.push(draft); meta.cur = draft.id; saveMeta(); go(meta.chars.length > 1 ? 'chars' : 'home'); },
   io: () => modal(`<h2>備份與還原</h2><p style="margin-top:12px">複製這段文字並收好。日後貼回來，便可還原角色與收藏。</p><textarea id="io" rows="7">${esc(JSON.stringify({ ...meta, imgs }))}</textarea><div class="row" style="margin-top:12px"><button data-a="iocopy">複製</button><button class="go" data-a="ioload">用框內文字還原</button><button class="q" data-a="close">關閉</button></div>`),
   iocopy: async () => { try { await navigator.clipboard.writeText($('#io').value); toast('已複製。'); } catch { $('#io').select(); toast('請按 Ctrl+C 或長按複製。'); } },
-  ioload: () => { try { const d = JSON.parse($('#io').value); if (!Array.isArray(d.chars)) throw 0; d.chars = d.chars.filter(validChar); d.gone = []; for (const c of d.chars) if (d.imgs && okImg(d.imgs[c.id])) setImg(c.id, d.imgs[c.id]); delete d.imgs; meta.gone = meta.gone.filter(g => !d.chars.some(c => c.id === g)); merge(d); saveMeta(); modal(''); render(); toast('已還原。'); } catch { toast('這段文字不完整，無法還原。'); } },
+  ioload: () => { try { const d = JSON.parse($('#io').value); if (!Array.isArray(d.chars)) throw 0; d.chars = d.chars.map(fixChar).filter(Boolean); d.gone = []; for (const c of d.chars) if (d.imgs && okImg(d.imgs[c.id])) setImg(c.id, d.imgs[c.id]); delete d.imgs; meta.gone = meta.gone.filter(g => !d.chars.some(c => c.id === g)); merge(d); saveMeta(); modal(''); render(); toast('已還原。'); } catch { toast('這段文字不完整，無法還原。'); } },
   solo: () => { if (needChar()) { if (soloSave()) modal('<h2>放棄上次的冒險？</h2><p style="margin-top:12px">開始新冒險，會覆蓋未完成的進度。</p><div class="row"><button class="go" data-a="soloyes">開始新冒險</button><button data-a="close">取消</button></div>'); else solo(); } }, soloyes: () => { modal(''); solo(); }, resume: () => solo(soloSave()),
   host: () => needChar() && guard(async () => enter(await Fire.createRoom(!meta.runs, unseen()))),
   in: () => guard(async () => { const u = await Fire.googleIn(); await signedIn(u); toast('已登入。角色與收藏會跟着帳號走。'); }),
@@ -310,7 +310,6 @@ const act = {
   ask: () => modal(`<h2>離開冒險？</h2><p style="margin-top:12px">${net.solo ? '進度已經保存，可以在首頁繼續。' : '你離開後，角色會由系統代行。用同一部裝置再輸入房號，便可以回來。'}</p><div class="row"><button class="go" data-a="leave">離開</button><button data-a="close">留下</button></div>`), leave: () => { modal(''); quit().catch(() => {}); },
   vote: v => send({ type: 'vote', i: +v, pid: st.pid }), act: v => send({ type: 'act', act: v, pid: st.pid }), pick: v => send({ type: 'pick', i: +v, pid: st.pid }), buy: v => send({ type: 'buy', i: +v, pid: st.pid }), ready: () => send({ type: 'ready', pid: st.pid }), show: () => send({ type: 'show', pid: st.pid }), showhg: () => send({ type: 'show', who: C.HG.id, pid: st.pid }), again: () => send({ type: 'again' })
 };
-const validChar = c => c && typeof c.id === 'string' && typeof c.name === 'string' && C.TRAITS[c.trait] && C.PERSONAS[c.persona] && (c.lines = E.fitLines(c.lines), c.tale = Q.fitTale(c.tale), true);
 function keep() { const y = scrollY; render(); scrollTo(0, y); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) act[b.dataset.a]?.(b.dataset.v, b.dataset); });
 document.addEventListener('toggle', e => { const d = e.target; if (d.id === 'lines') linesOpen = d.open; if (d.dataset?.p) { if (d.open) openPl = d.dataset.p; else if (openPl === d.dataset.p) openPl = null; } }, true);

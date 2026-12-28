@@ -1,0 +1,10 @@
+// 角色資料：不認識的選項要保留、壞資料不可令首頁空白、合併不可丟角色
+const mem = {}; globalThis.localStorage = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); } };
+const ok = (n, x) => { console.log(x ? '✓' : '✗', n); if (!x) process.exitCode = 1; }; let n = 0;
+const load = async v => { delete mem['slop.meta.bak']; if (v === undefined) delete mem['slop.meta']; else mem['slop.meta'] = typeof v === 'string' ? v : JSON.stringify(v); return import('../src/store.js?' + n++); };
+const st = { str: 40, dex: 40, int: 40, wil: 40, cha: 40 }, c = (id, x) => ({ id, name: id, color: 1, stats: st, trait: 'watch', persona: 'hot', skill: 'heavy', t: 1, ...x });
+for (const [t, v] of [['空白', undefined], ['chars 為 null', { chars: null }], ['半截文字', '{"chars":[{"id"'], ['數字', '5'], ['角色是 null', { chars: [null, c('a')] }], ['欄位格式全錯', { chars: 'x', notes: 5, runs: 'q', ends: null }]]) { const S = await load(v); ok('壞資料可以打開：' + t, Array.isArray(S.meta.chars) && Array.isArray(S.meta.notes) && Number.isFinite(S.meta.runs)); if (v !== undefined) ok('　原文另存備份', !!mem['slop.meta.bak']); }
+let S = await load({ chars: [c('a', { trait: '將來的出身', persona: '新性格', extra: 7, tale: { w: 'moon', y: 'flee', s: true, z: 9 } })], future: { x: 1 } }), a = S.meta.chars[0];
+ok('不認識的選項用預設顯示', a.trait === 'scribe' && a.persona === 'calm' && a.tale.y === 'stray' && a.tale.w === 'own'); ok('原值保留', a.later.trait === '將來的出身' && a.later.y === 'flee' && a.later.w === 'moon' && a.extra === 7 && a.tale.z === 9 && S.meta.future.x === 1); ok('正常資料不另存備份', !mem['slop.meta.bak']);
+ok('再次讀取仍保留', S.fixChar(JSON.parse(JSON.stringify(a))).later.y === 'flee'); const back = S.fixChar({ ...a, later: { y: 'seek', trait: 'liar' } }); ok('認識之後還原', back.tale.y === 'seek' && back.trait === 'liar' && !back.later); ok('自己改過的不會被還原', S.fixChar({ ...a, tale: { ...a.tale, y: 'prove' }, later: { y: 'seek' } }).tale.y === 'prove');
+S = await load({ chars: Array.from({ length: 8 }, (_, i) => c('L' + i)) }); S.merge({ chars: Array.from({ length: 8 }, (_, i) => c('C' + i)), future: 3 }); ok('合併不丟角色，也不丟不認識的欄位', S.meta.chars.length === 16 && S.meta.future === 3);

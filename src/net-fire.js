@@ -3,6 +3,7 @@ import { initializeApp } from 'firebase/app';
 import { getAuth, onAuthStateChanged, signInAnonymously, signInWithPopup, signInWithCredential, linkWithPopup, linkWithCredential, GoogleAuthProvider, signOut, connectAuthEmulator } from 'firebase/auth';
 import { getDatabase, ref, get, set, push, update, remove, onValue, onChildAdded, onDisconnect, runTransaction, connectDatabaseEmulator, query, limitToLast } from 'firebase/database';
 import { reduce, newRoom, upgrade, VER } from './engine.js';
+import { scrub } from './scrub.js';
 
 let auth, db, offset = 0, testId = null; // testId 只在本機模擬器測試時使用
 export function startFire(cfg, onUser) {
@@ -52,14 +53,18 @@ export async function openRoom(code, cb) {
   const u = await user(), base = `rooms/${code}`, uid = u.uid;
   const first = await get(ref(db, `${base}/s`));
   if (first.exists() && JSON.parse(first.val().j).ver !== VER) {
-    // 房間是舊版開的：轉成新格式。別人同時轉換也不要緊，交易只會成功一次
+    // 房間是舊版開的：沒有其他人在線時才轉成新格式，否則仍開着舊頁面的隊友會看不懂。交易只會成功一次
+    if (JSON.parse(first.val().j).ver > VER) throw new Error('你的頁面比這個房間舊。請重新載入頁面，再輸入房號。');
+    const there = (await get(ref(db, `${base}/p`))).val() || {}; if (Object.keys(there).some(k => k !== uid)) throw new Error('隊友的頁面版本較舊。請全隊先離開並重新載入頁面，再輸入房號，進度會保留。');
     await runTransaction(ref(db, `${base}/s`), cur => { if (!cur) return cur; const s = JSON.parse(cur.j); if (s.ver === VER) return undefined; const n = upgrade(s, now()); return n ? pack(n) : undefined; }, { applyLocally: false });
     if (JSON.parse((await get(ref(db, `${base}/s`))).val().j).ver !== VER) throw new Error('你的頁面比這個房間舊。請重新載入頁面，再輸入房號。');
   }
   if (!first.exists()) throw new Error('找不到這個房號。請核對一次，或請房主重新開房。');
-  const offs = [], inner = []; let state = null, present = {}, gone = {}, tick, closed = false;
+  const offs = [], inner = []; let state = null, present = {}, gone = {}, tick, closed = false, linked = false, marking = false;
   const me = ref(db, `${base}/p/${uid}`);
   const pic = ref(db, `${base}/a/${uid}`);
+  // 登記在線。先約定斷線時清走標記，再寫上標記和小圖
+  const mark = async () => { if (closed || marking) return; marking = true; try { await onDisconnect(me).remove(); if (!closed) { await set(me, true); await net.putImg(); } } catch { /* 下一秒再試 */ } marking = false; if (closed) await remove(me).catch(() => {}); };
   const net = { uid, code, now, avatars: {}, img: '',
     // 小圖只在主人連線期間存在：斷線時由資料庫自動刪除，重新連上再放一次
     async putImg() { if (closed || !net.img) return; await onDisconnect(pic).remove(); if (!closed) await set(pic, net.img); },
@@ -72,7 +77,7 @@ export async function openRoom(code, cb) {
     },
     async dispatch(a) {
       if (closed) return false;
-      const r = await runTransaction(ref(db, `${base}/s`), cur => { if (!cur) return cur; const n = reduce(JSON.parse(cur.j), { id: uid, ...a, now: now() }); return n ? pack(n) : undefined; }, { applyLocally: false });
+      const r = await runTransaction(ref(db, `${base}/s`), cur => { if (!cur) return cur; const old = JSON.parse(cur.j); if (old.ver !== VER) return undefined; const n = reduce(old, { id: uid, ...a, now: now() }); return n ? pack(n) : undefined; }, { applyLocally: false });
       return r.committed;
     },
     chat(n, x) { return push(ref(db, `${base}/c`), { u: uid, n: n.slice(0, 12), x: x.slice(0, 200), t: now() }); },
@@ -85,12 +90,14 @@ export async function openRoom(code, cb) {
       await onDisconnect(me).cancel();
       if (wipeRoom) { await remove(ref(db, base)); forget(code); } else await remove(me);
     } };
-  offs.push(onValue(ref(db, '.info/connected'), x => { cb.online(!!x.val()); if (x.val()) onDisconnect(me).remove().then(() => { if (!closed) return set(me, true).then(net.putImg); }).catch(() => {}); }));
-  offs.push(onValue(ref(db, `${base}/s`), x => { if (!x.exists()) { if (!closed) cb.gone(); return; } state = JSON.parse(x.val().j); cb.state(state); }));
+  offs.push(onValue(ref(db, '.info/connected'), x => { linked = !!x.val(); cb.online(linked); if (linked) mark(); }));
+  offs.push(onValue(ref(db, `${base}/s`), x => { if (!x.exists()) { if (!closed) cb.gone(); return; } state = scrub(JSON.parse(x.val().j)); cb.state(state); }));
   offs.push(onValue(ref(db, `${base}/p`), x => { present = x.val() || {}; cb.present(present); }));
   // 每秒檢查：時間到便推進；有人斷線超過 8 秒便由系統代行。由排最前的在線玩家負責，其他人稍後補上。
   let busy = false;
   tick = setInterval(async () => {
+    // 標記可能被另一個分頁或遲來的斷線清掉：仍然連線便補寫
+    if (linked && !closed && !present[uid]) mark();
     if (!state || busy || closed || !present[uid]) return;
     const hs = state.players.filter(p => !p.ai), on = hs.filter(p => present[p.id]), rank = on.findIndex(p => p.id === uid); if (rank < 0) return;
     const t = now(); let a = null;

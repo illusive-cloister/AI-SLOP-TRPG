@@ -3,7 +3,7 @@
 import { STATS, TRAITS, PERSONAS, STORIES, EVENTS, MUTS, CORS, SLOTS, EQUIP, RELICS, SKILLS, STARTERS, TRAIT_SKILL, PATHS, PACE, NARR, ENEMIES, BOSSES, HG, HG_LINES, HG_REST, HG_REST_SOLO, PROLOGUE, TIP_FIGHT, NOTES, NOTES_SOLO, NOTE_KEY } from './content.js';
 import { REASONS, ENTER, clean, fitTale, taleOf, temptNode } from './tales.js';
 
-export const VER = 2; // 狀態格式的版本。改格式時要在 upgrade() 補上轉換，不可令舊存檔失效
+export const VER = 3; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
 export const LAYERS = 5, GOAL = 5; // GOAL：走完一層需要的探索步數
 export const STAT_MIN = 15, STAT_MAX = 60, STAT_SUM = 200, STAT_CAP = 90;
 export const DIFFS = {
@@ -377,7 +377,7 @@ function rollFor(s, p, target, st) {
   const one = () => {
     const r = int(s, 100) + 1, g = p.trait === 'gambler' ? 2 : 1;
     const critAt = 5 * g, fumAt = 100 - (5 * g);
-    let k = r <= target ? (r <= critAt ? 'crit' : 'ok') : (r > fumAt ? 'fumble' : 'no');
+    let k = r <= critAt ? 'crit' : r > fumAt ? 'fumble' : r <= target ? 'ok' : 'no';
     if (hasCor(s, 'hungry') && r < 100 && r % 11 === 0) k = 'fumble';
     return { r, k };
   };
@@ -575,6 +575,7 @@ function begin(s, now) {
 export function upgrade(old, now) {
   if (!old || !Array.isArray(old.players)) return null;
   if (old.ver === VER) return old;
+  if (old.ver >= 2 && old.ver < VER) return { ...structuredClone(old), ver: VER, v: (old.v || 0) + 1 }; // 第二版起格式相容，欠缺的欄位在使用時才補
   if (old.ver !== undefined) return null;
   const o = structuredClone(old), s = newRoom({ code: o.code, seed: o.rng, host: o.host, settings: o.settings, now: o.born });
   for (const k of ['v', 'pid', 'ink', 'used', 'notes', 'tend', 'stats', 'ending', 'boss']) if (o[k] !== undefined) s[k] = o[k];
@@ -660,7 +661,7 @@ export function reduce(old, a) {
     }
     case 'ready': {
       if (!['result', 'shop'].includes(s.phase) || !me || s.ready[a.id]) return null; s.ready[a.id] = 1;
-      if (!s.deadline && s.settings.timer && humans(s).length > 1) s.deadline = now + 25000;
+      if (!s.deadline && s.settings.timer && humans(s).length > 1) s.deadline = now + (['open', 'choice', 'layer'].includes(s.node.type) ? 60000 : 35000);
       maybeResolve(s, now); break;
     }
     case 'timeout':

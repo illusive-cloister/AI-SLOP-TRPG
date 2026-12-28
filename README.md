@@ -9,6 +9,8 @@
 - `src/content.js`：所有文字、事件、異變、敵人、裝備。加內容只需改這裡。
 - `src/tales.js`：角色的世界、走進故事的原因與個人任務的文字。`node test/tales.mjs` 會驗證任務必定出現、斷線不會卡住。
 - `test/party.mjs`：驗證單人必定有迴觀、多人時她不佔名額。
+- `src/scrub.js`：清理從網絡收到的房間資料。
+- `test/store.mjs`、`test/rooms.mjs`（要先啟動模擬器）：壞資料、兩個分頁、新舊版本同房與惡意內容。
 - `src/voices.js`：六種性格的預設台詞。改完文字執行 `node test/text.mjs`，檢查每組夠 10 句、沒有重複。
 - `src/engine.js`：規則。`reduce(狀態, 動作)`，沒有副作用，亂數種子在狀態裡。
 - `src/net-solo.js`、`src/net-fire.js`：單人存檔、多人連線與帳號。沒有伺服器程式，靠資料庫交易避免衝突。
