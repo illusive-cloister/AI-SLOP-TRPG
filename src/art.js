@@ -15,11 +15,6 @@ const S = {
   ever: [Y, () => [0, 1, 2, 3, 4, 5, 6, 7].map(i => `<path d="M400 190L${i * 130 - 60} -40h64z" fill="#ffe27a"/>`).join('') + dia(400, 185, 165, W, '#f1ead8') + dia(400, 185, 105, Y, '#e0a800') + dia(400, 185, 52, R, '#b8330f') + [40, 118, 196, 564, 642, 720].map(x => dia(x + 20, 268, 19, K) + tri(x - 14, 385, 68, 96, K)).join('')],
   proof: [W, () => [40, 90, 140, 190, 240, 290].map((y, i) => box(50, y, [640, 700, 520, 690, 600, 300][i], 17, K)).join('') + g('830 -30l80 60L382 268l-60 -60', R) + g('870 0l40 30L382 268l-30 -30', '#b8330f') + g('322 208l60 60l-104 34', P) + g('292 266l26 26l-40 10', R) + box(50, 195, 250, 8, R)],
   home: [W, () => [[60, 150, 0], [230, 300, 0], [60, 270, 1], [350, 180, 1], [60, 106, 2], [440, 90, 2], [60, 214, 3], [294, 236, 3], [60, 345, 4]].map(([x, w, r]) => box(x, 46 + r * 60, w, 24, 'var(--ink)')).join('') + `<path d="M190 158h226v44H190z" fill="none" stroke="${R}" stroke-width="5" stroke-dasharray="12 8"/>` + g('303 202l34 50h-68', R) + tri(560, 330, 190, 280, 'var(--ink)') + g('655 50l95 280h-60', 'var(--dim)') + tri(618, 330, 74, 110, R) + dia(655, 200, 20, 'var(--bg)')],
-  // 迴觀：藍底上的白髮少女，全身由三角形與方形砌成
-  blank: [B, () => g('0 0h330L0 250', '#0a47b8') + g('800 0v360H560', N) + g('292 360l24 -230l84 -104l-20 334', W) + g('508 360l-24 -230l-84 -104l20 334', '#dfe6f5') + g('316 130l-62 150l38 80', '#c5d2ee') + g('484 130l62 150l-38 80', '#a9bce3') +
-    g('346 128h108l-8 86l-46 46l-46 -46', '#ffe3d3') + g('400 128h54l-8 86l-46 46', '#f6cbb6') + box(382, 246, 36, 34, '#f0bda6') + tri(306, 372, 188, 108, K) + g('400 264l94 108h-66', '#2b2b2b') + g('372 296l28 36l28 -36l-28 -14', W) + box(394, 326, 12, 12, R) +
-    g('400 26l-66 96l12 46l30 -52', W) + g('400 26l-24 90l24 34l22 -34', '#eef2fb') + g('400 26l22 90l32 50l14 -44', '#dfe6f5') + g('362 180l26 -4l-4 14l-18 2', K) + g('412 176l26 4l-4 12l-18 -2', K) + box(374, 180, 7, 9, R) + box(420, 180, 7, 9, R) + g('390 226h20l-10 5', '#b8330f') +
-    [[180, 90, 20], [232, 190, 12], [120, 230, 27], [610, 80, 15], [668, 190, 24], [590, 270, 12]].map(([x, y, r], i) => i % 2 ? dia(x, y, r, W, '#c5d2ee') : tri(x - r, y + r, r * 2, r * 1.8, W, '#c5d2ee')).join('')],
   // 只有背景，留給立繪站在前面
   sky: [B, () => g('0 0h330L0 250', '#0a47b8') + g('800 0v360H560', N) + [[180, 90, 20], [232, 190, 12], [120, 230, 27], [330, 70, 15], [400, 250, 24]].map(([x, y, r], i) => i % 2 ? dia(x, y, r, W, '#c5d2ee') : tri(x - r, y + r, r * 2, r * 1.8, W, '#c5d2ee')).join('')],
   void: [K, () => Array.from({ length: 26 }, (_, i) => { const x = (i * 197) % 800, y = (i * 131) % 340, r = 8 + (i * 7) % 34; return i % 3 ? tri(x - r, y + r, r * 2, r * 1.8, [W, R, '#2b2b2b', B][i % 4]) : box(x, y, r * 1.6, r * 1.6, ['#2b2b2b', Y, W][i % 5 % 3]); }).join('') + tri(300, 360, 200, 270, W, '#dcd6ca') + tri(364, 360, 72, 120, K)]
@@ -37,8 +32,10 @@ function slice(x, n, off) {
   return `<defs>${Array.from({ length: n }, (_, i) => `<clipPath id="k${i}"><path d="M-200 ${i * h - 70}L1000 ${i * h - 10}v${h + .6}L-200 ${i * h - 70 + h + .6}z"/></clipPath>`).join('')}</defs>` + Array.from({ length: n }, (_, i) => `<g transform="translate(${(i % 2 ? 1 : -1) * off * (.6 + (i * 37 % 5) / 6)} 0)"><g clip-path="url(#k${i})">${x}</g></g>`).join('');
 }
 export function art(id, mut, cors) {
-  const [bg, f] = S[id] || S.blank, home = id === 'home', c = (cors || []).length;
+  // 未有立繪的場面只放一張灰色圖片，不受異變影響
+  if (!S[id]) return '<svg class="art" viewBox="0 0 800 360" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="800" height="360" fill="#b8b8b8"/></svg>';
+  const [bg, f] = S[id], home = id === 'home', c = (cors || []).length;
   let body = wrap(`<rect x="-200" width="1200" height="380" fill="${home ? 'var(--bg)' : bg}"/>${f()}`, mut);
-  if (mut === 'lie') body = slice(body, 6 + c * 2, 46 + c * 10); else if (c) body = slice(body, 4 + c * 2, 14 + c * 12); else if (!home && id !== 'blank') body = slice(body, 3, 7);
-  return `<svg class="art" viewBox="0 0 800 360" preserveAspectRatio="${id === 'blank' ? 'xMidYMin' : 'xMidYMid'} ${home ? 'meet' : 'slice'}" aria-hidden="true">${body}</svg>`;
+  if (mut === 'lie') body = slice(body, 6 + c * 2, 46 + c * 10); else if (c) body = slice(body, 4 + c * 2, 14 + c * 12); else if (!home) body = slice(body, 3, 7);
+  return `<svg class="art" viewBox="0 0 800 360" preserveAspectRatio="xMidYMid ${home ? 'meet' : 'slice'}" aria-hidden="true">${body}</svg>`;
 }

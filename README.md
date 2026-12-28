@@ -17,7 +17,7 @@
 - `src/changes.js`：版本號與更新紀錄。每版加一條，不寫劇透，最後一句是廢話。
 - `test/notes.mjs`：頁邊註累積與單人限定內容。次序就是收藏編號，只可改字。
 - `src/update.js`：檢查新版本。建置時會在 `docs/version.json` 寫入由內容計算的編號，與玩家手上的不同便顯示更新提示。
-- `oc/`：角色立繪，檔名「角色-表情.png」，例如 `huiguan-calm.png`、`huiguan-smile.png`、`huiguan-odd.png`。放進去再建置便會出現，沒有便用幾何插圖。
+- `oc/`：角色立繪，檔名「角色-表情.png」，例如 `huiguan-calm.png`、`huiguan-smile.png`、`huiguan-odd.png`。放進去再建置便會出現，沒有便用灰色圖片。
 - 改動狀態格式時，提高 `engine.js` 的 `VER` 並在 `upgrade()` 補上轉換，不可令舊存檔失效。
 - `docs/` 是產生出來的檔案（GitHub Pages 讀取這裡），不要直接改。
 
