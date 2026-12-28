@@ -2,7 +2,7 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, onAuthStateChanged, signInAnonymously, signInWithPopup, signInWithCredential, linkWithPopup, linkWithCredential, GoogleAuthProvider, signOut, connectAuthEmulator } from 'firebase/auth';
 import { getDatabase, ref, get, set, push, update, remove, onValue, onChildAdded, onDisconnect, runTransaction, connectDatabaseEmulator, query, limitToLast } from 'firebase/database';
-import { reduce, newRoom } from './engine.js';
+import { reduce, newRoom, upgrade, VER } from './engine.js';
 
 let auth, db, offset = 0, testId = null; // testId 只在本機模擬器測試時使用
 export function startFire(cfg, onUser) {
@@ -50,7 +50,13 @@ export async function createRoom(tutorial) {
 }
 export async function openRoom(code, cb) {
   const u = await user(), base = `rooms/${code}`, uid = u.uid;
-  if (!(await get(ref(db, `${base}/s`))).exists()) throw new Error('找不到這個房號。請核對一次，或請房主重新開房。');
+  const first = await get(ref(db, `${base}/s`));
+  if (first.exists() && JSON.parse(first.val().j).ver !== VER) {
+    // 房間是舊版開的：轉成新格式。別人同時轉換也不要緊，交易只會成功一次
+    await runTransaction(ref(db, `${base}/s`), cur => { if (!cur) return cur; const s = JSON.parse(cur.j); if (s.ver === VER) return undefined; const n = upgrade(s, now()); return n ? pack(n) : undefined; }, { applyLocally: false });
+    if (JSON.parse((await get(ref(db, `${base}/s`))).val().j).ver !== VER) throw new Error('你的頁面比這個房間舊。請重新載入頁面，再輸入房號。');
+  }
+  if (!first.exists()) throw new Error('找不到這個房號。請核對一次，或請房主重新開房。');
   const offs = [], inner = []; let state = null, present = {}, gone = {}, tick, closed = false;
   const me = ref(db, `${base}/p/${uid}`);
   const pic = ref(db, `${base}/a/${uid}`);

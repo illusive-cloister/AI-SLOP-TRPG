@@ -1,7 +1,7 @@
 // 單人模式：一切在自己的瀏覽器裡進行，每一步自動存檔。
-import { reduce, newRoom } from './engine.js';
+import { reduce, newRoom, upgrade } from './engine.js';
 const KEY = 'slop.solo';
-export const soloSave = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.phase !== 'end' ? s : null; } catch { return null; } };
+export const soloSave = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.phase !== 'end' ? upgrade(s, Date.now()) : null; } catch { return null; } };
 export function soloNet(onState, resume, tutorial) {
   let s = resume || newRoom({ code: '單人', seed: (Math.random() * 2 ** 32) | 0, host: 'me', settings: { timer: 0, tutorial }, now: Date.now() });
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* 無法存檔時照樣可以玩 */ } };

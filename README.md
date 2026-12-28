@@ -12,6 +12,9 @@
 - `src/store.js`：角色與收藏的儲存與合併。
 - `src/main.js`、`src/art.js`、`src/style.css`：畫面與插圖。
 - `src/config.js`：Firebase 設定。頭像小圖只在房間內、主人連線期間存在，斷線由資料庫自動刪除。
+- `src/changes.js`：版本號與更新紀錄。每版加一條，不寫劇透，最後一句是廢話。
+- `oc/`：角色立繪，檔名「角色-表情.png」，例如 `huiguan-calm.png`、`huiguan-smile.png`、`huiguan-odd.png`。放進去再建置便會出現，沒有便用幾何插圖。
+- 改動狀態格式時，提高 `engine.js` 的 `VER` 並在 `upgrade()` 補上轉換，不可令舊存檔失效。
 - `docs/` 是產生出來的檔案（GitHub Pages 讀取這裡），不要直接改。
 
 `npm install`，改完執行 `npm run build` 再提交。`npm test` 會讓電腦自動試玩並檢查有沒有卡住。
