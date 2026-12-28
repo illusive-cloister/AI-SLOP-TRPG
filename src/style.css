@@ -81,3 +81,4 @@ em{font-style:normal}h4{font-size:14px;margin:14px 0 4px;border-bottom:2px solid
 .see{display:flex;gap:10px;align-items:flex-start;margin:14px 0}.see .av{margin-top:3px}.see p{margin:0}
 fieldset{border:0;padding:0;margin:16px 0 0;display:grid;gap:8px}legend{padding:0;margin-bottom:6px}
 .tells{display:grid;gap:0;margin:14px 0;border-top:2px solid var(--ink)}.tells>*{border:0;border-bottom:1px solid var(--rule);padding:14px 4px;font-size:19px;line-height:1.5;text-align:start}.tells button{width:100%}.tells button:disabled{opacity:1}.tells s,.tells button.on>span:first-child{text-decoration:line-through;text-decoration-thickness:3px;text-decoration-color:var(--red)}
+.look{border-top:1px solid var(--rule);padding:4px 0}.look summary{cursor:pointer;padding:10px 0;min-height:44px}.look .chips{max-height:260px;overflow-y:auto;overscroll-behavior:contain;padding:2px}

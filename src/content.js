@@ -7,7 +7,16 @@ export const TRAITS = {
   liar: { n: '騙子', d: '事件判定時，只要有隊友沒有投同一個選項，成功率 +15；沒有其他玩家同行時一律 +15。戰鬥時 +5。' },
   healer: { n: '醫者', d: '歇腳時，全隊額外恢復 2 點。' },
   gambler: { n: '賭徒', d: '擲出 1 至 10 都算大成功，但 91 至 100 都算大失敗。（其他人是 1 至 5 和 96 至 100）' },
-  reader: { n: '故事狂', d: '每稿第一次執行判定，成功率 +20。' }
+  reader: { n: '故事狂', d: '每稿第一次執行判定，成功率 +20。' },
+  courier: { n: '信差', d: '每稿第一次走分岔路時，多前進 1 步。' },
+  forager: { n: '拾荒者', d: '每次戰勝敵人後，隊伍多得 3 滴墨。' },
+  cook: { n: '廚子', d: '每翻到新的一稿，全隊多恢復 2 點生命。' },
+  bard: { n: '樂師', d: '每場戰鬥開始時，全隊第一次受到的傷害 −2。' },
+  mapper: { n: '製圖師', d: '每次走到分岔路，都認得出其中一條路通往甚麼。' },
+  clock: { n: '鐘錶匠', d: '每稿一次，自己在事件裡判定失敗時，自動重擲。' },
+  noble: { n: '落難貴族', d: '攤檔的貨品全部便宜 2 滴墨。' },
+  grave: { n: '守墓人', d: '生命或自我只剩一半或以下時，成功率 +10。' },
+  seer: { n: '占卜師', d: '戰鬥一開始，全隊便知道敵人的弱點。' }
 };
 
 export const OCCASIONS = { ok: '判定成功', crit: '大成功', no: '判定失敗', hurt: '受傷', down: '倒下', win: '戰勝' };
@@ -251,6 +260,24 @@ export const SKILLS = {
   stitch: { n: '縫合', st: 'int', d: '替最虛弱的隊友恢復 4 點生命。', heal: 4, x: '針腳細密，像在補一本翻爛了的書。「忍一忍，這句很長。」' },
   allin: { n: '孤注一擲', st: 'dex', d: '造成 9 點傷害；失敗時自己失去 2 點生命。', dmg: 9, cost: 2, x: '硬幣在半空轉了很久。你忽然發現它兩面都沒有圖案。' },
   spoil: { n: '劇透', st: 'int', d: '造成 3 點傷害，並製造 1 點破綻。', dmg: 3, expose: 1, x: '「我看過這本，你在第三章就死了。」它的動作明顯慢了下來。' },
+  flurry: { n: '連打', st: 'dex', d: '造成 5 點傷害，失敗仍有 1 點。', dmg: 5, miss: 1, x: '一下、兩下、三下。它還在數，你已經停手了。' },
+  trip: { n: '絆腿', st: 'dex', d: '造成 3 點傷害，敵人下一次攻擊 −2。', dmg: 3, soften: 2, x: '再可怕的東西，跌倒的樣子都差不多。' },
+  cover: { n: '掩護', st: 'str', d: '造成 2 點傷害，全隊下一次受到的傷害 −2。', dmg: 2, guard: 2, x: '你站的位置，剛好是它想看的那一邊。' },
+  trap: { n: '設陷阱', st: 'int', d: '造成 5 點傷害。', dmg: 5, x: '它低頭看了看腳下，再看看你。你也低頭看了看。' },
+  salve: { n: '敷藥', st: 'int', d: '造成 1 點傷害，替最虛弱的隊友恢復 3 點生命。', dmg: 1, heal: 3, x: '「會有點涼。」其實會很痛，但先說涼，總是好一點。' },
+  taunt: { n: '挑釁', st: 'cha', d: '造成 4 點傷害，敵人下一次攻擊 −1。', dmg: 4, soften: 1, x: '它的台詞裡，沒有預備怎樣回應這一句。' },
+  hum: { n: '哼唱', st: 'cha', d: '造成 2 點傷害，全隊恢復 1 點自我。', dmg: 2, calm: 1, x: '一首沒有歌詞的歌。聽見的人，各自想起了不同的歌詞。' },
+  stare: { n: '凝視', st: 'wil', d: '造成 3 點傷害，找出弱點，之後全隊傷害 +1（最多 +3）。', dmg: 3, expose: 1, know: 1, x: '不必動手。先眨眼的那一個，便是寫得比較淺的那一個。' },
+  wish: { n: '祈願', st: 'wil', d: '全隊恢復 1 點自我，下一次受到的傷害 −2。', calm: 1, guard: 2, x: '沒有說出口。說出來便會被人改掉。' },
+  express: { n: '急件', st: 'dex', d: '造成 4 點傷害，隊伍得 1 滴墨。', dmg: 4, ink: 1, x: '「請簽收。」它伸出手，才發現遞過來的是拳頭。' },
+  scrap: { n: '就地取材', st: 'str', d: '造成 5 點傷害，失敗仍有 1 點。', dmg: 5, miss: 1, x: '地上隨手撿的。用完之後，記得放回去。' },
+  broth: { n: '趁熱', st: 'wil', d: '替最虛弱的隊友恢復 3 點生命，全隊恢復 1 點自我。', heal: 3, calm: 1, x: '打得再兇，也要先喝一口。' },
+  requiem: { n: '安魂曲', st: 'cha', d: '造成 3 點傷害，全隊恢復 1 點自我。', dmg: 3, calm: 1, x: '它聽到第二段，才發現這首歌是唱給它的。' },
+  detour: { n: '抄近路', st: 'dex', d: '造成 4 點傷害，並躲開敵人的下一次攻擊。', dmg: 4, dodge: 1, x: '在地圖上，你和它之間有一道摺痕。你從摺痕走過去。' },
+  halt: { n: '停擺', st: 'int', d: '造成 3 點傷害，敵人下一次攻擊 −2。', dmg: 3, soften: 2, x: '「咔。」它的動作停在半路，像忘了上發條。' },
+  decree: { n: '下令', st: 'cha', d: '造成 5 點傷害。', dmg: 5, x: '「退下。」它退了一步，然後才想起自己不是僕人。' },
+  farewell: { n: '送別', st: 'wil', d: '造成 7 點傷害；失敗時自己失去 1 點生命。', dmg: 7, cost: 1, x: '你替它把衣領整理好。它忽然明白了是甚麼意思。' },
+  omen: { n: '預言', st: 'wil', d: '造成 2 點傷害，全隊下一次受到的傷害 −3。', dmg: 2, guard: 3, x: '「下一擊會落空，」你說。於是它便落空了。' },
   deja: { n: '似曾相識', st: 'int', d: '造成 2 點傷害，製造 1 點破綻，全隊下一次受到的傷害 −1。', dmg: 2, expose: 1, guard: 1, x: '「它接下來會往左。」迴觀沒有解釋她怎麼知道。' },
   cleave: { n: '劈開', st: 'str', d: '造成 6 點傷害，失敗仍有 2 點。', dmg: 6, miss: 2, x: '斧頭比你更清楚該落在哪裡。' },
   brow: { n: '點睛', st: 'dex', d: '造成 4 點傷害，敵人下一次攻擊 −1。', dmg: 4, soften: 1, x: '替它畫上眼睛。它第一次看清楚自己，愣住了。' },
@@ -261,11 +288,11 @@ export const SKILLS = {
   sever: { n: '斷髮', st: 'dex', d: '造成 5 點傷害，自己恢復 1 點生命。', dmg: 5, drain: 1, x: '一刀下去，斷的是它與這個故事的關係。' },
   fist: { n: '赤手空拳', st: 'best', d: '造成 3 點傷害，失敗仍有 1 點；成功時敵人下一次攻擊 −1。', dmg: 3, miss: 1, soften: 1, x: '兩手空空。所以抓得住它的手腕。' }
 };
-export const STARTERS = ['heavy', 'dash', 'read', 'talk', 'calm'];
+export const STARTERS = ['heavy', 'dash', 'read', 'talk', 'calm', 'flurry', 'trip', 'cover', 'trap', 'salve', 'taunt', 'hum', 'stare', 'wish'];
 // 每個出身的專屬技能
 // 沒有武器時的招式。內置角色可以用 bare 指定自己的一招
 export const BARE = 'fist';
-export const TRAIT_SKILL = { scribe: 'copy', watch: 'vigil', liar: 'bluff', healer: 'stitch', gambler: 'allin', reader: 'spoil' };
+export const TRAIT_SKILL = { scribe: 'copy', watch: 'vigil', liar: 'bluff', healer: 'stitch', gambler: 'allin', reader: 'spoil', courier: 'express', forager: 'scrap', cook: 'broth', bard: 'requiem', mapper: 'detour', clock: 'halt', noble: 'decree', grave: 'farewell', seer: 'omen' };
 
 // 分岔路口：選了才知道會遇上甚麼。pace 是這條路走得多快
 export const PATHS = {
