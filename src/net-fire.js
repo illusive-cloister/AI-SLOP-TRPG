@@ -30,6 +30,11 @@ export const cloudSave = (uid, data) => set(ref(db, `users/${uid}`), { t: now(),
 
 /* 房間 */
 const AZ = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const MINE = 'slop.rooms', mine = () => { try { return JSON.parse(localStorage.getItem(MINE)) || []; } catch { return []; } };
+const keepMine = a => { try { localStorage.setItem(MINE, JSON.stringify(a.slice(-30))); } catch { /* 不影響遊玩 */ } };
+const forget = code => keepMine(mine().filter(c => c !== code));
+// 沒有伺服器可以定時打掃，所以由開過房的人在下次開房時，清走自己超過一日沒有動靜的舊房間
+async function sweep() { for (const code of mine()) { try { const x = await get(ref(db, `rooms/${code}/s`)); if (x.exists() && now() - x.val().t < 864e5) continue; if (x.exists()) await remove(ref(db, `rooms/${code}`)); forget(code); } catch { /* 下次再清 */ } } }
 const pack = s => ({ v: s.v, t: now(), j: JSON.stringify(s) });
 export async function createRoom(tutorial) {
   const u = await user();
@@ -39,16 +44,26 @@ export async function createRoom(tutorial) {
     if (old.exists()) await remove(ref(db, `rooms/${code}`));
     const s = newRoom({ code, seed: crypto.getRandomValues(new Int32Array(1))[0], host: u.uid, settings: { tutorial }, now: now() });
     const r = await runTransaction(ref(db, `rooms/${code}/s`), cur => (cur ? undefined : pack(s)));
-    if (r.committed) return code;
+    if (r.committed) { keepMine([...mine(), code]); sweep(); return code; }
   }
   throw new Error('暫時找不到可用的房號，請再試一次。');
 }
 export async function openRoom(code, cb) {
   const u = await user(), base = `rooms/${code}`, uid = u.uid;
   if (!(await get(ref(db, `${base}/s`))).exists()) throw new Error('找不到這個房號。請核對一次，或請房主重新開房。');
-  const offs = []; let state = null, present = {}, gone = {}, tick, closed = false;
+  const offs = [], inner = []; let state = null, present = {}, gone = {}, tick, closed = false;
   const me = ref(db, `${base}/p/${uid}`);
-  const net = { uid, code, now,
+  const pic = ref(db, `${base}/a/${uid}`);
+  const net = { uid, code, now, avatars: {}, img: '',
+    // 小圖只在主人連線期間存在：斷線時由資料庫自動刪除，重新連上再放一次
+    async putImg() { if (closed || !net.img) return; await onDisconnect(pic).remove(); if (!closed) await set(pic, net.img); },
+    // 成為房間成員之後，才有權讀取圖片和聊天
+    async joined(img) {
+      net.img = img && img.length <= 30000 ? img : ''; inner.splice(0).forEach(x => x()); cb.clearChat();
+      inner.push(onValue(ref(db, `${base}/a`), x => { Object.assign(net.avatars, x.val() || {}); cb.avatars(); }, () => {}));
+      inner.push(onChildAdded(query(ref(db, `${base}/c`), limitToLast(60)), x => cb.chat(x.val()), () => {}));
+      await net.putImg();
+    },
     async dispatch(a) {
       if (closed) return false;
       const r = await runTransaction(ref(db, `${base}/s`), cur => { if (!cur) return cur; const n = reduce(JSON.parse(cur.j), { id: uid, ...a, now: now() }); return n ? pack(n) : undefined; }, { applyLocally: false });
@@ -57,14 +72,16 @@ export async function openRoom(code, cb) {
     chat(n, x) { return push(ref(db, `${base}/c`), { u: uid, n: n.slice(0, 12), x: x.slice(0, 200), t: now() }); },
     async leave() {
       const last = !state || state.players.filter(p => !p.ai && !p.away && p.id !== uid).length === 0;
-      await net.dispatch({ type: 'leave' }); closed = true; clearInterval(tick); offs.forEach(f => f());
-      await onDisconnect(me).cancel(); await remove(me);
-      if (last && state && (state.phase === 'lobby' || state.phase === 'end')) await remove(ref(db, base));
+      const wipeRoom = last && state && (state.phase === 'lobby' || state.phase === 'end') && state.players.some(p => p.id === uid);
+      if (net.img) { await onDisconnect(pic).cancel(); await remove(pic); }
+      if (!wipeRoom) await net.dispatch({ type: 'leave' });
+      closed = true; clearInterval(tick); [...offs, ...inner].forEach(f => f());
+      await onDisconnect(me).cancel();
+      if (wipeRoom) { await remove(ref(db, base)); forget(code); } else await remove(me);
     } };
-  offs.push(onValue(ref(db, '.info/connected'), x => { cb.online(!!x.val()); if (x.val()) onDisconnect(me).remove().then(() => { if (!closed) set(me, true); }); }));
+  offs.push(onValue(ref(db, '.info/connected'), x => { cb.online(!!x.val()); if (x.val()) onDisconnect(me).remove().then(() => { if (!closed) return set(me, true).then(net.putImg); }).catch(() => {}); }));
   offs.push(onValue(ref(db, `${base}/s`), x => { if (!x.exists()) { if (!closed) cb.gone(); return; } state = JSON.parse(x.val().j); cb.state(state); }));
   offs.push(onValue(ref(db, `${base}/p`), x => { present = x.val() || {}; cb.present(present); }));
-  offs.push(onChildAdded(query(ref(db, `${base}/c`), limitToLast(60)), x => cb.chat(x.val())));
   // 每秒檢查：時間到便推進；有人斷線超過 8 秒便由系統代行。由排最前的在線玩家負責，其他人稍後補上。
   let busy = false;
   tick = setInterval(async () => {

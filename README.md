@@ -11,7 +11,7 @@
 - `src/net-solo.js`、`src/net-fire.js`：單人存檔、多人連線與帳號。沒有伺服器程式，靠資料庫交易避免衝突。
 - `src/store.js`：角色與收藏的儲存與合併。
 - `src/main.js`、`src/art.js`、`src/style.css`：畫面與插圖。
-- `src/config.js`：Firebase 設定，未填時只能單人遊玩。
+- `src/config.js`：Firebase 設定。頭像小圖只在房間內、主人連線期間存在，斷線由資料庫自動刪除。
 - `docs/` 是產生出來的檔案（GitHub Pages 讀取這裡），不要直接改。
 
 `npm install`，改完執行 `npm run build` 再提交。`npm test` 會讓電腦自動試玩並檢查有沒有卡住。

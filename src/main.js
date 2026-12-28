@@ -14,9 +14,11 @@ let view = 'home', net = null, st = null, me = null, draft = null, lastPid = -1,
 /* ---------- 小工具 ---------- */
 let tt; function toast(t) { $('#toast').textContent = t; clearTimeout(tt); tt = setTimeout(() => { $('#toast').textContent = ''; }, 4500); }
 const okImg = x => typeof x === 'string' && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(x);
-function av(p, small) { const img = p.img || (p.stats && !p.cid ? imgs[p.id] : net && p.id === net.uid ? imgs[p.cid] : ''); return okImg(img) ? `<img class="av${small ? ' s' : ''}" src="${img}" alt="">` : `<span class="av c${p.color | 0}${small ? ' s' : ''}" aria-hidden="true">${esc([...(p.name || '?')][0])}</span>`; }
+const imgOf = p => p.img || (p.stats && !p.cid ? imgs[p.id] : net ? (p.id === net.uid && imgs[p.cid]) || (net.avatars && net.avatars[p.id]) : '');
+function av(p, small) { const img = imgOf(p); return okImg(img) ? `<img class="av${small ? ' s' : ''}" src="${img}" alt="">` : `<span class="av c${p.color | 0}${small ? ' s' : ''}" aria-hidden="true">${esc([...(p.name || '?')][0])}</span>`; }
 const bar = (n, v, m, c) => `<div class="bar ${c}">${n}<span><i style="width:${Math.max(0, Math.min(100, v / m * 100))}%"></i></span>${v}/${m}</div>`;
 const statRow = f => `<div class="stats">${K.map(k => `<span>${C.STATS[k]}<b>${f(k)}</b></span>`).join('')}</div>`;
+const small = x => (okImg(x) ? x : '');
 const newChar = () => ({ id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: '', color: 1, stats: Object.fromEntries(K.map(k => [k, 50])), trait: 'scribe', persona: 'calm', lines: {}, t: 0 });
 const curChar = () => meta.chars.find(c => c.id === meta.cur) || meta.chars[0];
 const me_ = () => st && net && st.players.find(p => p.id === net.uid);
@@ -31,7 +33,7 @@ function home() {
   ${art('home')}<h1>有一行空白，剛好放得下你。</h1><p style="margin-top:12px">1 至 4 人的文字冒險。帶着你的角色走進被寫壞了的童話與神話，投票、擲骰，走到第五層的最後一頁。</p>
   <div class="cols"><section><h3>角色</h3>${c ? `<div class="row" style="margin:12px 0">${av(c)}<div><b>${esc(c.name)}</b><br><small class="dim">${C.TRAITS[c.trait].n}，${C.PERSONAS[c.persona].n}</small></div></div>` : '<p class="dim">還沒有角色。先捏一個，才可以出發。</p>'}<div class="row"><button data-a="chars">${c ? '更換或編輯' : '捏一個角色'}</button><button class="q" data-a="book">收藏</button></div></section>
   <section><h3>單人</h3><p class="dim">可以帶迴觀同行。進度會自動保存在這部裝置。</p><div class="row">${save ? '<button class="go" data-a="resume">繼續上次冒險</button>' : ''}<button class="${save ? '' : 'go'}" data-a="solo">開始新冒險</button></div></section>
-  <section><h3>和朋友一起</h3>${cfg ? `<div class="row"><button class="go" data-a="host">開房</button></div><form class="row" data-f="join" style="margin-top:12px"><input class="grow" type="text" id="roomcode" aria-label="五位房號" placeholder="輸入五位房號" maxlength="5" autocapitalize="characters" autocomplete="off" value="${esc(new URLSearchParams(location.search).get('room') || '')}"><button>加入</button></form>${!me || me.guest ? '<p class="sm dim" style="margin-top:12px">未登入便是訪客，系統會給你一個臨時帳號，並在建立 30 日後自動刪除。訪客的角色和收藏只存在這部裝置；想長期保存或換裝置遊玩，請以 Google 登入。</p>' : '<p class="sm dim" style="margin-top:12px">角色設定和收藏會跟着帳號走。頭像圖片只留在這部裝置。</p>'}` : '<p class="dim">這是試玩版，未接上連線服務，暫時只能單人遊玩。</p>'}</section></div></div>`;
+  <section><h3>和朋友一起</h3>${cfg ? `<div class="row"><button class="go" data-a="host">開房</button></div><form class="row" data-f="join" style="margin-top:12px"><input class="grow" type="text" id="roomcode" aria-label="五位房號" placeholder="輸入五位房號" maxlength="5" autocapitalize="characters" autocomplete="off" value="${esc(new URLSearchParams(location.search).get('room') || '')}"><button>加入</button></form>${!me || me.guest ? '<p class="sm dim" style="margin-top:12px">未登入便是訪客，系統會給你一個臨時帳號，並在建立 30 日後自動刪除。訪客的角色和收藏只存在這部裝置；想長期保存或換裝置遊玩，請以 Google 登入。</p>' : '<p class="sm dim" style="margin-top:12px">角色設定和收藏會跟着帳號走。頭像圖片不會，換裝置時要重新選一次。</p>'}` : '<p class="dim">這是試玩版，未接上連線服務，暫時只能單人遊玩。</p>'}</section></div></div>`;
 }
 /* ---------- 角色 ---------- */
 function chars() {
@@ -44,7 +46,7 @@ function editor() {
   return `<div class="wrap"><header class="top"><b>捏角色</b><button class="q" data-a="chars">返回</button></header><div class="cols">
   <section><h3>身分</h3><label>名字<input type="text" id="c-name" data-d="name" maxlength="12" value="${esc(d.name)}" placeholder="最多 12 個字"></label>
   <div class="row" style="margin:14px 0">${av({ ...d, name: d.name || '？' })}<label class="grow">頭像圖片（可不選）<input type="file" id="c-img" accept="image/*" style="width:100%"></label>${d.img ? '<button class="q" data-a="noimg">移除圖片</button>' : ''}</div>
-  <small class="dim">圖片只存在這部裝置，不會上傳。同房的隊友會看見你的代表顏色和名字首字。</small><div class="chips" style="margin-top:10px" role="group" aria-label="代表顏色">${['白', '紅', '藍', '黃', '黑', '綠'].map((n, i) => `<button class="${d.color === i ? 'on' : ''}" data-a="color" data-v="${i}">${n}</button>`).join('')}</div></section>
+  <small class="dim">圖片存在這部裝置。多人時會傳一張小圖給同房的隊友看，你離開或斷線便會刪除。</small><div class="chips" style="margin-top:10px" role="group" aria-label="代表顏色">${['白', '紅', '藍', '黃', '黑', '綠'].map((n, i) => `<button class="${d.color === i ? 'on' : ''}" data-a="color" data-v="${i}">${n}</button>`).join('')}</div></section>
   <section><h3>能力 <span id="left" class="red">還有 ${left()} 點</span></h3>${K.map(k => `<label class="alloc">${C.STATS[k]}<input type="range" id="s-${k}" data-s="${k}" min="20" max="75" step="5" value="${d.stats[k]}"><b id="v-${k}">${d.stats[k]}</b></label>`).join('')}<small class="dim">數字就是判定的基本成功率。體魄愈高，生命愈多；意志愈高，自我愈多。</small></section>
   <section><h3>出身</h3><div class="chips">${Object.entries(C.TRAITS).map(([k, t]) => `<button class="${d.trait === k ? 'on' : ''}" data-a="trait" data-v="${k}">${t.n}</button>`).join('')}</div><p style="margin-top:10px">${C.TRAITS[d.trait].d}</p></section>
   <section><h3>性格</h3><div class="chips">${Object.entries(C.PERSONAS).map(([k, t]) => `<button class="${d.persona === k ? 'on' : ''}" data-a="persona" data-v="${k}">${t.n}</button>`).join('')}</div><p style="margin-top:10px">「${C.PERSONAS[d.persona].l.crit[0]}」</p>
@@ -131,7 +133,7 @@ function endView() {
     `<ul class="fx"><li>走到第 ${st.layer} 層，經過 ${st.seen.length} 個故事</li><li>修補 ${st.tend.m} 次，改寫 ${st.tend.r} 次</li><li>擲骰 ${z.rolls} 次，成功 ${z.ok} 次，大成功 ${z.crit} 次，大失敗 ${z.fumble} 次</li><li>戰鬥 ${z.fights} 場</li></ul><div class="row">${st.host === net.uid ? '<button class="go" data-a="again">再來一局</button>' : '<span>等待房主再開一局，或</span>'}<button data-a="leave">回到首頁</button></div>`;
 }
 function side() {
-  return `<div class="party"><h3>隊伍</h3>${st.players.map(p => { const g = ['hand', 'wear'].map(k => p[k] && C.EQUIP[p[k]]).filter(Boolean); return `<details class="pl ${p.down ? 'down' : ''}" data-p="${esc(p.id)}" ${openPl === p.id ? 'open' : ''}><summary>${av(p)}<div><b>${esc(p.name)}</b> <small class="dim">${p.down ? '殘頁' : p.away ? '離線，系統代行' : ''}</small></div><div style="grid-column:1/-1">${bar('生命', p.hp, E.maxHp(st, p), '')}${bar('自我', p.self, E.maxSelf(st, p), 'self')}</div></summary>${statRow(k => E.statOf(st, p, k))}<small class="dim">${C.TRAITS[p.trait].n}：${C.TRAITS[p.trait].d}${g.map(e => `<br>${e.n}：${e.d}`).join('')}</small></details>`; }).join('')}</div>
+  return `<div class="party"><h3>隊伍</h3>${st.players.map(p => { const g = ['hand', 'wear'].map(k => p[k] && C.EQUIP[p[k]]).filter(Boolean); return `<details class="pl ${p.down ? 'down' : ''}" data-p="${esc(p.id)}" ${openPl === p.id ? 'open' : ''}><summary>${av(p)}<div><b>${esc(p.name)}</b> <small class="dim">${p.down ? '殘頁' : p.away ? '離線，系統代行' : ''}</small></div><div style="grid-column:1/-1">${bar('生命', p.hp, E.maxHp(st, p), '')}${bar('自我', p.self, E.maxSelf(st, p), 'self')}</div></summary>${okImg(imgOf(p)) ? `<img class="big" src="${imgOf(p)}" alt="${esc(p.name)}的樣子">` : ''}${statRow(k => E.statOf(st, p, k))}<small class="dim">${C.TRAITS[p.trait].n}：${C.TRAITS[p.trait].d}${g.map(e => `<br>${e.n}：${e.d}`).join('')}</small></details>`; }).join('')}</div>
   <details class="pl" data-p="bag" ${openPl === 'bag' ? 'open' : ''}><summary style="display:block"><b>墨滴 ${st.ink}　異物 ${st.relics.length}</b></summary>${st.relics.map(id => `<div class="sm"><b>${C.RELICS[id].n}</b>　${C.RELICS[id].d}</div>`).join('') || '<small class="dim">還沒有異物。</small>'}</details>
   <details class="pl" data-p="log" ${openPl === 'log' ? 'open' : ''}><summary style="display:block"><b>紀錄</b></summary><div class="sm">${st.log.slice().reverse().map(esc).join('<br>')}</div></details>`;
 }
@@ -169,7 +171,7 @@ function onState(s) {
   if (s.phase !== 'lobby') { const n = s.notes.filter(i => !meta.notes.includes(i)); if (n.length) { meta.notes.push(...n); saveMeta(); } }
   if (s.phase === 'end' && recorded !== s.born && !(meta.last === s.born)) { recorded = s.born; meta.last = s.born; meta.runs++; if (s.players.some(p => p.id === C.HG.id)) meta.hg++; if (s.node.win) { meta.wins++; if (!meta.ends.includes(s.node.n)) meta.ends.push(s.node.n); } saveMeta(); }
   // 在大廳短暫離線太久而被移除的人，重新連上時自動回到房間
-  if (joined && net && s.phase === 'lobby' && !me_()) net.dispatch({ type: 'join', char: charFor(curChar()) }).catch(() => {});
+  if (joined && net && s.phase === 'lobby' && !me_()) { const n = net, c = curChar(); n.dispatch({ type: 'join', char: charFor(c) }).then(ok => ok && n.joined(small(imgs[c.id]))).catch(() => {}); }
   if (view === 'room') render();
 }
 function needChar() { if (curChar()) return true; draft = newChar(); go('edit'); toast('先捏一個角色，再出發。'); return false; }
@@ -178,10 +180,10 @@ function solo(resume) { reset(); view = 'room'; net = soloNet(onState, resume, !
 async function enter(code) {
   reset(); view = 'room'; render(); const c = curChar();
   try {
-    net = await Fire.openRoom(code, { state: onState, present: p => { present = p; }, online: x => { online = x; netLine(); }, gone: () => { toast('房間已經關閉。'); quit(true); }, chat: m => { chat.push(m); if (chat.length > 80) chat.shift(); const e = $('#chat'); if (e) { e.innerHTML = chatLines(); scrollChat(); } } });
+    net = await Fire.openRoom(code, { state: onState, present: p => { present = p; }, online: x => { online = x; netLine(); }, avatars: () => view === 'room' && st && render(), clearChat: () => { chat = []; }, gone: () => { toast('房間已經關閉。'); quit(true); }, chat: m => { chat.push(m); if (chat.length > 80) chat.shift(); const e = $('#chat'); if (e) { e.innerHTML = chatLines(); scrollChat(); } } });
     const ok = await net.dispatch({ type: 'join', char: charFor(c) });
     if (!ok && !me_()) { const why = st && st.phase !== 'lobby' ? '這個房間的冒險已經開始。' : '這個房間已經滿了。'; const n = net; net = null; go('home'); await n.leave(); throw new Error(why); }
-    joined = true;
+    joined = true; await net.joined(small(imgs[c.id]));
     try { localStorage.setItem('slop.room', code); history.replaceState(null, '', `?room=${code}`); } catch { /* 不影響遊玩 */ }
   } catch (e) { if (!net) { reset(); go('home'); } throw e; }
 }
@@ -220,7 +222,7 @@ document.addEventListener('input', e => { const d = e.target.dataset, v = e.targ
   if (d.d) draft[d.d] = v; if (d.l) draft.lines[d.l] = v;
   if (d.s) { const room = left() + draft.stats[d.s], x = Math.min(+v, Math.floor(room / 5) * 5); draft.stats[d.s] = x; e.target.value = x; $(`#v-${d.s}`).textContent = x; $('#left').textContent = `還有 ${left()} 點`; } });
 document.addEventListener('change', e => { const t = e.target; if (t.dataset.set) send({ type: 'settings', set: { [t.dataset.set]: t.checked } });
-  if (t.id === 'c-img' && t.files[0]) { const u = URL.createObjectURL(t.files[0]), im = new Image(); im.onload = () => { const c = document.createElement('canvas'), n = 160, k = Math.min(im.width, im.height); c.width = c.height = n; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, n, n); x.drawImage(im, (im.width - k) / 2, 0, k, k, 0, 0, n, n); draft.img = c.toDataURL('image/jpeg', 0.8); URL.revokeObjectURL(u); keep(); }; im.onerror = () => toast('這個檔案打不開，請換一張圖片。'); im.src = u; } });
+  if (t.id === 'c-img' && t.files[0]) { const u = URL.createObjectURL(t.files[0]), im = new Image(); im.onload = () => { const c = document.createElement('canvas'), n = 256, k = Math.min(im.width, im.height); c.width = c.height = n; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, n, n); x.drawImage(im, (im.width - k) / 2, 0, k, k, 0, 0, n, n); let q = 0.86; do { draft.img = c.toDataURL('image/jpeg', q); q -= 0.1; } while (draft.img.length > 30000 && q > 0.1); URL.revokeObjectURL(u); keep(); }; im.onerror = () => toast('這個檔案打不開，請換一張圖片。'); im.src = u; } });
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target.dataset.f;
   if (f === 'chat') { const i = $('#say'), x = i.value.trim(); if (x) { i.value = ''; net.chat(me_()?.name || '？', x).catch(() => toast('訊息未能送出。')); } }
   if (f === 'join') { const c = $('#roomcode').value.trim().toUpperCase(); if (!/^[A-HJ-NP-Z2-9]{5}$/.test(c)) return toast('房號是五個英文字母或數字，沒有 I、O、0 和 1。'); if (needChar()) guard(() => enter(c)); } });
