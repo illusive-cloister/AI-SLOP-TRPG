@@ -89,3 +89,46 @@ fieldset{border:0;padding:0;margin:16px 0 0;display:grid;gap:8px}legend{padding:
 .first{display:grid;grid-template-columns:132px minmax(0,1fr);gap:14px;align-items:start}.first ul{margin:0;padding-inline-start:1.2em}.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0 8px}
 .slot{display:grid;gap:2px;justify-items:start;align-content:start}.slot label{position:relative;display:block;width:100%;aspect-ratio:3/4;border:2px dashed var(--ink);background:var(--soft);cursor:pointer;overflow:hidden}.first .slot label{border-style:solid}.slot label.off{opacity:.42;cursor:default}.slot label:focus-within{outline:3px solid var(--blue);outline-offset:2px}.slot input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:inherit}.slot img{width:100%;height:100%;object-fit:contain}.slot label i{position:absolute;inset:0;margin:auto;width:24px;height:24px;background:linear-gradient(var(--ink),var(--ink)) 50%/2px 100% no-repeat,linear-gradient(var(--ink),var(--ink)) 50%/100% 2px no-repeat}.slot .q{padding-inline:0}
 .look{border-top:1px solid var(--rule);padding:4px 0}.look summary{cursor:pointer;padding:10px 0;min-height:44px}
+
+/* 橫排木刻＋剪紙插圖。放在 src/style.css 的最後，便會蓋過原有顏色和字型。
+   字型：在 index.html 的 <head> 加
+   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;900&display=swap">
+   載入不到時會用裝置內置的宋體或明體，版面不會壞。 */
+:root{--bg:light-dark(#f3f4f0,#16181d);--ink:light-dark(#15171c,#ebe8df);--dim:light-dark(#4b4f58,#b4b7be);--rule:light-dark(#cbcdc8,#4a4e57);--soft:light-dark(#fff,#23262d);--red:#c3271b;--redt:light-dark(#a81d12,#ff8b7c)}
+body{font-family:'Noto Serif TC','Songti TC','Songti SC','PMingLiU','Noto Serif CJK TC',serif;font-weight:500}
+h1,h2,h3,b,strong,legend,button.go,.opts .pc,.die>i,.d,.tile,.wet,.av,.clock,.code{font-weight:900}
+h1,h2{letter-spacing:.03em}
+/* 紅底一律白字 */
+button.go:hover:not(:disabled),.die.fumble>i,.c1,#toast,.foe1,.d.fumble,#update{color:#fff}
+.c1{background:#c3271b}
+button.go{background:var(--red);border-color:var(--red);color:#fff}button.go:hover:not(:disabled){background:var(--ink);border-color:var(--ink);color:var(--bg)}
+/* 單線框的輸入欄 */
+input[type=text],textarea,select{border:2px solid var(--ink)}
+/* 選項連成一個表格 */
+.opts{gap:2px;border:4px solid var(--ink)}.opts button{border:0;box-shadow:0 0 0 1px var(--ink);background:var(--bg);min-height:52px;padding:10px 14px}
+.opts button:disabled{opacity:1;color:var(--dim)}.opts button.on,.opts button:hover:not(:disabled){background:var(--ink);color:var(--bg)}
+.opts :focus-visible{outline-offset:-5px}
+/* 雙線版框：插圖和敵人的下一招 */
+.game .pic{margin-inline:0;margin-top:14px;border:4px solid var(--ink);outline:1px solid var(--ink);outline-offset:-8px}
+.home .art{border:4px solid var(--ink)}
+.intent{background:var(--red);border:0;color:#fff;padding:10px 14px}
+.note{border:2px solid var(--ink)}
+section{border-top-width:4px}
+.bar.self span i{background:var(--ink)}
+.fig.blank.hg{background:#b8b8b8;color:#15171c}
+header.top{border-bottom-width:4px}
+.wet{background:#ffe7a0;color:#a81d12;border-bottom-width:3px;border-color:#c3271b}
+/* ---------- 戰鬥 ---------- */
+.bg,.over{position:absolute;inset:0}.over{pointer-events:none}
+.plate{position:absolute;top:14px;inset-inline-end:16px;width:min(62%,330px);background:var(--bg);border:3px solid var(--ink);padding:6px 10px;z-index:3;line-height:1.4}.plate>div:first-child{display:flex;justify-content:space-between;gap:10px;font-size:15px}.plate .foe{height:9px;margin:5px 0 2px}
+.fight .ground{height:24%}.cap{position:absolute;inset-inline:22px;bottom:12px;color:#fff;z-index:3;font-size:15px;line-height:1.4}.fight .pic{height:clamp(270px,38vh,380px)}.fight .fig{bottom:14%;height:70%}.fight .fig.talk{height:78%}
+.fight .stage{padding-top:0}.fight .stage .intent{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 14px;margin:0 0 14px}
+.fight .stage h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.acts{grid-template-columns:repeat(2,minmax(0,1fr));margin:10px 0}.opts.acts button{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 8px;padding:10px 12px}.acts .pc{margin-inline-start:auto}
+.aim{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center;margin:12px 0}.aim>div>*{display:block}.aim .go{min-width:92px;min-height:58px;text-align:center}
+.fight .feed{margin:0 0 6px}.fight .feed>li:first-child{border-top:0}.past-feed{margin-bottom:12px;padding:4px 0}
+@media(min-width:821px){.cap{display:none}.fight .ground{height:13%}.fight .fig{bottom:4%;height:60%}.fight .fig.talk{height:68%}.plate{inset-inline:0;margin:auto}}
+@media(max-width:820px){.fight .over>.fig:not(.talk){display:none}.fight .over>.fig.talk{left:25%!important}.fight .over>.fig.blank{width:34%;max-width:130px;font-size:15px}
+.crowd.fight .party{grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:0 10px}.crowd.fight .pl:not([data-p=bag],[data-p=log],[data-p=feed]){border-top:4px solid transparent}.crowd.fight .party .pl.now{border-top-color:var(--red)}.crowd.fight .party .pl:not([open]) summary{display:block;text-align:center}.crowd.fight .party .pl:not([open]) .av{margin:auto}.crowd.fight .party .pl:not([open]) summary b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.crowd.fight .party .pl:not([open]) .bar{display:block;font-size:0;margin-top:3px}.crowd.fight .party .pl:not([open]) small{display:none}.crowd.fight .bar span{display:block}}
+

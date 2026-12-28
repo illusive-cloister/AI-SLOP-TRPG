@@ -82,6 +82,7 @@ export async function openRoom(code, cb) {
       try { await onDisconnect(arts).remove(); await onDisconnect(list).remove(); if (closed) return; for (const [k, p] of Object.entries(net.stand.pics)) await set(ref(db, `${base}/g/${uid}/${k}`), p); if (!closed) await set(list, net.stand.list); }
       catch (e) { if (denied(e)) net.stand = null; }
     },
+    get oldRules() { return plain; }, // 資料庫仍用舊規則
     async getStand(id, k) { return (await get(ref(db, `${base}/g/${id}/${k}`))).val(); },
     // 成為房間成員之後，才有權讀取圖片和聊天
     async joined(img, stand) {

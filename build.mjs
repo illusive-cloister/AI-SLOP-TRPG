@@ -1,6 +1,8 @@
 // 用法：node build.mjs → docs/（GitHub Pages 用）；node build.mjs solo 路徑 → 單一檔案的單人試玩版
 import { build } from 'esbuild'; import { createHash } from 'node:crypto'; import { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync, copyFileSync } from 'node:fs';
-const solo = process.argv[2] === 'solo', html = readFileSync('src/index.html', 'utf8'), css = readFileSync('src/style.css', 'utf8');
+// 字型載入不到時，會用裝置內置的宋體或明體。單一檔案版不載入外部字型
+function fonts() { return process.argv[2] === 'solo' ? '' : '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;900&display=swap">'; }
+const solo = process.argv[2] === 'solo', html = readFileSync('src/index.html', 'utf8').replace('<!--FONT-->', fonts()), css = readFileSync('src/style.css', 'utf8');
 const oc = solo ? [] : readdirSync('oc').filter(f => /\.(png|webp|jpg)$/.test(f)); // 角色立繪
 const stub = { name: 'stub', setup(b) { b.onLoad({ filter: /net-fire\.js$/ }, () => ({ contents: 'export {}', loader: 'js' })); b.onLoad({ filter: /config\.js$/ }, () => ({ contents: 'export const firebaseConfig = null', loader: 'js' })); } };
 const r = await build({ entryPoints: ['src/main.js'], bundle: true, define: { OC_FILES: JSON.stringify(oc), BUILD_ID: solo ? '""' : '"@@BUILD@@"' }, write: false, format: 'iife', charset: 'utf8', minify: !solo, target: 'es2022', plugins: solo ? [stub] : [], logLevel: 'error', logOverride: { 'import-is-undefined': 'silent' } });

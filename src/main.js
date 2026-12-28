@@ -49,19 +49,19 @@ const moodOf = p => { const nd = st.node; return p.down ? 'down' : p.self < E.ma
 // 每人的位置，按同場人數分佈
 const SPOTS = { 1: [50], 2: [27, 74], 3: [20, 50, 80], 4: [15, 38, 62, 85], 5: [14, 32, 50, 68, 86] };
 // 有人放了立繪，全隊才會站出來；沒有立繪的人用寫着名字的素色卡。單人時玩家在左，迴觀在右
-function cast(hgMood) {
+function cast(hgMood, now) {
   const redraw = () => { if (view === 'room') render(); }, own = me_(), mine = own && S.standOf(own.cid, redraw), say = st.node.say && st.node.say.id;
   const list = st.players.filter(p => p.id !== C.HG.id || !p.down), sets = new Map(list.filter(p => !p.ai).map(p => [p.id, p === own ? mine : S.listOf(net.stands && net.stands[p.id])]));
   if (![...sets.values()].some(Boolean)) return '';
   if (net.solo && !st.layer && st.node.type !== 'open' && !list.some(p => p.id === C.HG.id)) list.push({ ...C.HG });
   const at = SPOTS[Math.min(5, list.length)] || SPOTS[5], many = list.length > 2;
   return list.slice(0, 5).map((p, i) => {
-    const talk = say === p.id, x = at[i]; if (p.id === C.HG.id) { const f = portrait(p.id, hgMood || 'calm'); return f ? `<div class="fig${talk ? ' talk' : ''}" style="left:${x}%">${f}</div>` : card(x, p.name, talk, 'hg', many); }
+    const talk = now ? now === p.id : say === p.id, x = at[i]; if (p.id === C.HG.id) { const f = portrait(p.id, hgMood || 'calm'); return f ? `<div class="fig${talk ? ' talk' : ''}" style="left:${x}%">${f}</div>` : card(x, p.name, talk, 'hg', many); }
     const set = sets.get(p.id), mood = moodOf(p); if (!set) return card(x, p.name, talk, 'c' + (p.color | 0) + (p.down ? ' as-down' : ''), many);
     if (p === own) return standFig(set, mood, x, p.name, talk);
     const k = set.pics[mood] ? mood : 'calm', got = S.farPic(set.pics[k], () => net.getStand(p.id, k), redraw);
     return got ? standFig({ edge: set.edge, pics: { [k]: got, ...(k === 'calm' ? {} : { calm: got }) } }, mood, x, p.name, talk) : card(x, p.name, talk, 'c' + (p.color | 0), many);
-  }).join('') + GROUND;
+  }).join('') + (now ? '' : GROUND);
 }
 function standBox() {
   const slot = k => { const p = ds && ds.pics[k], [n, d] = S.MOODS[k], off = k !== 'calm' && !ds; return `<div class="slot"><label class="${off ? 'off' : ''}">${p && S.urlOf(p, ds.edge, keep) ? `<img src="${S.urlOf(p, ds.edge)}" alt="">` : p ? '' : '<i aria-hidden="true"></i>'}<input type="file" id="g-${k}" data-g="${k}" accept="image/*" ${off ? 'disabled' : ''} aria-label="${n}立繪，${p ? '更換' : '選擇'}圖片"></label><b class="sm">${n}</b><small class="dim">${d}</small>${p ? `<button class="q sm" data-a="nog" data-v="${k}">${k === 'calm' ? '全部移除' : '移除'}</button>` : ''}</div>`; }, rest = Object.keys(S.MOODS).slice(1);
@@ -137,7 +137,7 @@ function lobby() {
   <section>${net.solo ? '<h3>出發的人</h3>' : `<h3>房號</h3><div class="row"><span class="code">${esc(s.code)}</span><button data-a="copy">複製邀請連結</button></div>`}
   ${s.players.map(p => `<div class="row pl">${av(p)}<div><b>${esc(p.name)}</b>${p.id === s.host && !net.solo ? '（房主）' : ''}<br><small class="dim">${C.TRAITS[p.trait].n}：${C.TRAITS[p.trait].d}</small>${lookText(p) ? `<div class="sm">${esc(lookText(p))}</div>` : ''}${p.bio ? `<div class="sm bio">${esc(p.bio)}</div>` : ''}</div></div>`).join('')}
   ${E.companions(s).map(c => `<div class="row pl">${av(c)}<div><b>${c.name}</b>${net.solo ? '' : '（同行，不佔名額）'}<br><small class="dim">${c.intro}</small></div></div>`).join('')}
-  ${net.solo ? '' : `<small class="dim">${s.players.length}/${E.PARTY_MAX} 人。人齊後由房主開始。</small>`}</section>
+  ${net.solo ? '' : `<small class="dim">${s.players.length}/${E.PARTY_MAX} 人。人齊後由房主開始。</small>${isHost ? `<br><small class="${net.oldRules ? 'red' : 'dim'}">${net.oldRules ? '資料庫規則仍是舊版：隊友看不到立繪，房間也沒有保護。' : '資料庫規則已生效：隊友看得到立繪，外人不能改寫這個房間。'}</small>` : ''}`}</section>
   <section><h3>難度</h3><div class="chips">${Object.entries(E.DIFFS).map(([k, d]) => `<button ${dis} class="${S.diff == k ? 'on' : ''}" data-a="set" data-k="diff" data-v="${k}">${d.n}</button>`).join('')}</div><p style="margin-top:10px">${E.DIFFS[S.diff].d}</p>
   ${net.solo ? '' : `<label class="ck"><input type="checkbox" id="o-g" ${dis} data-set="guide" ${S.guide ? 'checked' : ''}>迴觀同行（不佔 4 人名額）</label>`}<label class="ck"><input type="checkbox" id="o-t" ${dis} data-set="tutorial" ${S.tutorial ? 'checked' : ''}>先走一遍教學</label><label class="ck"><input type="checkbox" id="o-i" ${dis} data-set="intro" ${S.intro !== false ? 'checked' : ''}>播放各人走進故事前的開場</label>
   ${net.solo ? '' : `<h3 style="margin-top:12px">每次選擇的時限</h3><div class="chips">${[30, 60, 90, 0].map(t => `<button ${dis} class="${S.timer === t ? 'on' : ''}" data-a="set" data-k="timer" data-v="${t}">${t ? t + ' 秒' : '不限時'}</button>`).join('')}</div>`}</section></div>
@@ -213,21 +213,34 @@ function voteView() {
 // 戰鬥過程逐項播放：記下每一項何時開始，重畫畫面也不會由頭播過
 let play = {}, playKey = '', playEnd = 0, roller = null, nextRow = null;
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
-function feedView(list) {
+function feedView(list, fight) {
   const key = `${st.born}.${st.stats.fights}`, t = performance.now(); if (key !== playKey) { playKey = key; play = {}; playEnd = 0; if (list.length > 6) list.slice(0, -4).forEach(x => { play[x.q] = -9e9; }); }
   for (const x of list) if (play[x.q] === undefined) { const s = calm() ? -9e9 : Math.max(t, playEnd); play[x.q] = s; if (!calm()) playEnd = s + (x.id || x.foe ? 720 : 300); }
   // 未輪到播放的項目先不畫，時間到再補上，畫面不會留下空洞
   const later = list.filter(x => play[x.q] > t + 15); list = list.filter(x => play[x.q] <= t + 15);
-  clearTimeout(nextRow); if (later.length) nextRow = setTimeout(() => { if (view === 'room' && st && st.phase !== 'lobby') render(); }, Math.max(20, play[later[0].q] - t));
+  clearTimeout(nextRow); if (later.length) nextRow = setTimeout(() => { if (view === 'room' && st && st.phase !== 'lobby') render(); }, Math.max(20, play[later[0].q] - t)); else if (fight && playEnd > t) nextRow = setTimeout(() => { if (view === 'room' && st && st.phase === 'combat') render(); }, playEnd - t + 30);
   if (playEnd > t && !roller) roller = setInterval(() => { const n = performance.now(); document.querySelectorAll('.roll').forEach(e => { e.textContent = n > +e.dataset.e ? e.dataset.r : 1 + Math.floor(Math.random() * 100); }); if (n > playEnd + 200) { clearInterval(roller); roller = null; } }, 60);
   let rd = 0;
-  return `<ol class="feed">${list.map(x => {
+  const row = x => {
     const s = play[x.q], d = `animation-delay:${Math.round(s - t)}ms`, d2 = `animation-delay:${Math.round(s - t + 520)}ms`, h = x.rd !== rd && !x.turn ? `<li class="rd sm">第 ${rd = x.rd} 回合</li>` : '';
     if (x.turn) return `<li class="note" style="${d}">${esc(x.turn)}</li>`; if (x.note) return h + `<li style="${d}" class="sm">${esc(x.note)}</li>`;
     if (x.foe) return h + `<li class="foeact" style="${d}"><b>敵人行動：${esc(x.foe)}</b>　攻擊${x.t.map(esc).join('、')}${x.cut ? `，擋下 ${x.cut} 點` : ''}<div class="res" style="${d2}">${x.hit.map(esc).join('，')}${x.fx.map(f => `<br>${esc(f)}`).join('')}${x.say ? sayBox(x.say) : ''}</div></li>`;
     const p = st.players.find(q => q.id === x.id) || { name: x.name, color: 0 }, sk = x.sk === 'flee' ? '尋找退路' : C.SKILLS[x.sk].n;
     return h + `<li style="${d}"><span class="boing" style="${d}">${av(p)}</span><div><b>${esc(x.name)}</b> 使出<b>${sk}</b><small class="dim">　${C.STATS[x.st]}判定，需要 ${x.target} 或以下</small><div class="res" style="${d2}"><b class="${x.k}">${E.ROLL_NAMES[x.k]}</b>${x.dmg ? `，傷害 ${x.dmg}${x.weak ? '（擊中弱點）' : ''}` : ''}${x.fx.length ? '。' + x.fx.map(esc).join('，') : ''}</div></div><span class="d ${x.k}"><span class="roll" data-r="${x.r}" data-e="${s + 520}">${s + 520 < t ? x.r : '…'}</span></span></li>`;
-  }).join('')}</ol>`;
+  };
+  const ol = a => (rd = 0, a.length ? `<ol class="feed">${a.map(row).join('')}</ol>` : ''), top = Math.max(0, ...list.map(x => x.rd || 0));
+  // 只展開當前和上一回合，更早的收進「更早的回合」。戰鬥中再把最新的結果（由最後一位行動的人開始，最少兩項）放在招式上面，其餘放在下面
+  const near = list.filter(x => (x.rd || 0) >= top - 1), old = list.filter(x => (x.rd || 0) < top - 1); let k = fight ? near.length - 1 : 0; while (k > 0 && !near[k].id) k--; k = Math.max(0, Math.min(k, near.length - 2));
+  const rest = (k ? `<h3>這一回合和上一回合</h3>${ol(near.slice(0, k))}` : '') + (old.length ? `<details class="pl past-feed" data-p="feed" ${openPl === 'feed' ? 'open' : ''}><summary style="display:block"><b>更早的回合</b></summary>${ol(old)}</details>` : '');
+  return fight ? [ol(near.slice(k)), rest] : ol(near) + rest;
+}
+// 手機戰鬥只站一人：播放結果時站行動或被攻擊的人，其餘時間站輪到的人。只由播放進度和狀態推算
+function onStage() {
+  const nd = st.node, t = performance.now(), my = me_(), by = x => st.players.find(p => p.id === x), feed = nd.feed.filter(x => x.id || x.foe), wait = E.awaited(st), last = [...feed].reverse().find(x => x.id && by(x.id));
+  if (playEnd > t) { const x = [...feed].reverse().find(x => play[x.q] <= t + 15); if (x && x.id && by(x.id)) return [by(x.id), '正在行動']; if (x && x.foe) { const hit = x.t.includes('全隊') ? E.standing(st) : st.players.filter(p => x.t.includes(p.name)); return [hit.includes(my) && !my.down ? my : hit[0] || my, '受到攻擊']; } }
+  if (my && !my.down && !st.acts[my.id] && wait.includes(my)) return [my, '輪到你了'];
+  if (last && last.rd === nd.round) return [by(last.id), '已經行動'];
+  const w = wait.find(p => !st.acts[p.id]) || my; return [w, w ? '正在選擇' : ''];
 }
 const sayBox = y => { const p = st.players.find(q => q.id === y.id); return p ? `<div class="say">${av(p)}<div>「${esc(y.t)}」</div></div>` : ''; };
 function orderBar() {
@@ -237,12 +250,21 @@ function orderBar() {
 function combatView() {
   const nd = st.node, my = me_(), e = nd.boss ? C.BOSSES[nd.id] : C.ENEMIES[nd.id], A = nd.atk, wait = E.awaited(st), mine = wait.some(p => p.id === net.uid) && !st.acts[net.uid];
   const { cut, base: real } = E.foeHit(st), arm = my && E.weaponSkill(my);
-  const btn = k => { const x = C.SKILLS[k], cd = (my.cd[k] || 0) > nd.round, s = x.st === 'best' ? E.bestStat(st, my) : x.st; return `<button data-a="act" data-v="${k}" ${mine && !cd ? '' : 'disabled'}><b>${x.n}　<small>${C.STATS[s]}${k === arm ? (my.hand ? `　武器：${C.EQUIP[my.hand].n}` : '　沒有武器') : ''}</small></b><span class="pc">${cd ? '下回合' : E.chance(st, my, x, nd.whisper || 0) + '%'}</span><small style="grid-column:1/-1">${x.d}${nd.known && e.weak === s && x.dmg ? '<b class="red">擊中弱點，傷害 +2。</b>' : ''}</small><small class="dim" style="grid-column:1/-1"><em>${x.x}</em></small></button>`; };
+  const ks = my ? E.skillsOf(my) : [], cool = k => (my.cd[k] || 0) > nd.round, flee = !nd.boss && nd.id !== 'typo', key = `${st.pid}.${nd.round}`; if (aim.key !== key) aim = { key, k: null };
+  const sel = aim.k && (aim.k === 'flee' ? flee : ks.includes(aim.k) && !cool(aim.k)) ? aim.k : ks.find(k => !cool(k)), stat = k => (k === 'flee' ? 'dex' : C.SKILLS[k].st === 'best' ? E.bestStat(st, my) : C.SKILLS[k].st);
+  const cell = k => `<button data-a="aim" data-v="${k}" aria-pressed="${k === sel}" class="${k === sel ? 'on' : ''}" ${k !== 'flee' && cool(k) ? 'disabled' : ''}><span><b>${k === 'flee' ? '尋找退路' : C.SKILLS[k].n}</b> <small>${C.STATS[stat(k)]}</small></span><span class="pc">${k === 'flee' ? E.chance(st, my, E.fleeOpt(st, my), 0) + '%' : cool(k) ? '下回合' : E.chance(st, my, C.SKILLS[k], nd.whisper || 0) + '%'}</span></button>`;
+  const info = k => k === 'flee' ? `<b>成功${E.exitsNeeded(st) > 1 ? `滿 ${E.exitsNeeded(st)} 次（現在 ${nd.exits} 次）` : ''}便全隊撤退，沒有戰利品，探索後退 2 步。</b><small class="dim">速度愈快愈容易。</small>` : `<b>${C.SKILLS[k].d}</b>${nd.known && e.weak === stat(k) && C.SKILLS[k].dmg ? '<b class="red">擊中弱點，傷害 +2。</b>' : ''}<small class="dim">${k === arm ? (my.hand ? `武器「${C.EQUIP[my.hand].n}」的技能。` : '沒有武器，赤手空拳。') : ''}${C.SKILLS[k].x}</small>`;
   let act = '';
-  if (my && !my.down) act = `<h3 style="margin-top:18px">${mine ? '輪到你了，選一個技能' : st.acts[net.uid] ? '你已經行動，等待其他人' : '你的速度較慢，敵人行動之後才輪到你'}</h3><div class="opts acts">${E.skillsOf(my).map(btn).join('')}</div>${nd.boss || nd.id === 'typo' ? '' : `<button data-a="act" data-v="flee" ${mine ? '' : 'disabled'}><b>尋找退路　${E.chance(st, my, E.fleeOpt(st, my), 0)}%</b><br><small>成功${E.exitsNeeded(st) > 1 ? `滿 ${E.exitsNeeded(st)} 次（現在 ${nd.exits} 次）` : ''}便全隊撤退，沒有戰利品，探索後退 2 步。速度愈快愈容易。</small></button>`} <button class="q sm" data-a="how">怎樣判定？</button>`;
+  if (my && !my.down) act = `<h3>${mine ? '輪到你了，選一招' : st.acts[net.uid] ? '你已經行動，等待其他人' : '你的速度較慢，敵人行動之後才輪到你'}</h3><div class="opts acts">${ks.map(cell).join('')}${flee ? cell('flee') : ''}</div><div class="aim"><div>${info(sel)}</div><button class="go" data-a="act" data-v="${sel}" ${mine ? '' : 'disabled'}>${mine ? '擲骰' : '等一等'}</button></div><button class="q sm" data-a="how">怎樣判定？</button>`;
   else if (my) act = `<div class="opts"><button data-a="act" data-v="whisper" ${st.acts[net.uid] ? 'disabled' : ''}><b>低語</b><small class="dim" style="grid-column:1/-1">你是殘頁，不能行動，但可以令隊友這回合的成功率 +5。</small></button></div>`;
-  return head(nd, e.sub ? `<span class="dim">${e.sub}</span>` : '') + (nd.round === 1 ? para(nd.x) + seeView(nd) : '') + (nd.tip && nd.round === 1 ? `<div class="note sm">${nd.tip}</div>` : '') + `<div class="foe" style="margin-top:14px"><i style="width:${nd.hp / nd.mhp * 100}%"></i></div><small>敵人生命 ${nd.hp}/${nd.mhp}${nd.expose ? `　破綻：全隊傷害 +${nd.expose}` : ''}${nd.known ? `　弱點：${C.STATS[e.weak]}` : ''}</small>` + corBox() + orderBar() + (nd.feed.length ? feedView(nd.feed.slice(-6)) : '') +
-    `<div class="intent"><b>敵人下一次行動：${esc(A.n)}</b><br>目標是${A.all ? '全隊' : A.t.map(id => esc(st.players.find(p => p.id === id).name)).join('、')}，${A.kind === 'hp' ? '生命' : '自我'} −${real}${cut ? `（原本 −${A.d}）` : ''}</div>` + act + `<div>${waiting(st.acts, wait)}</div>`;
+  const log = nd.feed.length ? feedView(nd.feed, true) : ['', ''];
+  return `<div class="intent"><b>下一招：${esc(A.n)}</b><span>${A.all ? '全隊' : A.t.map(id => esc(st.players.find(p => p.id === id).name)).join('、')}　${A.kind === 'hp' ? '生命' : '自我'} −${real}${cut ? `（原本 −${A.d}）` : ''}</span></div>` + head(nd, e.sub ? `<span class="dim">${e.sub}</span>` : '') + (nd.round === 1 ? para(nd.x) + seeView(nd) : '') + (nd.tip && nd.round === 1 ? `<div class="note sm">${nd.tip}</div>` : '') + corBox() + log[0] + act + `<div>${waiting(st.acts, wait)}</div>` + orderBar() + log[1];
+}
+let aim = { key: '', k: null }; // 戰鬥中選了但未擲骰的招式，只在本機
+// 插圖上的敵人名牌，以及地面上寫着的角色名字
+function plate() {
+  const nd = st.node, e = nd.boss ? C.BOSSES[nd.id] : C.ENEMIES[nd.id], [p, how] = onStage();
+  return `<div class="plate"><div><b>${esc(nd.n)}</b><span>生命 ${nd.hp}/${nd.mhp}</span></div><div class="foe"><i style="width:${nd.hp / nd.mhp * 100}%"></i></div>${nd.expose || nd.known ? `<small>${nd.expose ? `破綻：全隊傷害 +${nd.expose}` : ''}${nd.expose && nd.known ? '　' : ''}${nd.known ? `弱點：${C.STATS[e.weak]}` : ''}</small>` : ''}</div>${GROUND}${p ? `<div class="cap"><b>${esc(p.name)}</b>　${how}</div>` : ''}`;
 }
 function resultView() {
   if (st.node.type === 'open') { const p = me_(); return head({ n: st.node.n }) + (p ? para(Q.openText(p, p.q.o)) : '') + readyBtn('走進去'); }
@@ -286,7 +308,8 @@ function logView() {
   let L = -1; return st.log.slice().reverse().map(e => `${e.L !== L ? `<h4>${(L = e.L) ? E.draftName(L) : '序章'}</h4>` : ''}<div class="lg"><b>${esc(e.h)}</b>${e.c ? `<br>${esc(e.c)}` : ''}${e.r ? `<br><span class="red">${esc(e.r)}</span>` : ''}${e.f ? `<br><span class="dim">${e.f.map(esc).join('，')}</span>` : ''}</div>`).join('');
 }
 function side() {
-  return `<div class="party"><h3>隊伍</h3>${st.players.map(p => { const g = Object.keys(C.SLOTS).filter(k => p[k]).map(k => [C.SLOTS[k], C.EQUIP[p[k]]]); return `<details class="pl ${p.down ? 'down' : ''}" data-p="${esc(p.id)}" ${openPl === p.id ? 'open' : ''}><summary>${av(p)}<div><b>${esc(p.name)}</b> <small class="dim">${p.down ? '殘頁' : p.away ? '離線，系統代行' : ''}</small></div><div style="grid-column:1/-1">${bar('生命', p.hp, E.maxHp(st, p), '')}${bar('自我', p.self, E.maxSelf(st, p), 'self')}</div></summary>${okImg(imgOf(p)) ? `<img class="big" src="${imgOf(p)}" alt="${esc(p.name)}的樣子">` : ''}${p.bio || p.id === C.HG.id ? `<div class="sm bio">${esc(p.bio || C.HG.intro)}</div>` : ''}${p.mis ? `<div class="sm"><b class="red">故事記錯了</b>　${esc(p.mis)}</div>` : ''}${statRow(k => E.statOf(st, p, k))}<small class="dim">${C.TRAITS[p.trait].n}：${C.TRAITS[p.trait].d}<br>速度 ${E.speedOf(st, p)}<br>技能：${E.skillsOf(p).map(k => C.SKILLS[k].n).join('、')}</small>${p.hand ? '' : `<div class="sm it">武器　<b>${E.weaponSkill(p) ? '赤手空拳' : '沒有'}</b></div>`}${g.map(([n, e]) => `<div class="sm it">${n}　<b>${e.n}</b>　${e.d}<br><em class="dim">${e.x}</em></div>`).join('')}</details>`; }).join('')}</div>
+  const now = st.phase === 'combat' && (onStage()[0] || {}).id;
+  return `<div class="party"><h3>隊伍</h3>${st.players.map(p => { const g = Object.keys(C.SLOTS).filter(k => p[k]).map(k => [C.SLOTS[k], C.EQUIP[p[k]]]); return `<details class="pl ${p.down ? 'down' : ''}${st.phase === 'combat' && now === p.id ? ' now' : ''}" data-p="${esc(p.id)}" ${openPl === p.id ? 'open' : ''}><summary>${av(p)}<div><b>${esc(p.name)}</b> <small class="dim">${p.down ? '殘頁' : p.away ? '離線，系統代行' : ''}</small></div><div style="grid-column:1/-1">${bar('生命', p.hp, E.maxHp(st, p), '')}${bar('自我', p.self, E.maxSelf(st, p), 'self')}</div></summary>${okImg(imgOf(p)) ? `<img class="big" src="${imgOf(p)}" alt="${esc(p.name)}的樣子">` : ''}${p.bio || p.id === C.HG.id ? `<div class="sm bio">${esc(p.bio || C.HG.intro)}</div>` : ''}${p.mis ? `<div class="sm"><b class="red">故事記錯了</b>　${esc(p.mis)}</div>` : ''}${statRow(k => E.statOf(st, p, k))}<small class="dim">${C.TRAITS[p.trait].n}：${C.TRAITS[p.trait].d}<br>速度 ${E.speedOf(st, p)}<br>技能：${E.skillsOf(p).map(k => C.SKILLS[k].n).join('、')}</small>${p.hand ? '' : `<div class="sm it">武器　<b>${E.weaponSkill(p) ? '赤手空拳' : '沒有'}</b></div>`}${g.map(([n, e]) => `<div class="sm it">${n}　<b>${e.n}</b>　${e.d}<br><em class="dim">${e.x}</em></div>`).join('')}</details>`; }).join('')}</div>
   <details class="pl" data-p="bag" ${openPl === 'bag' ? 'open' : ''}><summary style="display:block"><b>墨滴 ${st.ink}　異物 ${st.relics.length}</b>${st.layer ? `<div class="bagrow"><b>字囊</b>${bag() || '<small class="dim">空的</small>'}</div>` : ''}</summary>${st.relics.map(id => `<div class="sm it"><b>${C.RELICS[id].n}</b>　${C.RELICS[id].d}<br><em class="dim">${C.RELICS[id].x}</em></div>`).join('') || '<small class="dim">還沒有異物。</small>'}</details>
   <details class="pl" data-p="log" ${openPl === 'log' ? 'open' : ''}><summary style="display:block"><b>紀錄</b></summary><div class="sm">${logView()}</div></details>`;
 }
@@ -295,8 +318,8 @@ function game() {
   const f = { vote: voteView, combat: combatView, result: resultView, pick: pickView, shop: shopView, end: endView }[st.phase];
   // 迴觀在場的場面放立繪：序章、營火、口供不一、離別。沒有圖檔時不受影響
   const with_ = st.players.some(p => p.id === C.HG.id && !p.down), intro = !st.layer && !out && nd.type !== 'open', mood = intro ? (nd.type === 'prologue' && nd.k === 0 ? 'calm' : 'smile') : !with_ ? '' : nd.type === 'rest' ? 'smile' : (nd.view && nd.shown[C.HG.id]) || (nd.type === 'end' && nd.win && !nd.fell) ? 'odd' : '';
-  const cs = cast(mood), oc = cs || (mood ? portrait(C.HG.id, mood) : '');
-  return { cast: !!cs, pic: art(out ? 'void' : oc && intro ? 'sky' : pic, bossy || out ? null : st.mut, st.cors) + oc, stage: f(), side: side() };
+  const fight = st.phase === 'combat', stage = f(), cs = cast(mood, fight && (onStage()[0] || {}).id), oc = cs || (mood ? portrait(C.HG.id, mood) : '');
+  return { cast: !!cs, fight, pic: art(out ? 'void' : oc && intro ? 'sky' : pic, bossy || out ? null : st.mut, st.cors), over: oc + (fight ? plate() : ''), stage, side: side() };
 }
 
 /* ---------- 畫面更新 ---------- */
@@ -305,8 +328,8 @@ const takenView = () => `<div class="wrap"><header class="top">${TITLE}</header>
 function render() {
   if (view === 'room' && net && net.taken) { app.innerHTML = takenView(); return; }
   if (view === 'room' && st && st.phase !== 'lobby') {
-    if (!$('.game')) app.innerHTML = `<div class="wrap"><header class="top">${TITLE}<span class="sm" id="net"></span>${net.solo ? '' : `<span class="sm">房號 ${esc(st.code)}</span>`}<button class="q" data-a="ask">離開</button></header><div class="game"><div class="pic"></div><main class="stage"></main><aside class="side"><div id="side"></div>${chatBox()}</aside></div></div>`;
-    const g = game(), sg = $('.stage'), pic = $('.pic'); if (pic.was !== g.pic) { pic.innerHTML = g.pic; pic.classList.toggle('cast', g.cast); pic.was = g.pic; }
+    if (!$('.game')) app.innerHTML = `<div class="wrap"><header class="top">${TITLE}<span class="sm" id="net"></span>${net.solo ? '' : `<span class="sm">房號 ${esc(st.code)}</span>`}<button class="q" data-a="ask">離開</button></header><div class="game"><div class="pic"><div class="bg"></div><div class="over"></div></div><main class="stage"></main><aside class="side"><div id="side"></div>${chatBox()}</aside></div></div>`;
+    const g = game(), sg = $('.stage'), pic = $('.pic'); for (const [e, x] of [[pic.children[0], g.pic], [pic.children[1], g.over]]) if (e.was !== x) { e.innerHTML = x; e.was = x; } pic.classList.toggle('cast', g.cast); $('.game').classList.toggle('fight', g.fight); $('.game').style.setProperty('--n', st.players.length); $('.game').classList.toggle('crowd', st.players.length > 2);
     const fid = document.activeElement && sg.contains(document.activeElement) ? document.activeElement.dataset : null, fk = fid && fid.a && `[data-a="${fid.a}"]${fid.v ? `[data-v="${fid.v}"]` : ''}`;
     sg.innerHTML = g.stage; $('#side').innerHTML = g.side;
     if (st.pid !== lastPid) { sg.classList.remove('new'); void sg.offsetWidth; sg.classList.add('new'); if (scrollY > 120) scrollTo(0, 0); lastPid = st.pid; dice(); ink(); } else if (fk) $(`.stage ${fk}`)?.focus();
@@ -407,7 +430,7 @@ const act = {
   ask: () => modal(`<h2>離開冒險？</h2><p style="margin-top:12px">${net.solo ? '進度已經保存，可以在首頁繼續。' : '你離開後，角色會由系統代行。用同一部裝置再輸入房號，便可以回來。'}</p><div class="row"><button class="go" data-a="leave">離開</button><button data-a="close">留下</button></div>`), leave: () => { modal(''); quit().catch(() => {}); },
   wet: () => { const v = edNow(); if (v.open && !v.w) v.open = false; else v.open = true; keep(); }, try: v => { edNow().w = v; keep(); ink(); $('.edit')?.scrollIntoView({ block: 'nearest' }); }, unwet: () => { ed = { pid: st.pid, open: false, w: null }; keep(); $('.wet')?.focus(); },
   rewrite: () => { const w = edNow().w; if (w) send({ type: 'word', w, pid: st.pid }); }, agree: () => act.rewrite(),
-  vote: v => send({ type: 'vote', i: +v, pid: st.pid }), act: v => send({ type: 'act', act: v, pid: st.pid }), pick: v => send({ type: 'pick', i: +v, pid: st.pid }), buy: v => send({ type: 'buy', i: +v, pid: st.pid }), ready: () => send({ type: 'ready', pid: st.pid }), show: () => send({ type: 'show', pid: st.pid }), showhg: () => send({ type: 'show', who: C.HG.id, pid: st.pid }), again: () => send({ type: 'again' })
+  vote: v => send({ type: 'vote', i: +v, pid: st.pid }), aim: v => { aim = { ...aim, k: v }; keep(); }, act: v => send({ type: 'act', act: v, pid: st.pid }), pick: v => send({ type: 'pick', i: +v, pid: st.pid }), buy: v => send({ type: 'buy', i: +v, pid: st.pid }), ready: () => send({ type: 'ready', pid: st.pid }), show: () => send({ type: 'show', pid: st.pid }), showhg: () => send({ type: 'show', who: C.HG.id, pid: st.pid }), again: () => send({ type: 'again' })
 };
 function keep() { const y = scrollY; render(); scrollTo(0, y); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) act[b.dataset.a]?.(b.dataset.v, b.dataset); });
