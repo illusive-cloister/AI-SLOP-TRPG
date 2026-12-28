@@ -45,7 +45,7 @@ export const REASONS = {
       o: [{ t: '推開自己家的門', x: '你坐下來，吃了飯，睡了很好的一覺。第二天早上，你發現窗外的雲有一邊是直的。你想，原來真的那一扇還在別處，便起身再走了一次。{小事}', k: '直邊的雲', d: '住過一晚的地方，也算住過。' },
         { t: '走進風聲裡', x: '外面很冷，路也不平，你走了很久。最後你伸手一推，門卡住了，要往上提一提。{小事}你從來沒有這樣喜歡過這扇難開的門。', k: '門上的凹痕', d: '剛好是一隻手的大小，剛好是你的手。' }] } }
 };
-export const KEEPS = Object.entries(REASONS).flatMap(([y, r]) => r.end.o.map((o, i) => ({ id: y + i, n: o.k, d: o.d, how: `走進去的原因是「${r.n}」的角色，走完第五層便有機會得到。` })));
+export const KEEPS = Object.entries(REASONS).flatMap(([y, r]) => r.end.o.map((o, i) => ({ id: y + i, n: o.k, d: o.d, how: `走進去的原因是「${r.n}」的角色，走完第五稿便有機會得到。` })));
 // 重要的人或東西。who 人（或動物）、thing 東西、any 未說明類別的舊角色；a 開場、b 誘惑、c 抉擇之後。只給本人看
 const DEAR = {
   who: {

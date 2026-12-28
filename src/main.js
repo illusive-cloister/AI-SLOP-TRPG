@@ -4,6 +4,7 @@ import { art } from './art.js';
 import { portrait, onMissing } from './portrait.js';
 import * as Up from './update.js';
 import * as Q from './tales.js';
+import * as W from './words.js';
 import { meta, saveMeta, merge, fixChar, useCloud, wipe, imgs, setImg } from './store.js';
 import { soloNet, soloSave } from './net-solo.js';
 import { firebaseConfig } from './config.js';
@@ -34,10 +35,12 @@ async function guard(f) { if (busy) return; busy = true; try { await f(); } catc
 const send = a => guard(async () => { if (net) await net.dispatch(a); });
 
 /* ---------- 首頁 ---------- */
+const TITLE = `<b class="brand">AI-slop-trpg<small>${VERSION}</small></b>`;
+// 首頁的 AI 聲明以「角色資料只存在瀏覽器和 Firebase，從不送往 AI 服務」為前提。日後若有改動，必須一併修正那一句
 function home() {
   const c = curChar(), save = soloSave();
-  return `<div class="wrap home"><header class="top"><b>AI-slop-trpg</b>${cfg ? (me && !me.guest ? `<span class="sm">${esc(me.name || '已登入')}</span><button class="q" data-a="out">登出</button>` : `<button class="q" data-a="in">以 Google 登入</button>`) : ''}</header>
-  ${art('home')}<h1>有一行空白，剛好放得下你。</h1><p style="margin-top:12px">1 至 4 人的文字冒險。帶着你的角色走進被寫壞了的童話與神話，投票、擲骰，走到第五層的最後一頁。</p>
+  return `<div class="wrap home"><header class="top">${TITLE}${cfg ? (me && !me.guest ? `<span class="sm">${esc(me.name || '已登入')}</span><button class="q" data-a="out">登出</button>` : `<button class="q" data-a="in">以 Google 登入</button>`) : ''}</header>
+  ${art('home')}<h1>有一行空白，剛好放得下你。</h1><p style="margin-top:12px">1 至 4 人的文字冒險。帶着你的角色走進被寫壞了的童話與神話，投票、擲骰，走到第五稿的最後一頁。</p><p class="made">這裡大部分的文字和系統，都由 AI 生成。只有你親手創造的角色不是，也不會被送進 AI。</p>
   <div class="cols"><section><h3>角色</h3>${c ? `<div class="row" style="margin:12px 0">${av(c)}<div><b>${esc(c.name)}</b><br><small class="dim">${C.TRAITS[c.trait].n}，${C.PERSONAS[c.persona].n}</small></div></div>` : '<p class="dim">還沒有角色。先捏一個，才可以出發。</p>'}<div class="row"><button data-a="chars">${c ? '更換或編輯' : '捏一個角色'}</button><button class="q" data-a="book">收藏</button></div></section>
   <section><h3>單人冒險</h3><p>你和迴觀兩個人上路。她是一位白髮的少女，每次都會同行。</p><ul class="fx sm"><li>沒有時限，進度會自動保存在這部裝置，隨時可以離開。</li><li>關於這個地方來歷的內容，只會在單人出現。目前是部分頁邊註和營火對話；完整的主線故事仍在編寫，尚未推出。</li></ul><div class="row">${save ? '<button class="go" data-a="resume">繼續上次冒險</button>' : ''}<button class="${save ? '' : 'go'}" data-a="solo">開始新冒險</button></div></section>
   <section><h3>多人冒險</h3><p>最多 4 位玩家一起走，迴觀可以作為第五位同行，不佔名額。</p><ul class="fx sm"><li>由一人開房，把房號告訴朋友。大家投票決定去向，每次選擇可以設定時限。</li><li>每人都有自己的個人故事，但不會出現單人獨有的內容。</li></ul>${cfg ? `<div class="row"><button class="go" data-a="host">開房</button></div><form class="row" data-f="join" style="margin-top:12px"><input class="grow" type="text" id="roomcode" aria-label="五位房號" placeholder="輸入五位房號" maxlength="5" autocapitalize="characters" autocomplete="off" value="${esc(new URLSearchParams(location.search).get('room') || '')}"><button>加入</button></form>${!me || me.guest ? '<p class="sm dim" style="margin-top:12px">未登入便是訪客，系統會給你一個臨時帳號，並在建立 30 日後自動刪除。訪客的角色和收藏只存在這部裝置；想長期保存或換裝置遊玩，請以 Google 登入。</p>' : '<p class="sm dim" style="margin-top:12px">角色設定和收藏會跟着帳號走。頭像圖片不會，換裝置時要重新選一次。</p>'}` : '<p class="dim">這是試玩版，未接上連線服務，暫時只能單人遊玩。</p>'}</section></div>
@@ -80,10 +83,10 @@ let tab = 'ends';
 function book() {
   const E1 = { 無結局: '一路把故事修好的人，會走到同一扇門前。', 圓滿: '一路把故事修好的人，會走到同一扇門前。', 此處無誤: '一路改寫故事的人，遲早會被發現。', 紅筆易主: '一路改寫故事的人，遲早會被發現。' }, has = id => meta.items.includes(id);
   const item = (id, x, how) => `<li>${has(id) ? `<b>${x.n}</b>　<span class="dim">${x.d}</span><br><em>${x.x}</em>` : `<span class="dim">▢▢▢▢　${how}</span>`}</li>`;
-  const T = { ends: ['結局', Object.keys(E1), e => meta.ends.includes(e), e => `<li>${meta.ends.includes(e) ? `<b>${e}</b>` : `<span class="dim">▢▢▢▢　${E1[e]}</span>`}</li>`], keeps: ['紀念品', Q.KEEPS, k => meta.keeps.includes(k.id), k => `<li>${meta.keeps.includes(k.id) ? `<b>${k.n}</b><br><em>${k.d}</em>` : `<span class="dim">▢▢▢▢　${k.how}</span>`}</li>`], notes: ['頁邊註', C.NOTES.map((_, i) => i), i => meta.notes.includes(i), i => `<li>${meta.notes.includes(i) ? C.NOTES[i] : '<span class="dim">▢▢▢▢　翻到新的一層時，依次出現。'+(C.NOTES_SOLO.includes(i)?'只在單人冒險中出現。':'')+'</span>'}</li>`],
+  const T = { ends: ['結局', Object.keys(E1), e => meta.ends.includes(e), e => `<li>${meta.ends.includes(e) ? `<b>${e}</b>` : `<span class="dim">▢▢▢▢　${E1[e]}</span>`}</li>`], keeps: ['紀念品', Q.KEEPS, k => meta.keeps.includes(k.id), k => `<li>${meta.keeps.includes(k.id) ? `<b>${k.n}</b><br><em>${k.d}</em>` : `<span class="dim">▢▢▢▢　${k.how}</span>`}</li>`], notes: ['頁邊註', C.NOTES.map((_, i) => i), i => meta.notes.includes(i), i => `<li>${meta.notes.includes(i) ? C.NOTES[i] : '<span class="dim">▢▢▢▢　翻到新的一稿時，依次出現。'+(C.NOTES_SOLO.includes(i)?'只在單人冒險中出現。':'')+'</span>'}</li>`],
     relics: ['異物', Object.keys(C.RELICS), has, id => item(id, C.RELICS[id], '事件、攤檔或裂縫中取得。')], ...Object.fromEntries(Object.entries(C.SLOTS).map(([k, n]) => [k, [n, Object.keys(C.EQUIP).filter(id => C.EQUIP[id].k === k), has, id => item(id, C.EQUIP[id].sk ? { ...C.EQUIP[id], d: `${C.EQUIP[id].d}。技能「${C.SKILLS[C.EQUIP[id].sk].n}」：${C.SKILLS[C.EQUIP[id].sk].d}` } : C.EQUIP[id], '戰勝敵人、事件或攤檔中取得，使用過便會記下。')]])) };
   const c = T[tab];
-  return `<div class="wrap"><header class="top"><b>收藏</b><button class="q" data-a="home">返回</button></header><p style="margin-top:16px">冒險 ${meta.runs} 次，寫下結局 ${meta.wins} 次。${meta.best > 5 ? `無限冒險最遠到第 ${meta.best} 層。` : ''}</p><div class="chips">${Object.entries(T).map(([k, x]) => `<button class="${tab === k ? 'on' : ''}" data-a="tab" data-v="${k}">${x[0]} ${x[1].filter(x[2]).length}/${x[1].length}</button>`).join('')}</div><ul class="fx">${c[1].map(c[3]).join('')}</ul></div>`;
+  return `<div class="wrap"><header class="top"><b>收藏</b><button class="q" data-a="home">返回</button></header><p style="margin-top:16px">冒險 ${meta.runs} 次，寫下結局 ${meta.wins} 次。${meta.best > 5 ? `無限冒險最遠到${E.draftName(meta.best)}。` : ''}</p><div class="chips">${Object.entries(T).map(([k, x]) => `<button class="${tab === k ? 'on' : ''}" data-a="tab" data-v="${k}">${x[0]} ${x[1].filter(x[2]).length}/${x[1].length}</button>`).join('')}</div><ul class="fx">${c[1].map(c[3]).join('')}</ul></div>`;
 }
 /* ---------- 房間 ---------- */
 function lobby() {
@@ -102,17 +105,34 @@ const chatBox = () => net.solo ? '' : `<h3>聊天</h3><div class="chat" id="chat
 const chatLines = () => chat.map(c => `<div><b>${esc(c.n)}</b> ${esc(c.x)}</div>`).join('');
 
 function scale(r, target, k, crit = 5) { return `<div class="scale" role="img" aria-label="擲出 ${r}，需要 ${target} 或以下"><i class="z1" style="width:${crit}%"></i><i class="z2" style="width:${Math.max(0, target - crit)}%"></i><i class="z3" style="width:${Math.max(0, 100 - Math.max(target, crit) - crit)}%"></i><i class="z4" style="width:${Math.min(crit, 100 - target)}%"></i><b style="left:${r}%"></b></div><div class="scalet sm"><span>1</span><span style="left:${target}%">${target}</span><span>100</span></div>`; }
-const HOW = `<h2>怎樣判定？</h2><p style="margin-top:12px">骰子會擲出 1 至 100 其中一個數字。<b>數字愈小愈好。</b>擲出的數字等於或低於成功率，便算成功。</p>${scale(28, 60, 'ok')}<p class="sm">例：成功率 60%，擲出 28，成功。若擲出 61 或以上，便是失敗。</p><ul class="fx sm"><li><b>1 至 5</b>：大成功，效果更好。出身是賭徒的話，1 至 10 都算。</li><li><b>96 至 100</b>：大失敗，額外失去 1 點自我。賭徒是 91 至 100。</li><li>成功率由能力、裝備、異物、異變和支持者加起來，最低 5%，最高 95%。</li><li>走完一層，擲過骰的能力會再擲一次成長檢定。這次相反，擲得比能力高才成長，所以低的能力升得比較快。</li></ul><button data-a="close">明白</button>`;
+const HOW = `<h2>怎樣判定？</h2><p style="margin-top:12px">骰子會擲出 1 至 100 其中一個數字。<b>數字愈小愈好。</b>擲出的數字等於或低於成功率，便算成功。</p>${scale(28, 60, 'ok')}<p class="sm">例：成功率 60%，擲出 28，成功。若擲出 61 或以上，便是失敗。</p><ul class="fx sm"><li><b>1 至 5</b>：大成功，效果更好。出身是賭徒的話，1 至 10 都算。</li><li><b>96 至 100</b>：大失敗，額外失去 1 點自我。賭徒是 91 至 100。</li><li>成功率由能力、裝備、異物、異變和支持者加起來，最低 5%，最高 95%。</li><li>走完一稿，擲過骰的能力會再擲一次成長檢定。這次相反，擲得比能力高才成長，所以低的能力升得比較快。</li></ul><button data-a="close">明白</button>`;
 
 /* ---------- 遊戲畫面 ---------- */
 function mask(t, seed) { if (!E.hasCor(st, 'blank')) return t; let h = st.pid * 31 + seed * 977; return [...t].map(c => { h = (Math.imul(h, 1103515245) + 12345) & 0x7fffffff; return /[，。「」、：]/.test(c) || (h >> 9) % 100 > 36 ? c : '▢'; }).join(''); }
 const dots = ids => ids.map(id => st.players.find(p => p.id === id)).filter(Boolean).map(p => av(p, true)).join('');
 const corBox = () => st.cors.length ? `<div class="cor sm"><b class="red">侵蝕異變</b>　${st.cors.map(c => `<b>${C.CORS[c].n}</b>：${C.CORS[c].d}`).join('<br>')}</div>` : '';
 const mutLine = () => st.mut && st.layer ? `<span>異變「${C.MUTS[st.mut].n}」：${C.MUTS[st.mut].d}</span>` : '';
-const progBar = () => st.layer && !['door', 'cross', 'boss'].includes(st.node.type) ? `<span class="prog" role="img" aria-label="這一層走了 ${st.prog} 步，共 ${E.GOAL} 步">探索 ${Array.from({ length: E.GOAL }, (_, i) => `<i class="${i < st.prog ? 'on' : ''}"></i>`).join('')} ${st.prog}/${E.GOAL}</span>` : '';
-const head = (nd, extra = '') => `<div class="meta sm dim">${st.layer ? `<span><b>第 ${st.layer}${st.endless ? ' 層（無限冒險）' : '/5 層'}</b>　${E.layerName(st)}：${C.STORIES[st.story].n}</span>${progBar()}` : ''}${mutLine()}<span class="clock" id="clock"></span></div><h2>${esc(nd.n)}</h2>${extra}`;
+const progBar = () => st.layer && !['door', 'cross', 'boss'].includes(st.node.type) ? `<span class="prog" role="img" aria-label="這一稿走了 ${st.prog} 步，共 ${E.GOAL} 步">探索 ${Array.from({ length: E.GOAL }, (_, i) => `<i class="${i < st.prog ? 'on' : ''}"></i>`).join('')} ${st.prog}/${E.GOAL}</span>` : '';
+const head = (nd, extra = '') => `<div class="meta sm dim">${st.layer ? `<span><b>${E.draftName(st.layer)}</b>${st.endless ? '（無限冒險）' : '，共五稿'}　${E.layerName(st)}：${C.STORIES[st.story].n}</span>${progBar()}` : ''}${mutLine()}<span class="clock" id="clock"></span></div><h2>${esc(nd.n)}</h2>${extra}`;
 const para = (x, seed) => `<p style="margin-top:14px">${esc(x)}</p>`;
 function waiting(map, list) { const w = list.filter(p => map[p.id] === undefined); return net.solo || !w.length ? '' : `<small class="dim">等待：${w.map(p => esc(p.name)).join('、')}</small>`; }
+
+/* ---------- 改字 ---------- */
+// 文中墨色未乾的詞可以點。先看改後的句子，確定了才提出（單人時立即改）
+let ed = { pid: -1, open: false, w: null };
+const edNow = () => (ed.pid === st.pid ? ed : (ed = { pid: st.pid, open: false, w: null }));
+const tile = w => `<b class="tile">${esc(w)}</b>`, bag = () => (st.words || []).map(tile).join('');
+function storyView(nd) {
+  const e = W.EDITS[nd.id], v = edNow(), to = v.w && e.to[v.w], [a, b] = nd.x.split(nd.edit), dot = (b.match(/^[，。」]+/) || [''])[0]; // 標點跟着詞走，不會獨自掉到下一行
+  return `<p class="story">${esc(a)}<span class="keep"><button class="wet${to ? ' new' : ''}" data-a="wet" aria-expanded="${v.open}">${esc(to ? to.a : nd.edit)}</button>${esc(dot)}</span>${esc(b.slice(dot.length))}</p>${v.open ? editBox(nd, e, v) : `<small class="wetnote">「${esc(nd.edit)}」的墨色還沒有乾。點一下，看看可以換成甚麼。</small>`}`;
+}
+function editBox(nd, e, v) {
+  const ws = st.words || [], poor = st.ink < W.EDIT_INK, need = E.editNeed(st), done = v.w && nd.o.some(o => o.word === v.w);
+  return `<div class="edit"><b>用字囊裡的字，換掉「${esc(nd.edit)}」</b><div class="tiles">${ws.map(w => `<button class="tile ${v.w === w ? 'on' : ''}" data-a="try" data-v="${w}" ${e.to[w] ? '' : 'disabled'} aria-label="${w}${e.to[w] ? '' : '，放不進這一句'}">${w}</button>`).join('') || '<span>字囊是空的。每翻到新的一稿，便會得到一個字。</span>'}</div>
+  <small class="dim">${!ws.length ? '' : ws.some(w => e.to[w]) ? v.w ? '上面的句子已經換成新的寫法。再選別的字，可以比較。' : '選一個字，先看看句子會變成怎樣。灰色的字放不進這一句。' : '字囊裡的字，都放不進這一句。'}</small>
+  ${v.w ? `<button class="go" data-a="${done ? 'agree' : 'rewrite'}" ${poor ? 'disabled' : ''}>${poor ? `墨滴不足，需要 ${W.EDIT_INK} 滴` : `${net.solo ? '就這樣改' : done ? '同意這樣改' : '提議這樣改'}　用去「${v.w}」和 ${W.EDIT_INK} 滴墨`}</button>` : ''}
+  ${v.w && !net.solo && E.voters(st).length > 1 ? `<small class="dim">最少 ${need} 人同意才會改字。不夠人同意，或者時間到了，字和墨都不會用去。</small>` : ''}<button class="q" data-a="unwet">${v.w ? '還原句子' : '收起'}</button></div>`;
+}
 
 function voteView() {
   const nd = st.node, my = me_(), hid = E.hasCor(st, 'hidden'), mine = st.votes[net.uid];
@@ -128,10 +148,11 @@ function voteView() {
       pc = who ? '成功率 ' + E.chance(st, who, o, 0) + '%' : ''; sub = `<b>要擲骰</b>　${C.STATS[o.st]}判定`;
       if (ids.length && !hid) { const a = E.bestActor(st, o, ids), n = ids.filter(x => x !== a.id && st.players.some(p => p.id === x)).length; sub += `，由${esc(a.name)}執行，成功率 ${E.chance(st, a, o, n)}%`; }
     }
+    if (o.word) { const n = E.voters(st).filter(p => st.votes[p.id] === i).length; sub = `<b>改字</b>　用去「${o.word}」和 ${W.EDIT_INK} 滴墨。${hid ? '' : `已有 ${n} 人同意，`}需要 ${E.editNeed(st)} 人。`; }
     if (o.mutx) sub += '（異變帶來的選項）';
-    return `<button class="${mine === i ? 'on' : ''}" data-a="vote" data-v="${i}"><span>${nd.view ? 'ABCDE'[i] + '　' : ''}${esc(mask(o.t, i))}</span><span class="pc">${pc}</span><small class="dim">${sub}</small>${hid ? '' : net.solo ? '' : `<span class="vs">${dots(ids)}</span>`}</button>`;
+    return `<button class="${mine === i ? 'on' : ''}" data-a="vote" data-v="${i}"><span>${nd.view && !o.word ? 'ABCDE'[i] + '　' : ''}${esc(o.word ? o.t : mask(o.t, i))}</span><span class="pc">${pc}</span><small class="dim">${sub}</small>${hid ? '' : net.solo ? '' : `<span class="vs">${dots(ids)}</span>`}</button>`;
   }).join('');
-  return head(nd) + para(nd.x) + (nd.type === 'tempt' && nd.t.includes(net.uid) && Q.temptLine(my) ? para(Q.temptLine(my)) : '') + (nd.at ? `<p><em style="font-style:normal" class="red">${esc(nd.at)}</em></p>` : '') + (nd.tip ? `<div class="note sm">${nd.tip}</div>` : '') + corBox() + w + (nd.type === 'path' && st.moved !== undefined && st.prog ? `<small class="dim">${st.moved > 0 ? `剛才前進了 ${st.moved} 步。` : st.moved < 0 ? `剛才後退了 ${-st.moved} 步。` : '剛才繞了一圈，沒有前進。'}走滿 ${E.GOAL} 步便到達這一層的盡頭。</small>` : '') + `<div class="opts">${opts}</div>` + (nd.o.some(o => o.st) ? '<button class="q sm" data-a="how">怎樣判定？</button>' : '') + (hid ? '<small class="dim">匿名投票：結束前看不見各人的選擇。</small>' : waiting(st.votes, E.voters(st)));
+  return head(nd) + (nd.edit && my && Object.hasOwn(W.EDITS, nd.id) ? storyView(nd) : para(nd.x)) + (nd.type === 'tempt' && nd.t.includes(net.uid) && Q.temptLine(my) ? para(Q.temptLine(my)) : '') + (nd.at ? `<p><em style="font-style:normal" class="red">${esc(nd.at)}</em></p>` : '') + (nd.tip ? `<div class="note sm">${nd.tip}</div>` : '') + corBox() + w + (nd.type === 'path' && st.moved !== undefined && st.prog ? `<small class="dim">${st.moved > 0 ? `剛才前進了 ${st.moved} 步。` : st.moved < 0 ? `剛才後退了 ${-st.moved} 步。` : '剛才繞了一圈，沒有前進。'}走滿 ${E.GOAL} 步便到達這一稿的盡頭。</small>` : '') + `<div class="opts">${opts}</div>` + (nd.o.some(o => o.st) ? '<button class="q sm" data-a="how">怎樣判定？</button>' : '') + (hid ? '<small class="dim">匿名投票：結束前看不見各人的選擇。</small>' : waiting(st.votes, E.voters(st)));
 }
 // 戰鬥過程逐項播放：記下每一項何時開始，重畫畫面也不會由頭播過
 let play = {}, playKey = '', playEnd = 0, roller = null, nextRow = null;
@@ -172,9 +193,16 @@ function resultView() {
   if (st.node.type === 'choice') return choiceView();
   const nd = st.node, r = nd.roll, isLayer = nd.type === 'layer', act = r && st.players.find(p => p.id === nd.actor);
   return head(isLayer ? { ...nd, n: `${E.layerName(st)}：${nd.n}` } : nd, nd.src ? `<small class="dim">${nd.src}</small>` : '') + (nd.chose ? `<p class="dim" style="margin:10px 0 0">${nd.how ? esc(nd.how) : ''}你們選了：${esc(nd.chose)}</p>` : '') +
-    (r ? `<div class="die ${r.k}"><i id="die">${r.r}</i><div class="grow"><b>${E.ROLL_NAMES[r.k]}</b><br><small class="dim">${esc(act ? act.name : '')}的${C.STATS[nd.st]}判定：擲出 ${r.r}，需要 ${r.target} 或以下${r.k === 'crit' ? `。擲出 ${act && act.trait === 'gambler' ? '10 或以下便是大成功（賭徒）' : '5 或以下便是大成功'}` : r.k === 'fumble' ? (r.r > 90 ? `。${act && act.trait === 'gambler' ? '91 或以上' : '96 或以上'}便是大失敗` : '。骰子餓了，重複數字當作大失敗') : ''}${r.re ? `。第一次擲出 ${r.re}，已由明日的貝殼重擲` : ''}</small>${scale(r.r, r.target, r.k, act && act.trait === 'gambler' ? 10 : 5)}</div></div>` : '') + (nd.feed ? feedView(nd.feed) : '') + para(nd.x) + (nd.x2 ? `<p class="${isLayer ? 'red' : ''}">${esc(nd.x2)}</p>` : '') + (isLayer ? corBox() : '') + (nd.clue && nd.clue[net.uid] !== undefined ? `<div class="note"><b class="sm">只有你看見</b><br>${esc(Q.clueText(me_(), nd.clue[net.uid]))}</div>` : '') + (nd.say ? sayBox(nd.say) : '') +
+    (r ? `<div class="die ${r.k}"><i id="die">${r.r}</i><div class="grow"><b>${E.ROLL_NAMES[r.k]}</b><br><small class="dim">${esc(act ? act.name : '')}的${C.STATS[nd.st]}判定：擲出 ${r.r}，需要 ${r.target} 或以下${r.k === 'crit' ? `。擲出 ${act && act.trait === 'gambler' ? '10 或以下便是大成功（賭徒）' : '5 或以下便是大成功'}` : r.k === 'fumble' ? (r.r > 90 ? `。${act && act.trait === 'gambler' ? '91 或以上' : '96 或以上'}便是大失敗` : '。骰子餓了，重複數字當作大失敗') : ''}${r.re ? `。第一次擲出 ${r.re}，已由明日的貝殼重擲` : ''}</small>${scale(r.r, r.target, r.k, act && act.trait === 'gambler' ? 10 : 5)}</div></div>` : '') + (nd.feed ? feedView(nd.feed) : '') + (nd.edited ? editedView(nd.edited) : '') + para(nd.x) + (nd.x2 ? `<p class="${isLayer ? 'red' : ''}">${esc(nd.x2)}</p>` : '') + (isLayer ? corBox() + gotView(nd) : '') + (nd.clue && nd.clue[net.uid] !== undefined ? `<div class="note"><b class="sm">只有你看見</b><br>${esc(Q.clueText(me_(), nd.clue[net.uid]))}</div>` : '') + (nd.say ? sayBox(nd.say) : '') +
     (nd.fx && nd.fx.length ? `<ul class="fx">${nd.fx.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : '') + (nd.note != null ? `<div class="note sm"><b>頁邊註</b><br>${C.NOTES[nd.note]}</div>` : '') + readyBtn('繼續');
 }
+// 改字的結果：原句在前，舊的詞劃去，新的詞站在旁邊
+function editedView(d) {
+  const [a, b] = d.src.split(d.was), from = Math.max(a.lastIndexOf('。'), a.lastIndexOf('：'), a.lastIndexOf('」')) + 1, end = b.search(/[，。」]/);
+  return `<p class="story">${esc(a.slice(from).replace(/^「/, ''))}<s>${esc(d.was)}</s><ins class="wet">${esc(d.a)}</ins>${b[end] === '」' ? '' : '。'}</p><p class="dim">${esc(d.x)}</p>`;
+}
+// 翻到新的一稿時得到的字
+const gotView = nd => !nd.words ? '' : `<div class="note got">${nd.words.map(g => `<div>${tile(g.w)}<span>${esc(g.x)}</span></div>`).join('')}${st.layer === 1 ? `<p class="sm"><b>字囊</b>　隊伍共用，最多放五個字。故事裡有些詞的墨色還沒有乾，點下去，便可以用字囊裡的字把它換掉。每次用去一個字和 ${W.EDIT_INK} 滴墨，不用擲骰。</p>` : ''}</div>`;
 function choiceView() {
   const nd = st.node, p = me_(), i = p && p.q.e, o = q => Q.REASONS[Q.taleOf(q).y].end.o[q.q.e], rest = st.players.filter(q => !q.ai && q !== p && q.q && q.q.e !== undefined);
   return head({ n: p ? Q.REASONS[Q.taleOf(p).y].end.n : nd.n }) + (p && i !== undefined ? `<p class="dim" style="margin:10px 0 0">${nd.auto.includes(p.id) ? '你沒有及時決定，系統替你選了：' : '你選了：'}${o(p).t}</p>${para(Q.endText(p, i))}<div class="note"><b>紀念品：${o(p).k}</b><br>${o(p).d}</div>` : '') + (rest.length ? `<h3>隊友的決定</h3><ul class="fx">${rest.map(q => `<li><b>${esc(q.name)}</b>　${o(q).t}<br><small class="dim">紀念品：${o(q).k}</small></li>`).join('')}</ul>` : '') + readyBtn('繼續');
@@ -191,19 +219,19 @@ function pickView() {
 }
 function shopView() {
   const nd = st.node;
-  return head(nd) + para(nd.x) + `<p><b>墨滴 ${st.ink}</b></p><div class="opts">${nd.goods.map((g, i) => { const x = g.k === 'heal' ? { n: '熱湯', d: '全隊生命與自我 +3', x: '湯裡浮着幾個字，拼起來是「慢用」。' } : (g.k === 'equip' ? C.EQUIP : C.RELICS)[g.id]; return `<button data-a="buy" data-v="${i}" ${g.sold || st.ink < g.cost ? 'disabled' : ''}><b>${x.n}</b><span class="pc">${g.sold ? `${esc(g.sold)}已買` : `${g.cost} 滴`}</span><small class="dim" style="grid-column:1/-1">${g.k === 'equip' ? `${x.sk ? `武器，自己使用。技能「${C.SKILLS[x.sk].n}」：${C.SKILLS[x.sk].d}` : `裝備在自己身上（${C.SLOTS[x.k]}）。`}` : g.k === 'relic' ? '全隊共用。' : ''}${x.d}</small><small class="dim" style="grid-column:1/-1"><em>${x.x}</em></small></button>`; }).join('')}</div>` + readyBtn('離開攤檔');
+  return head(nd) + para(nd.x) + `<p><b>墨滴 ${st.ink}</b></p><div class="opts">${nd.goods.map((g, i) => { const x = g.k === 'heal' ? { n: '熱湯', d: '全隊生命與自我 +3', x: '湯裡浮着幾個字，拼起來是「慢用」。' } : g.k === 'word' ? { n: `一個「${g.id}」字`, d: (st.words || []).length >= W.BAG_MAX && !g.sold ? '字囊已經滿了。' : '放進全隊共用的字囊，可以用來改字。', x: '攤主用紙把它包好，叮囑你們不要倒轉來拿。' } : (g.k === 'equip' ? C.EQUIP : C.RELICS)[g.id]; return `<button data-a="buy" data-v="${i}" ${g.sold || st.ink < g.cost || (g.k === 'word' && ((st.words || []).length >= W.BAG_MAX || st.words.includes(g.id))) ? 'disabled' : ''}><b>${x.n}</b><span class="pc">${g.sold ? `${esc(g.sold)}已買` : `${g.cost} 滴`}</span><small class="dim" style="grid-column:1/-1">${g.k === 'equip' ? `${x.sk ? `武器，自己使用。技能「${C.SKILLS[x.sk].n}」：${C.SKILLS[x.sk].d}` : `裝備在自己身上（${C.SLOTS[x.k]}）。`}` : g.k === 'relic' ? '全隊共用。' : ''}${x.d}</small><small class="dim" style="grid-column:1/-1"><em>${x.x}</em></small></button>`; }).join('')}</div>` + readyBtn('離開攤檔');
 }
 function endView() {
   const nd = st.node, z = st.stats;
-  return `<h2>${nd.win ? `結局：${esc(nd.n)}` : '未完'}</h2>` + para(nd.win ? (nd.fell ? `你們倒在第 ${nd.deep} 層，倒在沒有頁碼的地方。不過，結局早已寫下，沒有人可以把它擦掉。` : '書合上了。有人在書脊旁邊，輕輕放下一枚書籤。') : '墨水在這裡斷了。系統沒有替這次冒險寫下結局，只在頁邊留了一行小字：「待續？」') + (nd.win && !nd.fell && st.players.some(p => p.id === C.HG.id) ? `<div class="say">${av(C.HG)}<div>「結束了呢，」迴觀沒有跟着你們走，「我再留一會。說不定，最後一頁會有我的名字。」</div></div>` : '') +
-    `<ul class="fx"><li>走到第 ${st.layer} 層，經過 ${st.seen.length} 個故事</li><li>修補 ${st.tend.m} 次，改寫 ${st.tend.r} 次</li><li>擲骰 ${z.rolls} 次，成功 ${z.ok} 次，大成功 ${z.crit} 次，大失敗 ${z.fumble} 次</li><li>戰鬥 ${z.fights} 場</li></ul><div class="row">${st.host === net.uid ? '<button class="go" data-a="again">再來一局</button>' : '<span>等待房主再開一局，或</span>'}<button data-a="leave">回到首頁</button></div>`;
+  return `<h2>${nd.win ? `結局：${esc(nd.n)}` : '未完'}</h2>` + para(nd.win ? (nd.fell ? `你們倒在${E.draftName(nd.deep)}，倒在沒有頁碼的地方。不過，結局早已寫下，沒有人可以把它擦掉。` : '書合上了。有人在書脊旁邊，輕輕放下一枚書籤。') : '墨水在這裡斷了。系統沒有替這次冒險寫下結局，只在頁邊留了一行小字：「待續？」') + (nd.win && !nd.fell && st.players.some(p => p.id === C.HG.id) ? `<div class="say">${av(C.HG)}<div>「結束了呢，」迴觀沒有跟着你們走，「我再留一會。說不定，最後一頁會有我的名字。」</div></div>` : '') +
+    `<ul class="fx"><li>走到${st.layer ? E.draftName(st.layer) : '序章'}，經過 ${st.seen.length} 個故事</li><li>修補 ${st.tend.m} 次，改寫 ${st.tend.r} 次</li><li>擲骰 ${z.rolls} 次，成功 ${z.ok} 次，大成功 ${z.crit} 次，大失敗 ${z.fumble} 次</li><li>戰鬥 ${z.fights} 場</li></ul><div class="row">${st.host === net.uid ? '<button class="go" data-a="again">再來一局</button>' : '<span>等待房主再開一局，或</span>'}<button data-a="leave">回到首頁</button></div>`;
 }
 function logView() {
-  let L = -1; return st.log.slice().reverse().map(e => `${e.L !== L ? `<h4>${(L = e.L) ? `第 ${L} 層` : '序章'}</h4>` : ''}<div class="lg"><b>${esc(e.h)}</b>${e.c ? `<br>${esc(e.c)}` : ''}${e.r ? `<br><span class="red">${esc(e.r)}</span>` : ''}${e.f ? `<br><span class="dim">${e.f.map(esc).join('，')}</span>` : ''}</div>`).join('');
+  let L = -1; return st.log.slice().reverse().map(e => `${e.L !== L ? `<h4>${(L = e.L) ? E.draftName(L) : '序章'}</h4>` : ''}<div class="lg"><b>${esc(e.h)}</b>${e.c ? `<br>${esc(e.c)}` : ''}${e.r ? `<br><span class="red">${esc(e.r)}</span>` : ''}${e.f ? `<br><span class="dim">${e.f.map(esc).join('，')}</span>` : ''}</div>`).join('');
 }
 function side() {
   return `<div class="party"><h3>隊伍</h3>${st.players.map(p => { const g = Object.keys(C.SLOTS).filter(k => p[k]).map(k => [C.SLOTS[k], C.EQUIP[p[k]]]); return `<details class="pl ${p.down ? 'down' : ''}" data-p="${esc(p.id)}" ${openPl === p.id ? 'open' : ''}><summary>${av(p)}<div><b>${esc(p.name)}</b> <small class="dim">${p.down ? '殘頁' : p.away ? '離線，系統代行' : ''}</small></div><div style="grid-column:1/-1">${bar('生命', p.hp, E.maxHp(st, p), '')}${bar('自我', p.self, E.maxSelf(st, p), 'self')}</div></summary>${okImg(imgOf(p)) ? `<img class="big" src="${imgOf(p)}" alt="${esc(p.name)}的樣子">` : ''}${statRow(k => E.statOf(st, p, k))}<small class="dim">${C.TRAITS[p.trait].n}：${C.TRAITS[p.trait].d}<br>速度 ${E.speedOf(st, p)}<br>技能：${E.skillsOf(p).map(k => C.SKILLS[k].n).join('、')}</small>${p.hand ? '' : `<div class="sm it">武器　<b>${E.weaponSkill(p) ? '赤手空拳' : '沒有'}</b></div>`}${g.map(([n, e]) => `<div class="sm it">${n}　<b>${e.n}</b>　${e.d}<br><em class="dim">${e.x}</em></div>`).join('')}</details>`; }).join('')}</div>
-  <details class="pl" data-p="bag" ${openPl === 'bag' ? 'open' : ''}><summary style="display:block"><b>墨滴 ${st.ink}　異物 ${st.relics.length}</b></summary>${st.relics.map(id => `<div class="sm it"><b>${C.RELICS[id].n}</b>　${C.RELICS[id].d}<br><em class="dim">${C.RELICS[id].x}</em></div>`).join('') || '<small class="dim">還沒有異物。</small>'}</details>
+  <details class="pl" data-p="bag" ${openPl === 'bag' ? 'open' : ''}><summary style="display:block"><b>墨滴 ${st.ink}　異物 ${st.relics.length}</b>${st.layer ? `<div class="bagrow"><b>字囊</b>${bag() || '<small class="dim">空的</small>'}</div>` : ''}</summary>${st.relics.map(id => `<div class="sm it"><b>${C.RELICS[id].n}</b>　${C.RELICS[id].d}<br><em class="dim">${C.RELICS[id].x}</em></div>`).join('') || '<small class="dim">還沒有異物。</small>'}</details>
   <details class="pl" data-p="log" ${openPl === 'log' ? 'open' : ''}><summary style="display:block"><b>紀錄</b></summary><div class="sm">${logView()}</div></details>`;
 }
 function game() {
@@ -218,17 +246,19 @@ function game() {
 /* ---------- 畫面更新 ---------- */
 function render() {
   if (view === 'room' && st && st.phase !== 'lobby') {
-    if (!$('.game')) app.innerHTML = `<div class="wrap"><header class="top"><b>AI-slop-trpg</b><span class="sm" id="net"></span>${net.solo ? '' : `<span class="sm">房號 ${esc(st.code)}</span>`}<button class="q" data-a="ask">離開</button></header><div class="game"><div class="pic"></div><main class="stage"></main><aside class="side"><div id="side"></div>${chatBox()}</aside></div></div>`;
+    if (!$('.game')) app.innerHTML = `<div class="wrap"><header class="top">${TITLE}<span class="sm" id="net"></span>${net.solo ? '' : `<span class="sm">房號 ${esc(st.code)}</span>`}<button class="q" data-a="ask">離開</button></header><div class="game"><div class="pic"></div><main class="stage"></main><aside class="side"><div id="side"></div>${chatBox()}</aside></div></div>`;
     const g = game(), sg = $('.stage'), pic = $('.pic'); if (pic.dataset.k !== g.pic.length + g.pic.slice(-160)) { pic.innerHTML = g.pic; pic.dataset.k = g.pic.length + g.pic.slice(-160); }
     const fid = document.activeElement && sg.contains(document.activeElement) ? document.activeElement.dataset : null, fk = fid && fid.a && `[data-a="${fid.a}"]${fid.v ? `[data-v="${fid.v}"]` : ''}`;
     sg.innerHTML = g.stage; $('#side').innerHTML = g.side;
-    if (st.pid !== lastPid) { sg.classList.remove('new'); void sg.offsetWidth; sg.classList.add('new'); if (lastPid >= 0 && scrollY > 120) scrollTo(0, 0); lastPid = st.pid; dice(); } else if (fk) $(`.stage ${fk}`)?.focus();
+    if (st.pid !== lastPid) { sg.classList.remove('new'); void sg.offsetWidth; sg.classList.add('new'); if (lastPid >= 0 && scrollY > 120) scrollTo(0, 0); lastPid = st.pid; dice(); ink(); } else if (fk) $(`.stage ${fk}`)?.focus();
     clock(); netLine(); return;
   }
   const act = document.activeElement?.id, say = $('#say')?.value;
   app.innerHTML = view === 'room' ? (st ? lobby() : '<div class="wrap"><p style="padding-top:40px">正在連接房間……</p></div>') : { home, chars, edit: editor, book }[view]();
   if (say) $('#say') && ($('#say').value = say); if (act) document.getElementById(act)?.focus(); scrollChat();
 }
+// 墨跡由濃變淡：只在翻到這一頁或換字時播一次，別人投票時不重播
+function ink() { $('.stage .wet')?.classList.add('fresh'); }
 function dice() { const d = $('#die'); if (!d || shownRoll === st.pid || matchMedia('(prefers-reduced-motion:reduce)').matches) return; shownRoll = st.pid; const r = st.node.roll.r; let n = 0; const t = setInterval(() => { const e = $('#die'); if (!e || ++n > 9) { clearInterval(t); if (e) e.textContent = r; } else e.textContent = 1 + Math.floor(Math.random() * 100); }, 55); }
 function clock() { const e = $('#clock'); if (!e || !st) return; e.textContent = st.deadline ? `剩餘 ${Math.max(0, Math.ceil((st.deadline - net.now()) / 1000))} 秒` : ''; }
 function netLine() { const e = $('#net'); if (e) { e.textContent = online ? '' : '連線中斷，正在重新連接'; e.className = 'sm red'; } }
@@ -284,15 +314,17 @@ $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') modal(
 addEventListener('keydown', e => { if (e.key === 'Escape') modal(''); });
 
 /* ---------- 操作 ---------- */
+// 玩家親手選過的項目，不再用其他版本留下的原值蓋過
+const chose = k => { if (draft.later) delete draft.later[k]; };
 const act = {
   reload: () => location.reload(), home: () => go('home'), chars: () => { if (!meta.chars.length) edit(newChar()); else go('chars'); }, book: () => go('book'),
   new: () => edit(newChar()), edit: v => edit({ ...meta.chars.find(c => c.id === v), img: imgs[v] || '' }), use: v => { meta.cur = v; saveMeta(); render(); },
   del: v => { const c = meta.chars.find(x => x.id === v); modal(`<h2>刪除${esc(c.name)}？</h2><p style="margin-top:12px">刪除後無法復原。</p><div class="row"><button class="go" data-a="delyes" data-v="${esc(v)}">刪除</button><button data-a="close">取消</button></div>`); },
   delyes: v => { meta.chars = meta.chars.filter(c => c.id !== v); meta.gone.push(v); setImg(v, ''); if (meta.cur === v) meta.cur = null; saveMeta(); modal(''); render(); }, close: () => modal(''),
-  skill: v => { draft.skill = v; keep(); }, how: () => modal(HOW), tab: v => { tab = v; keep(); },
-  color: v => { draft.color = +v; keep(); }, trait: v => { draft.trait = v; keep(); }, persona: v => { draft.persona = v; keep(); }, noimg: () => { draft.img = ''; keep(); },
+  skill: v => { draft.skill = v; chose('skill'); keep(); }, how: () => modal(HOW), tab: v => { tab = v; keep(); },
+  color: v => { draft.color = +v; keep(); }, trait: v => { draft.trait = v; chose('trait'); keep(); }, persona: v => { draft.persona = v; chose('persona'); keep(); }, noimg: () => { draft.img = ''; keep(); },
   more: v => { if (left() >= 5 && draft.stats[v] < E.STAT_MAX) draft.stats[v] += 5; keep(); }, less: v => { if (draft.stats[v] > E.STAT_MIN) draft.stats[v] = Math.max(E.STAT_MIN, draft.stats[v] - 5); keep(); },
-  world: v => { draft.tale.w = v; keep(); }, reason: v => { draft.tale.y = v; keep(); }, small: v => { draft.tale.s = v !== 'off'; if (v !== 'off') smallOwn = v === 'own'; keep(); if (v === 'own') $('#t-m')?.focus(); }, kind: v => { draft.tale.k = draft.tale.k === v ? '' : v; keep(); }, dear: () => { dearOpen = true; keep(); $('#t-i')?.focus(); },
+  world: v => { draft.tale.w = v; chose('w'); keep(); }, reason: v => { draft.tale.y = v; chose('y'); keep(); }, small: v => { draft.tale.s = v !== 'off'; if (v !== 'off') smallOwn = v === 'own'; keep(); if (v === 'own') $('#t-m')?.focus(); }, kind: v => { draft.tale.k = draft.tale.k === v ? '' : v; keep(); }, dear: () => { dearOpen = true; keep(); $('#t-i')?.focus(); },
   even: () => { for (const k of K) draft.stats[k] = E.STAT_SUM / K.length; keep(); }, zero: () => { for (const k of K) draft.stats[k] = E.STAT_MIN; keep(); },
   addline: v => { const a = draft.lines[v] && draft.lines[v].length ? draft.lines[v] : ['']; if (a.length < E.LINE_MAX) a.push(''); draft.lines[v] = a; keep(); $(`#l-${v}-${a.length - 1}`)?.focus(); },
   update: () => { const u = new URL(location.href); u.searchParams.set('u', Date.now().toString(36)); location.replace(u); }, later: () => { Up.snooze(); notice(); },
@@ -308,6 +340,8 @@ const act = {
   set: (v, d) => send({ type: 'settings', set: { [d.k]: +v } }), start: () => send({ type: 'start' }),
   copy: async () => { const u = `${location.origin}${location.pathname}?room=${st.code}`; try { await navigator.clipboard.writeText(u); toast('邀請連結已複製。'); } catch { toast(`房號：${st.code}`); } },
   ask: () => modal(`<h2>離開冒險？</h2><p style="margin-top:12px">${net.solo ? '進度已經保存，可以在首頁繼續。' : '你離開後，角色會由系統代行。用同一部裝置再輸入房號，便可以回來。'}</p><div class="row"><button class="go" data-a="leave">離開</button><button data-a="close">留下</button></div>`), leave: () => { modal(''); quit().catch(() => {}); },
+  wet: () => { const v = edNow(); if (v.open && !v.w) v.open = false; else v.open = true; keep(); }, try: v => { edNow().w = v; keep(); ink(); $('.edit')?.scrollIntoView({ block: 'nearest' }); }, unwet: () => { ed = { pid: st.pid, open: false, w: null }; keep(); $('.wet')?.focus(); },
+  rewrite: () => { const w = edNow().w; if (w) send({ type: 'word', w, pid: st.pid }); }, agree: () => act.rewrite(),
   vote: v => send({ type: 'vote', i: +v, pid: st.pid }), act: v => send({ type: 'act', act: v, pid: st.pid }), pick: v => send({ type: 'pick', i: +v, pid: st.pid }), buy: v => send({ type: 'buy', i: +v, pid: st.pid }), ready: () => send({ type: 'ready', pid: st.pid }), show: () => send({ type: 'show', pid: st.pid }), showhg: () => send({ type: 'show', who: C.HG.id, pid: st.pid }), again: () => send({ type: 'again' })
 };
 function keep() { const y = scrollY; render(); scrollTo(0, y); }

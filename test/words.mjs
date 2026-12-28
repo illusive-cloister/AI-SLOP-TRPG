@@ -1,0 +1,66 @@
+// 改字：平手、逾時、斷線不會自動用去字和墨；舊存檔得到兩個字；進行中的事件不受影響；第一局必定遇到
+import * as E from '../src/engine.js';
+import { WORDS, EDITS, MOMENT, GOT, BAG_MAX, EDIT_INK } from '../src/words.js';
+import { EVENTS, HG } from '../src/content.js';
+const ok = (n, x) => { console.log(x ? '✓' : '✗', n); if (!x) process.exitCode = 1; }, copy = x => JSON.parse(JSON.stringify(x));
+const st = { str: 40, dex: 40, int: 40, wil: 40, cha: 40 }, char = i => ({ name: 'P' + i, stats: st, trait: 'watch', persona: 'hot', skill: 'heavy' });
+const start = (code, n, seed, set) => { let s = E.newRoom({ code, seed, host: 'p0', settings: { intro: false, tutorial: false, ...set } }); for (let i = 0; i < n; i++) s = E.reduce(s, { type: 'join', id: 'p' + i, char: char(i), now: 1 }); return E.reduce(s, { type: 'start', id: 'p0', now: 2 }); };
+const all = (s, a, now = 1e4) => { const pid = s.pid; for (const p of s.players.filter(p => !p.ai && !p.away)) if (s.pid === pid) s = E.reduce(s, { ...a, id: p.id, now }) || s; return s; };
+const toEvent = (n, seed) => { let s = start(n === 1 ? E.SOLO : 'ABCDE', n, seed); s = all(s, { type: 'vote', i: seed % 2 }); return all(s, { type: 'ready' }); };
+const fit = s => s.words.find(w => EDITS[s.node.id].to[w]), kept = (a, b) => a.words.join() === b.words.join() && a.ink <= b.ink;
+
+ok('句子各有十句，改後的詞和原文對得上', MOMENT.length === 10 && GOT.length === 10 && Object.entries(EDITS).every(([id, e]) => { const x = EVENTS.find(v => v.id === id).x; return x.split(e.at).length === 2 && Object.keys(e.to).length === 3 && Object.keys(e.to).every(w => WORDS.includes(w)); }));
+let first = 0, use = 0; for (let i = 0; i < 300; i++) { const s = toEvent(1 + i % 4, i * 71 + 5); if (s.node.type === 'event' && s.node.edit) first++; if (s.words.length === 2 && fit(s)) use++; }
+ok(`第一個事件必定可以改字（${first}/300），而且手上必定有用得着的字（${use}/300）`, first === 300 && use === 300);
+
+let good = 0; for (let i = 0; i < 200; i++) { const s = toEvent(1, i * 31 + 9), w = fit(s), n = E.reduce(s, { type: 'word', id: 'p0', w, now: 2e4 }); if (n.phase === 'result' && !n.words.includes(w) && n.words.length === 1 && n.node.edited.w === w && !n.node.roll && n.tend.r === s.tend.r + 1 && (EDITS[s.node.id].to[w].fx.ink ? true : n.ink === s.ink - EDIT_INK) && s.words.length === 2) good++; }
+ok(`單人改字立即生效，不用擲骰，用去一個字和 ${EDIT_INK} 滴墨（${good}/200）`, good === 200);
+const one = toEvent(1, 4), W1 = fit(one);
+ok('字囊沒有的字、放不進的字、墨不足，都不能提出', !E.reduce(one, { type: 'word', id: 'p0', w: WORDS.find(w => !one.words.includes(w)), now: 2e4 }) && !E.reduce({ ...copy(one), words: WORDS.filter(w => !EDITS[one.node.id].to[w]) }, { type: 'word', id: 'p0', w: WORDS.find(w => !EDITS[one.node.id].to[w]), now: 2e4 }) && !E.reduce({ ...copy(one), ink: EDIT_INK - 1 }, { type: 'word', id: 'p0', w: W1, now: 2e4 }) && !E.reduce(one, { type: 'word', id: 'p0', w: 'constructor', now: 2e4 }));
+
+const word = (s, id, w = fit(s)) => E.reduce(s, { type: 'word', id, w, now: 2e4 }), vote = (s, id, i) => E.reduce(s, { type: 'vote', id, i, now: 2e4 });
+const out = s => s.phase === 'result' && !s.node.edited;
+let t = { tie: 0, time: 0, agree: 0, most: 0, change: 0, two: 0, leave: 0, minor: 0 }; const N = 120;
+for (let i = 0; i < N; i++) {
+  const s2 = toEvent(2, i * 17 + 3), s3 = toEvent(3, i * 13 + 1), s4 = toEvent(4, i * 19 + 2); let a;
+  a = vote(word(s2, 'p0'), 'p1', 0); if (out(a) && a.words.length === 2 && a.node.chose === s2.node.o[0].t) t.tie++;
+  a = word(s2, 'p0'); a = E.reduce(a, { type: 'timeout', now: a.deadline + 1 }); if (out(a) && a.words.length === 2 && /不過半/.test(a.node.how)) t.time++;
+  a = word(word(s2, 'p0'), 'p1'); if (a.node.edited && a.words.length === 1) t.agree++;
+  a = vote(word(word(s3, 'p0'), 'p1'), 'p2', 0); if (a.node.edited && a.words.length === 1) t.most++;
+  a = vote(word(s2, 'p0'), 'p0', 1); a = vote(a, 'p1', 1); if (out(a) && a.words.length === 2 && a.node.chose === s2.node.o[1].t) t.change++;
+  a = vote(vote(word(word(s4, 'p0'), 'p1'), 'p2', 0), 'p3', 1); if (out(a) && a.words.length === 2) t.two++;
+  // 提出的人斷線：票不再計算，餘下的人照常決定；回來後狀態一致
+  a = word(s3, 'p0'); a = E.reduce(a, { type: 'away', id: 'p1', who: 'p0', val: true, now: 2e4 }); a = vote(vote(a, 'p1', 0), 'p2', 0); const back = E.reduce(a, { type: 'join', id: 'p0', char: char(0), now: 3e4 }); if (out(a) && a.words.length === 2 && back && !back.players[0].away && back.words.length === 2) t.leave++;
+  const m = copy(s3); m.cors = ['minority']; a = vote(vote(word(m, 'p0'), 'p1', 0), 'p2', 0); if (out(a) && a.words.length === 2 && a.node.chose === s3.node.o[0].t) t.minor++;
+}
+ok('兩人平手：不改字，按另一票', t.tie === N); ok('時間到而同意不過半：不改字，並說明', t.time === N); ok('兩人都同意：改字', t.agree === N); ok('三人之中兩人同意：改字', t.most === N);
+ok('提出後改變主意：不改字', t.change === N); ok('四人之中只有兩人同意：不改字', t.two === N); ok('提出的人斷線：不改字，回來後照常', t.leave === N); ok('「少數服從」不會令少數人的改字成立', t.minor === N);
+const near = word(toEvent(2, 8), 'p0'), q = E.reduce(near, { type: 'timeout', now: near.deadline - 1 }); ok('時間未到不會結算', !q);
+
+// 舊存檔
+const old = copy(toEvent(1, 77)); old.ver = 4; delete old.words; delete old.node.edit; for (const p of old.players) if (p.id === HG.id) delete p.bare;
+const up = E.upgrade(old, 5e4); ok('v0.11 的冒險得到兩個不同的字，進行中的事件不變', up.ver === E.VER && new Set(up.words).size === 2 && !up.node.edit && JSON.stringify(up.node) === JSON.stringify(old.node) && up.v === old.v + 1 && !E.reduce(up, { type: 'word', id: 'p0', w: up.words[0], now: 6e4 }));
+ok('舊事件照常可以投票', out(vote(up, 'p0', 0))); ok('舊存檔的迴觀不會使出赤手空拳', E.weaponSkill(up.players.find(p => p.id === HG.id)) === null);
+const lob = E.upgrade({ ...copy(E.newRoom({ code: 'ABCDE', seed: 1, host: 'p0', settings: {} })), ver: 4, words: undefined }, 1); ok('未出發的舊房間，出發時才得到字', lob.words.length === 0);
+
+// 整局：字囊不超過上限、不重複；三個事件出現的次數；攤檔有字
+let r = 3, bad = 0, shops = 0, met = 0, wins = 0, bought = 0; const R = m => { r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff; return (r >> 8) % m; }, G = 300;
+for (let g = 0; g < G; g++) {
+  let s = start(g % 2 ? 'ABCDE' : E.SOLO, g % 2 ? 1 + g % 4 : 1, g * 7919 + 1), now = 1e5, c = 0;
+  while (s.phase !== 'end') {
+    if (++c > 3000) throw Error('卡住'); const pid = s.pid, before = s;
+    for (const p of s.players) if (!p.down) { p.hp = Math.max(p.hp, 12); p.self = Math.max(p.self, 12); }
+    if (s.node.edit) met++; if (s.phase === 'shop' && s.node.goods.some(x => x.k === 'word')) shops++;
+    for (const p of s.players.filter(p => !p.ai && !p.away)) {
+      if (s.pid !== pid) break; const nd = s.node; let a;
+      if (s.phase === 'vote') { const w = nd.edit && R(3) && s.words.find(w => EDITS[nd.id].to[w]); a = w && s.ink >= EDIT_INK ? { type: 'word', w } : { type: 'vote', i: nd.type === 'cross' ? 0 : R(nd.o.filter(o => !o.quit).length) }; }
+      else if (s.phase === 'combat') a = { type: 'act', act: p.down ? 'whisper' : 'hit' }; else if (s.phase === 'pick') a = { type: 'pick', i: 0 };
+      else { if (s.phase === 'shop') { const i = nd.goods.findIndex(x => x.k === 'word'), n = i >= 0 && E.reduce(s, { type: 'buy', id: p.id, i, now }); if (n) { s = n; bought++; } } a = { type: 'ready' }; }
+      s = E.reduce(s, { ...a, id: p.id, now: ++now }) || s;
+    }
+    if (s.words.length > BAG_MAX || new Set(s.words).size !== s.words.length || s.ink < 0 || /undefined|NaN|\{字\}/.test(JSON.stringify(s))) bad++;
+  }
+  wins += s.node.win;
+}
+ok(`${G} 局：字囊從不重複或超過 ${BAG_MAX} 個，墨滴不會變成負數`, !bad); ok(`平均每局遇到 ${(met / G).toFixed(1)} 次可以改字的事件，買字 ${bought} 次`, met / G >= 1 && bought > 20 && wins > 100);
+ok('稿的寫法', [1, 5, 10, 12, 20, 34].map(E.draftName).join() === '第一稿,第五稿,第十稿,第十二稿,第二十稿,第三十四稿');
