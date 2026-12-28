@@ -13,7 +13,7 @@ for (let g = 0; g < 400; g++) { const n = 1 + g % 4; let s = start(N, n, g), now
     if (s.node.type === 'choice') chose = s.players.filter(p => !p.ai).every(p => p.q.e === 0 || p.q.e === 1);
     for (const p of s.players.filter(p => !p.ai)) { if (p.q.o !== undefined) text = Q.openText(p, p.q.o); if (s.node.clue) text += Q.clueText(p, s.node.clue[p.id]); if (p.q.e !== undefined) text += Q.endText(p, p.q.e); if (/undefined|[{}]/.test(text + JSON.stringify(s.node).replace(/[{}]/g, '') )) bad++; } max = Math.max(max, JSON.stringify(s).length); s = turn(N, s, ++now); }
   if (s.phase !== 'end') throw Error('卡住 ' + s.phase + JSON.stringify(s.node).slice(0, 200)); if (s.layer < 5) continue; full++; const want = new Set(s.players.filter(p => !p.ai).map(p => p.tale.y)); if ([...want].some(y => seenT[y] !== 1) || Object.keys(seenT).length !== want.size) miss++; if (Object.values(cnt).some(x => x > 1)) dup++; if (s.node.win && !chose) noend++; }
-ok(`${full} 局走到第五層，每個原因的誘惑剛好出現一次`, full > 300 && !miss); ok('每層最多一段', !dup); ok('通關者全部有抉擇', !noend); ok(`裂縫仍會出現（${rift} 次）`, rift > 20); ok('文字沒有漏填', !bad); console.log('誘惑在各層的次數', layers, '狀態最大', max);
+ok(`${full} 局走到第五層，每個原因的誘惑剛好出現一次`, full > 300 && !miss); ok('每層最多一段', !dup); ok('通關者全部有抉擇', !noend); ok('不再有隨機的裂縫，沒有人跳過一稿', rift === 0); ok('文字沒有漏填', !bad); console.log('誘惑在各層的次數', layers, '狀態最大', max);
 // 抉擇時斷線、逾時
 { let s = start(N, 3, 11), now = 3; while (!(s.phase === 'pick' && s.node.kind === 'choice')) { heal(s); s = turn(N, s, ++now); if (s.phase === 'end') throw Error('未到抉擇'); }
   const base = s; ok('抉擇時限加倍', s.deadline - s.now === 120000); ok('不接受無效選擇', !N.reduce(s, { type: 'pick', id: 'p0', i: 9, now }));

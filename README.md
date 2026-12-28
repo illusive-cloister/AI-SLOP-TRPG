@@ -21,6 +21,7 @@
 - `src/origins.js`：不同出身留意到的事，以及出身獨有的選項。`node test/origins.mjs` 檢查執行者並量度出現次數。
 - `src/stand.js`：玩家上傳的立繪。負責縮小、保留透明、存在裝置（IndexedDB）和顯示。測試是 `node test/stand.mjs`。
 - `src/pack.js`、`src/dict.js`：房間資料的壓縮格式。`dict.js` 一個字也不可改。多人立繪與資料庫規則的測試是 `node test/net-stand.mjs`，需要模擬器。
+- `src/shards.js`：碎片、跨頁和跨層任務的文字、標籤與圖示。新增一種碎片只需要改這個檔案：`MOTIFS` 加一項、最少兩個故事貼標籤、`BORROW` 和 `PASS` 各十句。新增故事時，`TAGS`、`TRACE`、`CARRY` 都要有。`node test/shards.mjs` 會檢查有沒有漏。
 - `src/slip.js`：旁白說錯了的文字。測試是 `node test/slip.mjs`。
 - `test/coverage.mjs`：覆蓋檢查。列出每個可捏的選項有多少句文字、多少個事件用到、一局平均被提到幾次。**每次增加內容或可捏的選項都要跑一次**；新增角色欄位而沒有登記會報錯。未達標準便不通過，不可上線；標準寫在該檔的 `min` 和 `LOOK_MIN`，放寬要寫明原因。
 - `src/voices.js`：六種性格的預設台詞。改完文字執行 `node test/text.mjs`，檢查每組夠 10 句、沒有重複。
