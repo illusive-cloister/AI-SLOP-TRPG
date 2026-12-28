@@ -24,7 +24,7 @@ const bar = (n, v, m, c) => `<div class="bar ${c}">${n}<span><i style="width:${M
 const statRow = f => `<div class="stats">${K.map(k => `<span>${C.STATS[k]}<b>${f(k)}</b></span>`).join('')}</div>`;
 const small = x => (okImg(x) ? x : '');
 const newChar = () => ({ id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: '', color: 1, stats: Object.fromEntries(K.map(k => [k, E.STAT_MIN])), trait: 'scribe', persona: 'calm', skill: 'read', lines: {}, tale: { ...Q.fitTale(), w: 'city' }, t: 0 });
-const edit = c => { draft = structuredClone(c); draft.lines = E.fitLines(draft.lines); draft.tale = Q.fitTale(draft.tale); dearOpen = !!draft.tale.i; linesOpen = Object.keys(draft.lines).length > 0; go('edit'); };
+const edit = c => { draft = structuredClone(c); draft.lines = E.fitLines(draft.lines); draft.tale = Q.fitTale(draft.tale); dearOpen = !!draft.tale.i; smallOwn = !!draft.tale.m; linesOpen = Object.keys(draft.lines).length > 0; go('edit'); };
 const curChar = () => meta.chars.find(c => c.id === meta.cur) || meta.chars[0];
 const me_ = () => st && net && st.players.find(p => p.id === net.uid);
 const charFor = c => ({ cid: c.id, name: c.name, color: c.color, stats: c.stats, trait: c.trait, persona: c.persona, skill: c.skill, lines: c.lines, known: meta.notes, tale: c.tale, op: meta.ops });
@@ -51,15 +51,15 @@ function chars() {
 const stName = k => (k === 'best' ? '體魄或靈巧' : C.STATS[k]);
 const skLine = k => { const x = C.SKILLS[k]; return `<b>${x.n}</b>（${stName(x.st)}）${x.d}<br><em>${x.x}</em>`; };
 const left = () => E.STAT_SUM - K.reduce((n, k) => n + draft.stats[k], 0);
-let linesOpen = false, dearOpen = false;
+let linesOpen = false, dearOpen = false, smallOwn = false;
 function taleBox(t) {
   const w = Q.WORLDS[t.w], r = Q.REASONS[t.y];
   return `<section><h3>角色的世界</h3><div class="chips">${Object.entries(Q.WORLDS).map(([k, x]) => `<button class="${t.w === k ? 'on' : ''}" data-a="world" data-v="${k}">${x.n}</button>`).join('')}</div>
   ${t.w === 'own' ? `<label class="sm" style="display:block;margin-top:10px">在角色的世界裡，通往故事的缺口是甚麼樣子？<input type="text" id="t-x" data-t="x" maxlength="60" value="${esc(t.x)}" placeholder="${esc(w.x)}"></label>` : `<p style="margin-top:10px">${w.x}</p>`}
-  <label class="ck"><input type="checkbox" id="t-s" data-t="s" ${t.s ? 'checked' : ''}>出門前的小事</label><p class="sm ${t.s ? '' : 'dim'}">${t.s ? w.s : '已關掉。故事不會提到這件事。'}</p></section>
+  <h3>來時的小事</h3><small class="dim">離開原本的地方之前，留下了一件很小的事。</small><div class="chips">${[['world', '跟隨世界'], ['own', '自己寫'], ['off', '不要']].map(([k, n]) => `<button data-a="small" data-v="${k}" class="${k === (!t.s ? 'off' : smallOwn ? 'own' : 'world') ? 'on' : ''}">${n}</button>`).join('')}</div>${!t.s ? '<p class="sm dim">故事不會提到這件事。</p>' : smallOwn ? `<label class="sm">用一句話寫下來，最多 ${Q.SMALL_MAX} 個字<input type="text" id="t-m" data-t="m" maxlength="${Q.SMALL_MAX}" value="${esc(t.m)}" placeholder="${esc(w.s)}"></label><small class="dim">留空便跟隨世界的預設。多人時，隊友可能會看到。</small>` : `<p class="sm">${w.s}</p>`}</section>
   <section><h3>走進去的原因</h3><div class="chips">${Object.entries(Q.REASONS).map(([k, x]) => `<button class="${t.y === k ? 'on' : ''}" data-a="reason" data-v="${k}">${x.n}</button>`).join('')}</div><p style="margin-top:10px">「${r.q}」</p>
   ${t.y === 'seek' ? `<label class="sm">要找誰？可以留空<input type="text" id="t-o" data-t="o" maxlength="8" value="${esc(t.o)}" placeholder="那個人（最多 8 個字）"></label>` : ''}
-  ${dearOpen ? `<label class="sm" style="display:block;margin-top:12px">在原本的地方，有沒有重要的人或東西？可以留空<input type="text" id="t-i" data-t="i" maxlength="20" value="${esc(t.i)}" placeholder="最多 20 個字"></label>` : '<button class="q sm" data-a="dear">在原本的地方，有沒有重要的人或東西？</button>'}
+  ${dearOpen ? `<label class="sm" style="display:block;margin-top:12px">在原本的地方，有沒有重要的人或東西？可以留空<input type="text" id="t-i" data-t="i" maxlength="20" value="${esc(t.i)}" placeholder="最多 20 個字"></label><div class="chips" style="margin:10px 0 6px">${[['who', '人（或動物）'], ['thing', '東西']].map(([k, n]) => `<button data-a="kind" data-v="${k}" class="${t.k === k ? 'on' : ''}">${n}</button>`).join('')}</div><small class="dim">選好之後，故事會用合適的字句來寫。再按一次可以取消。</small>` : '<button class="q sm" data-a="dear">在原本的地方，有沒有重要的人或東西？</button>'}
   <small class="dim" style="display:block;margin-top:10px">原因決定角色在冒險中遇上的個人故事，不影響強弱。多人時，隊友可能會看到你在這裡填的字。</small></section>`;
 }
 function editor() {
@@ -292,12 +292,12 @@ const act = {
   skill: v => { draft.skill = v; keep(); }, how: () => modal(HOW), tab: v => { tab = v; keep(); },
   color: v => { draft.color = +v; keep(); }, trait: v => { draft.trait = v; keep(); }, persona: v => { draft.persona = v; keep(); }, noimg: () => { draft.img = ''; keep(); },
   more: v => { if (left() >= 5 && draft.stats[v] < E.STAT_MAX) draft.stats[v] += 5; keep(); }, less: v => { if (draft.stats[v] > E.STAT_MIN) draft.stats[v] = Math.max(E.STAT_MIN, draft.stats[v] - 5); keep(); },
-  world: v => { draft.tale.w = v; keep(); }, reason: v => { draft.tale.y = v; keep(); }, dear: () => { dearOpen = true; keep(); $('#t-i')?.focus(); },
+  world: v => { draft.tale.w = v; keep(); }, reason: v => { draft.tale.y = v; keep(); }, small: v => { draft.tale.s = v !== 'off'; if (v !== 'off') smallOwn = v === 'own'; keep(); if (v === 'own') $('#t-m')?.focus(); }, kind: v => { draft.tale.k = draft.tale.k === v ? '' : v; keep(); }, dear: () => { dearOpen = true; keep(); $('#t-i')?.focus(); },
   even: () => { for (const k of K) draft.stats[k] = E.STAT_SUM / K.length; keep(); }, zero: () => { for (const k of K) draft.stats[k] = E.STAT_MIN; keep(); },
   addline: v => { const a = draft.lines[v] && draft.lines[v].length ? draft.lines[v] : ['']; if (a.length < E.LINE_MAX) a.push(''); draft.lines[v] = a; keep(); $(`#l-${v}-${a.length - 1}`)?.focus(); },
   update: () => { const u = new URL(location.href); u.searchParams.set('u', Date.now().toString(36)); location.replace(u); }, later: () => { Up.snooze(); notice(); },
   savechar: () => { draft.name = draft.name.trim(); if (!draft.name) return toast('請先替角色取一個名字。'); if (left() >= 5) return modal(`<h2>還有 ${left()} 點未分配</h2><p style="margin-top:12px">沒有分配的點數不會保留到冒險裡，角色會比較吃虧。</p><div class="row"><button class="go" data-a="close">返回分配</button><button data-a="saveyes">照樣儲存</button></div>`); act.saveyes(); },
-  saveyes: () => { modal(''); draft.t = Date.now(); if (!setImg(draft.id, draft.img)) toast('圖片太大，這部裝置未能保存。'); delete draft.img; draft.lines = E.fitLines(draft.lines); draft.tale = Q.fitTale(draft.tale); const i = meta.chars.findIndex(c => c.id === draft.id); if (i >= 0) meta.chars[i] = draft; else meta.chars.push(draft); meta.cur = draft.id; saveMeta(); go(meta.chars.length > 1 ? 'chars' : 'home'); },
+  saveyes: () => { modal(''); draft.t = Date.now(); if (!setImg(draft.id, draft.img)) toast('圖片太大，這部裝置未能保存。'); delete draft.img; if (!smallOwn) draft.tale.m = ''; draft.lines = E.fitLines(draft.lines); draft.tale = Q.fitTale(draft.tale); const i = meta.chars.findIndex(c => c.id === draft.id); if (i >= 0) meta.chars[i] = draft; else meta.chars.push(draft); meta.cur = draft.id; saveMeta(); go(meta.chars.length > 1 ? 'chars' : 'home'); },
   io: () => modal(`<h2>備份與還原</h2><p style="margin-top:12px">複製這段文字並收好。日後貼回來，便可還原角色與收藏。</p><textarea id="io" rows="7">${esc(JSON.stringify({ ...meta, imgs }))}</textarea><div class="row" style="margin-top:12px"><button data-a="iocopy">複製</button><button class="go" data-a="ioload">用框內文字還原</button><button class="q" data-a="close">關閉</button></div>`),
   iocopy: async () => { try { await navigator.clipboard.writeText($('#io').value); toast('已複製。'); } catch { $('#io').select(); toast('請按 Ctrl+C 或長按複製。'); } },
   ioload: () => { try { const d = JSON.parse($('#io').value); if (!Array.isArray(d.chars)) throw 0; d.chars = d.chars.filter(validChar); d.gone = []; for (const c of d.chars) if (d.imgs && okImg(d.imgs[c.id])) setImg(c.id, d.imgs[c.id]); delete d.imgs; meta.gone = meta.gone.filter(g => !d.chars.some(c => c.id === g)); merge(d); saveMeta(); modal(''); render(); toast('已還原。'); } catch { toast('這段文字不完整，無法還原。'); } },
@@ -315,9 +315,9 @@ function keep() { const y = scrollY; render(); scrollTo(0, y); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) act[b.dataset.a]?.(b.dataset.v, b.dataset); });
 document.addEventListener('toggle', e => { const d = e.target; if (d.id === 'lines') linesOpen = d.open; if (d.dataset?.p) { if (d.open) openPl = d.dataset.p; else if (openPl === d.dataset.p) openPl = null; } }, true);
 document.addEventListener('input', e => { const d = e.target.dataset, v = e.target.value;
-  if (d.d) draft[d.d] = v; if (d.t && d.t !== 's') draft.tale[d.t] = v; if (d.l) { const a = draft.lines[d.l] || (draft.lines[d.l] = ['']); a[+d.i] = v; }
+  if (d.d) draft[d.d] = v; if (d.t) draft.tale[d.t] = v; if (d.l) { const a = draft.lines[d.l] || (draft.lines[d.l] = ['']); a[+d.i] = v; }
   if (d.s) { const room = left() + draft.stats[d.s], x = Math.min(+v, Math.floor(room / 5) * 5); draft.stats[d.s] = x; e.target.value = x; $(`#v-${d.s}`).textContent = x; $('#left').textContent = `還有 ${left()} 點`; for (const k of K) { $(`#m-${k}`).disabled = draft.stats[k] <= E.STAT_MIN; $(`#p-${k}`).disabled = draft.stats[k] >= E.STAT_MAX || left() < 5; } } });
-document.addEventListener('change', e => { const t = e.target; if (t.dataset.t === 's') { draft.tale.s = t.checked; keep(); } if (t.dataset.set) send({ type: 'settings', set: { [t.dataset.set]: t.checked } });
+document.addEventListener('change', e => { const t = e.target; if (t.dataset.set) send({ type: 'settings', set: { [t.dataset.set]: t.checked } });
   if (t.id === 'c-img' && t.files[0]) { const u = URL.createObjectURL(t.files[0]), im = new Image(); im.onload = () => { const c = document.createElement('canvas'), n = 256, k = Math.min(im.width, im.height); c.width = c.height = n; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, n, n); x.drawImage(im, (im.width - k) / 2, 0, k, k, 0, 0, n, n); let q = 0.86; do { draft.img = c.toDataURL('image/jpeg', q); q -= 0.1; } while (draft.img.length > 30000 && q > 0.1); URL.revokeObjectURL(u); keep(); }; im.onerror = () => toast('這個檔案打不開，請換一張圖片。'); im.src = u; } });
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target.dataset.f;
   if (f === 'chat') { const i = $('#say'), x = i.value.trim(); if (x) { i.value = ''; net.chat(me_()?.name || '？', x).catch(() => toast('訊息未能送出。')); } }

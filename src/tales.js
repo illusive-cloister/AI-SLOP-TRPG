@@ -46,23 +46,49 @@ export const REASONS = {
         { t: '走進風聲裡', x: '外面很冷，路也不平，你走了很久。最後你伸手一推，門卡住了，要往上提一提。{小事}你從來沒有這樣喜歡過這扇難開的門。', k: '門上的凹痕', d: '剛好是一隻手的大小，剛好是你的手。' }] } }
 };
 export const KEEPS = Object.entries(REASONS).flatMap(([y, r]) => r.end.o.map((o, i) => ({ id: y + i, n: o.k, d: o.d, how: `走進去的原因是「${r.n}」的角色，走完第五層便有機會得到。` })));
+// 重要的人或東西。who 人（或動物）、thing 東西、any 未說明類別的舊角色；a 開場、b 誘惑、c 抉擇之後。只給本人看
+const DEAR = {
+  who: {
+    a: ['你想了想{重要}，沒有說出口，然後轉過身去。', '你走了幾步才想起{重要}，腳步慢了一點。', '你在心裡跟{重要}說了一句話，沒有唸出聲。', '你想到{重要}，忽然覺得口袋裡好像少帶了甚麼。', '如果{重要}在這裡，大概會先拉住你，或者先走一步。你分不清是哪一樣。', '你記了一遍{重要}的樣子，又多記一遍，以防萬一。', '有一刻，你覺得{重要}就在身後。你沒有回頭，怕一回頭便走不成。', '你在心裡喚了{重要}一聲，才往前走。', '有些話只適合跟{重要}說。你把它們留着，沒有帶進去。', '你想，這件事要怎樣跟{重要}說起才好。想到一半，路便到了盡頭。'],
+    b: ['{重要}也在。你看了一眼，便知道哪裡不對，但說不出來。', '遠一點的地方是{重要}，一直對着你，一次也沒有動。', '你看見{重要}向你走來，走了很久，距離沒有變。', '{重要}也在，臉上的神情是你最想看見的那一種。來得太快了一點。', '你聽見{重要}的聲音。聲音從左邊來，{重要}在右邊。', '{重要}就在不遠處，影子比別的影子淡一點。', '{重要}也在，望着你，像是在等你先想起接下來該做甚麼。', '你認出了{重要}的背影。你繞過去，看見的還是背影。', '{重要}也在，比你記得的還要好看。你退後了半步。', '{重要}叫了你一聲，又叫了一聲。兩聲一模一樣。'],
+    c: ['你想起了{重要}。這一次，沒有誰替你寫，是你自己想起的。', '你想起{重要}，有些地方已經記不清了。記不清的地方，你沒有補上去。', '你又想起{重要}。不是最好看的那一刻，是很普通的一刻。', '你有一件事想跟{重要}說。想了想，還是從頭說起比較好。', '你想起{重要}生氣的樣子，忽然覺得很放心。', '{重要}的聲音在你心裡響了一下，跟上一次想起時有一點不同。', '你把{重要}想了一遍。想錯了一處，你笑了笑，改了過來。', '你想起{重要}的時候，沒有甚麼發光，也沒有誰鼓掌。你覺得這樣才對。', '你記得{重要}，包括不太好的部分。', '你想起了{重要}，然後發現自己已經走快了。']
+  },
+  thing: {
+    a: ['你想了想{重要}，確定自己沒有記錯它的樣子，才轉過身去。', '你沒有帶上{重要}。有些東西，留在原處才算是它。', '你閉上眼，還說得出{重要}在哪個位置。', '你走了幾步，手指動了一下，像是還碰得到{重要}。', '你想起{重要}，連光照在上面的樣子也想起來了。', '要是有人問起{重要}，你大概會說：沒甚麼，只是捨不得。', '你在心裡把{重要}擺好，擺正，才往前走。', '你想到{重要}。世上也許有更好的，你沒有去找過。', '你算了算，{重要}在你身後已經有多遠。算到一半，你決定不算了。', '你記得{重要}摸上去的感覺。這種事，寫下來便不準了。'],
+    b: ['{重要}也在這裡，新得像從來沒有人碰過。', '你看見了{重要}。你走近一步，它便清楚一點；你停下，它便不再清楚。', '{重要}就在眼前，只是左右調轉了。', '{重要}也在，旁邊還有一件一模一樣的，再旁邊還有。', '你伸手碰了碰{重要}。它輕得像一張紙。', '{重要}也在，擺得很端正，端正得像在等人來看。', '你繞到旁邊看了看{重要}。從側面看，它幾乎沒有厚度。', '{重要}在那裡，沒有影子。別的東西都有。', '你認得{重要}，它卻像是第一次看見你。', '{重要}也在，上面貼着一張小小的標籤，寫着它的名稱，比你叫它的時候多了一個字。'],
+    c: ['你想起了{重要}，連舊了的地方也一起想起。', '你記得{重要}在甚麼位置，閉着眼也不會弄錯。', '你想起{重要}。它不特別，只是沒有第二件。', '{重要}摸上去是甚麼感覺，你的手還記得。', '你想了想{重要}，有一處怎樣也想不起來。你任由它空着。', '要是把{重要}換成更好的一件，你一定會知道。', '你想起{重要}，想起它麻煩的地方，忍不住笑了。', '沒有人會為{重要}寫一個故事。你想，那也很好。', '你想起了{重要}。它不會自己變得好看，這一點讓你很安心。', '有一刻你甚麼都沒有想，然後想起了{重要}。']
+  },
+  any: { a: ['你想了想{重要}，然後才轉過身去。'], b: ['「{重要}也在。」你看了一眼，便知道哪裡不對，但說不出來。'], c: ['你想起了{重要}。這一次，沒有誰替你寫，是你自己想起的。'] }
+};
+// 玩家自己寫的小事，在尋人與誤入的誘惑中的寫法。全隊看得見
+const ECHO = ['地上寫着一行字：「{小事}」字很端正，墨還未乾。', '有人在近處低聲唸：「{小事}」唸完，又從頭唸了一遍，停頓的地方完全一樣。', '風裡飄來一張紙條，寫着：「{小事}」一字不差，連該在哪裡嘆氣也標好了。', '「{小事}」這一句掛在半空，下面留着空位，像是等人把真的東西放上去。', '{名字}還未想起，已經有一個聲音說：「{小事}」說得比{名字}自己記得的還要清楚。', '近處的影子排成一行字：「{小事}」除此之外，這裡沒有別的影子。', '有人把「{小事}」抄了許多遍，鋪在地上當作路。每一遍都沒有抄錯。', '「{小事}」這句話寫得很大，剛好擋住了後面。後面是空的。', '一張標籤繫在半空，寫着：「{小事}」標籤繫着的地方，甚麼也沒有。', '「{小事}」每個字都對。最後多了一個很小的「完」字。'];
 const SAME = '一切都和你記得的一樣。太一樣了。';
 
+export const SMALL_MAX = 40;
 export const clean = (x, n) => [...String(x == null ? '' : x).replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, ' ').trim()].slice(0, n).join('');
-// 角色的來歷。w 世界、x 自訂裂口、s 要不要預設小事、y 原因、o 尋找的對象、i 重要的人或東西。舊角色沒有這些，當作自訂世界、誤入
-export function fitTale(t) { t = t && typeof t === 'object' ? t : {}; return { w: Object.hasOwn(WORLDS, t.w) ? t.w : 'own', x: clean(t.x, 60), s: t.s !== false, y: Object.hasOwn(REASONS, t.y) ? t.y : 'stray', o: clean(t.o, 8), i: clean(t.i, 20) }; }
+// 角色的來歷。w 世界、x 自訂裂口、s 要不要小事、m 自己寫的小事（空白即跟隨世界）、y 原因、o 尋找的對象、i 重要的人或東西、k 它是人（who）、東西（thing）還是沒有說明（空白）。舊角色沒有這些，當作自訂世界、誤入
+export function fitTale(t) { t = t && typeof t === 'object' ? t : {}; return { w: Object.hasOwn(WORLDS, t.w) ? t.w : 'own', x: clean(t.x, 60), s: t.s !== false, y: Object.hasOwn(REASONS, t.y) ? t.y : 'stray', o: clean(t.o, 8), i: clean(t.i, 20), m: clean(t.m, SMALL_MAX), k: t.k === 'who' || t.k === 'thing' ? t.k : '' }; }
 export const taleOf = p => p.tale || fitTale();
 const fill = (t, m) => t.replace(/\{([^{}]+)\}/g, (a, k) => (k in m ? m[k] : a));
 const uniq = a => [...new Set(a)];
-const mapOf = p => { const t = taleOf(p); return { 名字: p.name, 那個人: t.o || '那個人', 小事: t.s ? WORLDS[t.w].s : '' }; };
+// 自己寫的小事：裡面的引號改成『』，結尾沒有標點便補上句號
+const own = t => { const m = t.m.replace(/「/g, '『').replace(/」/g, '』'); return m && !/[。！？!?…～~』）)]$/.test(m) ? m + '。' : m; };
+const mapOf = p => { const t = taleOf(p); return { 名字: p.name, 那個人: t.o || '那個人', 重要: t.i, 小事: !t.s ? '' : t.m ? `你又想起出門前的那件事：${own(t)}` : WORLDS[t.w].s }; };
+// 各組句子都有十句，由入頁一句的編號推算，所以同樣會避開最近幾次冒險用過的
+const nth = (p, a, d) => a[((p.q && p.q.o || 0) + d) % a.length];
+const dear = (p, k, d) => { const t = taleOf(p); return t.i ? fill(nth(p, DEAR[t.k || 'any'][k], d), mapOf(p)) : ''; };
 
 // 以下是只給本人看的文字
-export function openText(p, i) { const t = taleOf(p), w = WORLDS[t.w], r = REASONS[t.y]; return [(t.w === 'own' && t.x) || w.x, (t.s ? w.s : '') + (t.i ? `你想了想${t.i}，然後才轉過身去。` : ''), fill(r.open, mapOf(p)), ENTER[i] || ENTER[0]].filter(Boolean).join('\n\n'); }
+export function openText(p, i) { const t = taleOf(p), w = WORLDS[t.w], r = REASONS[t.y]; return [(t.w === 'own' && t.x) || w.x, (!t.s ? '' : t.m ? `你記得出門前的最後一件事：${own(t)}` : w.s) + dear(p, 'a', 0), fill(r.open, mapOf(p)), ENTER[i] || ENTER[0]].filter(Boolean).join('\n\n'); }
 export const clueText = (p, i) => fill(REASONS[taleOf(p).y].clue[i], mapOf(p));
-export const temptLine = p => (taleOf(p).i ? `「${taleOf(p).i}也在。」你看了一眼，便知道哪裡不對，但說不出來。` : '');
-export function endText(p, i) { const t = taleOf(p); return fill(REASONS[t.y].end.o[i].x, mapOf(p)) + (t.i ? `\n\n你想起了${t.i}。這一次，沒有誰替你寫，是你自己想起的。` : ''); }
+export const temptLine = p => { const t = taleOf(p); return t.y === 'seek' && t.i === t.o ? '' : dear(p, 'b', 3); };
+export function endText(p, i) { const d = dear(p, 'c', 7); return fill(REASONS[taleOf(p).y].end.o[i].x, mapOf(p)) + (d ? '\n\n' + d : ''); }
 // 全隊看見的誘惑。原因相同的人共用一段
 export function temptNode(y, ps, solo) {
-  const t = REASONS[y].t, wrong = uniq(ps.filter(p => taleOf(p).s).map(p => WORLDS[taleOf(p).w].w)), m = { 名字: ps.map(p => p.name).join('、'), 那個人: uniq(ps.map(p => taleOf(p).o || '那個人')).join('，又是'), 錯的小事: wrong.join('') || SAME }, f = x => fill(x, m);
-  return { type: 'tempt', y, t: ps.map(p => p.id), n: t.n, x: f(!wrong.length && t.off ? t.off : t.x), o: t.o.map(({ solo: alt, ...o }) => ({ ...o, t: solo && alt ? alt : o.t, ok: f(o.ok), ...(o.no ? { no: f(o.no) } : {}) })) };
+  const t = REASONS[y].t, small = ps.filter(p => taleOf(p).s), mine = small.filter(p => taleOf(p).m), used = [], page = y === 'prove';
+  const wrong = uniq(small.filter(p => page || !taleOf(p).m).map(p => (taleOf(p).m ? `${own(taleOf(p))}（完）` : WORLDS[taleOf(p).w].w)));
+  // 自己寫的小事各自成段，每人用不同的一句
+  const echo = page ? [] : mine.map(p => { let i = ((p.q && p.q.o || 0) + 5) % ECHO.length; while (used.includes(i)) i = (i + 1) % ECHO.length; used.push(i); return fill(ECHO[i], { 名字: p.name, 小事: own(taleOf(p)) }); });
+  const m = { 名字: ps.map(p => p.name).join('、'), 那個人: uniq(ps.map(p => taleOf(p).o || '那個人')).join('，又是'), 錯的小事: wrong.join('') || (echo.length ? '' : SAME) }, f = x => fill(x, m);
+  return { type: 'tempt', y, t: ps.map(p => p.id), n: t.n, x: [f(!wrong.length && t.off ? t.off : t.x), ...echo].join('\n\n'), o: t.o.map(({ solo: alt, ...o }) => ({ ...o, t: solo && alt ? alt : o.t, ok: f(o.ok), ...(o.no ? { no: f(o.no) } : {}) })) };
 }
