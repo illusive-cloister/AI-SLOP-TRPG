@@ -26,7 +26,7 @@ const newChar = () => ({ id: 'c' + Date.now().toString(36) + Math.random().toStr
 const edit = c => { draft = structuredClone(c); draft.lines = E.fitLines(draft.lines); linesOpen = Object.keys(draft.lines).length > 0; go('edit'); };
 const curChar = () => meta.chars.find(c => c.id === meta.cur) || meta.chars[0];
 const me_ = () => st && net && st.players.find(p => p.id === net.uid);
-const charFor = c => ({ cid: c.id, name: c.name, color: c.color, stats: c.stats, trait: c.trait, persona: c.persona, skill: c.skill, lines: c.lines });
+const charFor = c => ({ cid: c.id, name: c.name, color: c.color, stats: c.stats, trait: c.trait, persona: c.persona, skill: c.skill, lines: c.lines, known: meta.notes });
 async function guard(f) { if (busy) return; busy = true; try { await f(); } catch (e) { console.error(e); toast(e.code === 'auth/popup-closed-by-user' ? '登入視窗已關閉。' : e.code === 'auth/popup-blocked' ? '瀏覽器擋住了登入視窗，請允許彈出視窗後再試。' : e.code ? `連線出了問題（${e.code}）。` : e.message || '出了一點問題，請再試一次。'); } busy = false; }
 const send = a => guard(async () => { if (net) await net.dispatch(a); });
 
@@ -66,7 +66,7 @@ let tab = 'ends';
 function book() {
   const E1 = { 無結局: '一路把故事修好的人，會走到同一扇門前。', 圓滿: '一路把故事修好的人，會走到同一扇門前。', 此處無誤: '一路改寫故事的人，遲早會被發現。', 紅筆易主: '一路改寫故事的人，遲早會被發現。' }, has = id => meta.items.includes(id);
   const item = (id, x, how) => `<li>${has(id) ? `<b>${x.n}</b>　<span class="dim">${x.d}</span><br><em>${x.x}</em>` : `<span class="dim">▢▢▢▢　${how}</span>`}</li>`;
-  const T = { ends: ['結局', Object.keys(E1), e => meta.ends.includes(e), e => `<li>${meta.ends.includes(e) ? `<b>${e}</b>` : `<span class="dim">▢▢▢▢　${E1[e]}</span>`}</li>`], notes: ['頁邊註', C.NOTES.map((_, i) => i), i => meta.notes.includes(i), i => `<li>${meta.notes.includes(i) ? C.NOTES[i] : '<span class="dim">▢▢▢▢　翻到新的一層時，依次出現。</span>'}</li>`],
+  const T = { ends: ['結局', Object.keys(E1), e => meta.ends.includes(e), e => `<li>${meta.ends.includes(e) ? `<b>${e}</b>` : `<span class="dim">▢▢▢▢　${E1[e]}</span>`}</li>`], notes: ['頁邊註', C.NOTES.map((_, i) => i), i => meta.notes.includes(i), i => `<li>${meta.notes.includes(i) ? C.NOTES[i] : '<span class="dim">▢▢▢▢　翻到新的一層時，依次出現。'+(C.NOTES_SOLO.includes(i)?'只在單人冒險中出現。':'')+'</span>'}</li>`],
     relics: ['異物', Object.keys(C.RELICS), has, id => item(id, C.RELICS[id], '事件、攤檔或裂縫中取得。')], ...Object.fromEntries(Object.entries(C.SLOTS).map(([k, n]) => [k, [n, Object.keys(C.EQUIP).filter(id => C.EQUIP[id].k === k), has, id => item(id, C.EQUIP[id], '戰勝敵人、事件或攤檔中取得，穿戴過便會記下。')]])) };
   const c = T[tab];
   return `<div class="wrap"><header class="top"><b>收藏</b><button class="q" data-a="home">返回</button></header><p style="margin-top:16px">冒險 ${meta.runs} 次，寫下結局 ${meta.wins} 次。${meta.best > 5 ? `無限冒險最遠到第 ${meta.best} 層。` : ''}</p><div class="chips">${Object.entries(T).map(([k, x]) => `<button class="${tab === k ? 'on' : ''}" data-a="tab" data-v="${k}">${x[0]} ${x[1].filter(x[2]).length}/${x[1].length}</button>`).join('')}</div><ul class="fx">${c[1].map(c[3]).join('')}</ul></div>`;
@@ -240,7 +240,7 @@ function onState(s) {
 }
 function needChar() { if (curChar()) return true; edit(newChar()); toast('先捏一個角色，再出發。'); return false; }
 function reset() { joined = false; st = null; lastPid = -1; chat = []; openPl = null; app.innerHTML = ''; }
-function solo(resume) { reset(); view = 'room'; net = soloNet(onState, resume, !meta.runs); const c = curChar(); if (!resume) net.dispatch({ type: 'join', char: charFor(c) }); render(); }
+function solo(resume) { if (resume) for (const p of resume.players) if (p.id === 'me') p.known = E.fitNotes(meta.notes); reset(); view = 'room'; net = soloNet(onState, resume, !meta.runs); const c = curChar(); if (!resume) net.dispatch({ type: 'join', char: charFor(c) }); render(); }
 async function enter(code) {
   reset(); view = 'room'; render(); const c = curChar();
   try {

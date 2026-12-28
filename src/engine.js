@@ -1,6 +1,6 @@
 // 遊戲規則。reduce(舊狀態, 動作) → 新狀態；動作無效時回傳 null。
 // 狀態是純資料，亂數種子也在裡面，所以每個人的畫面必定一致。
-import { STATS, TRAITS, PERSONAS, STORIES, EVENTS, MUTS, CORS, SLOTS, EQUIP, RELICS, SKILLS, STARTERS, TRAIT_SKILL, PATHS, PACE, NARR, ENEMIES, BOSSES, HG, HG_LINES, HG_REST, PROLOGUE, TIP_FIGHT, NOTES } from './content.js';
+import { STATS, TRAITS, PERSONAS, STORIES, EVENTS, MUTS, CORS, SLOTS, EQUIP, RELICS, SKILLS, STARTERS, TRAIT_SKILL, PATHS, PACE, NARR, ENEMIES, BOSSES, HG, HG_LINES, HG_REST, HG_REST_SOLO, PROLOGUE, TIP_FIGHT, NOTES, NOTES_SOLO, NOTE_KEY } from './content.js';
 
 export const VER = 2; // 狀態格式的版本。改格式時要在 upgrade() 補上轉換，不可令舊存檔失效
 export const LAYERS = 5, GOAL = 5; // GOAL：走完一層需要的探索步數
@@ -65,6 +65,17 @@ export function bestActor(s, opt, ids) {
 }
 export const teamSize = s => s.players.length;
 
+/* ---------- 頁邊註 ---------- */
+export const SOLO = '單人'; // 單人模式的房號
+const isSolo = s => s.code === SOLO;
+export const fitNotes = a => (Array.isArray(a) ? [...new Set(a)].filter(i => Number.isInteger(i) && i >= 0 && i < NOTES.length) : []);
+// 跨局累積：由最前一條「仍有真人未看過」的開始給。全部看過便不再出現
+function nextNote(s) {
+  const h = humans(s), i = NOTES.findIndex((_, i) => !s.notes.includes(i) && (isSolo(s) || !NOTES_SOLO.includes(i)) && h.some(p => !(p.known || []).includes(i)));
+  return i < 0 ? null : i;
+}
+const knows = (s, i) => s.notes.includes(i) || humans(s).every(p => (p.known || []).includes(i));
+
 /* ---------- 建立 ---------- */
 export function newRoom({ code, seed, host, settings, now }) {
   return { ver: VER, v: 1, code, rng: seed | 0, phase: 'lobby', pid: 1, deadline: 0, born: now || 0, host, settings: { diff: 1, timer: 60, tutorial: true, guide: true, ...settings },
@@ -89,7 +100,7 @@ export function fitLines(x) {
 }
 function makePlayer(id, c) {
   const lines = fitLines(c.lines);
-  return { id, cid: clean(c.cid, 24), name: clean(c.name, 12) || '無名氏', color: Math.abs(c.color | 0) % 6, stats: { ...c.stats }, trait: TRAITS[c.trait] ? c.trait : 'scribe', persona: PERSONAS[c.persona] || c.persona === 'hg' ? c.persona : 'calm', skill: STARTERS.includes(c.skill) || c.skill === 'deja' ? c.skill : 'read', learn: [], tick: {}, cd: {}, lines,
+  return { id, cid: clean(c.cid, 24), name: clean(c.name, 12) || '無名氏', color: Math.abs(c.color | 0) % 6, stats: { ...c.stats }, trait: TRAITS[c.trait] ? c.trait : 'scribe', persona: PERSONAS[c.persona] || c.persona === 'hg' ? c.persona : 'calm', skill: STARTERS.includes(c.skill) || c.skill === 'deja' ? c.skill : 'read', learn: [], tick: {}, cd: {}, known: fitNotes(c.known), lines,
     ai: !!c.ai, away: false, down: false, scar: 0, hand: null, head: null, body: null, feet: null, charm: null, fresh: true, saved: false, hp: 0, self: 0 };
 }
 
@@ -198,9 +209,8 @@ function enterLayer(s, o, now) {
 }
 export const layerName = s => `異變的故事${s.cors.length ? '（侵蝕）' : ''}`;
 function showLayer(s, out, now) {
-  const st = STORIES[s.story], left = NOTES.map((_, i) => i).filter(i => !s.notes.includes(i));
-  let note = null;
-  if (left.length) { const i = Math.min(...left); s.notes.push(i); note = i; }
+  const st = STORIES[s.story], note = nextNote(s);
+  if (note != null) s.notes.push(note);
   s.next = { go: 'event' };
   log(s, `${layerName(s)}：${st.n}`, `異變「${MUTS[s.mut].n}」${s.cors.length ? '，侵蝕「' + s.cors.map(c => CORS[c].n).join('」「') + '」' : ''}`);
   showResult(s, { type: 'layer', n: st.n, src: st.src, x: st.intro, x2: fill(s, MUTS[s.mut].x), fx: out, note }, now);
@@ -235,7 +245,7 @@ function openPath(s, now) {
 function openRest(s, now) {
   const hg = s.players.find(p => p.id === HG.id && !p.down);
   let x = fresh(s, 'rest', NARR.rest);
-  if (hg) { x += '\n\n' + fresh(s, 'hgrest', HG_REST); }
+  if (hg) { x += '\n\n' + fresh(s, 'hgrest', isSolo(s) && knows(s, NOTE_KEY) ? [...HG_REST, ...HG_REST_SOLO] : HG_REST); }
   const o = [{ t: '包紮傷口', d: '全隊生命 +5', r: 'hp' }, { t: '輪流說自己的事', d: '全隊自我 +5', r: 'self' }, { t: '翻找四周', d: '墨滴 +6', r: 'ink' }];
   if (s.players.some(p => p.down)) o.unshift({ t: '修補殘頁', d: '一位倒下的隊友歸隊，恢復一半生命與自我', r: 'mend' });
   openVote(s, { type: 'rest', n: '空行', x, o }, now);
@@ -614,7 +624,7 @@ export function reduce(old, a) {
       break;
     case 'again': { if (a.id !== s.host || s.phase !== 'end') return null;
       const n = newRoom({ code: s.code, seed: (s.rng ^ now) | 0, host: s.host, settings: s.settings, now }); n.settings.tutorial = false;
-      n.players = s.players.filter(p => !p.ai && !p.away).map(p => makePlayer(p.id, { ...p, stats: (a.chars && a.chars[p.id]) || s.base[p.id] })); n.base = s.base; n.v = s.v; n.pid = s.pid + 1; n.v++; return n; }
+      n.players = s.players.filter(p => !p.ai && !p.away).map(p => makePlayer(p.id, { ...p, known: [...(p.known || []), ...s.notes], stats: (a.chars && a.chars[p.id]) || s.base[p.id] })); n.base = s.base; n.v = s.v; n.pid = s.pid + 1; n.v++; return n; }
     default: return null;
   }
   if (s.phase === 'lobby') { s.base = {}; for (const p of s.players) s.base[p.id] = { ...p.stats }; }
