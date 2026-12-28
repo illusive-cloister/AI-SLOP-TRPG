@@ -7,7 +7,7 @@ h1,h2{font-size:var(--big);line-height:1.2;margin:0;font-weight:700;letter-spaci
 small,.sm{font-size:14px;line-height:1.55}.dim{color:var(--dim)}.red{color:var(--redt)}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:2px solid var(--ink);min-height:46px;padding:8px 18px;text-align:start;border-radius:0}
-button:hover:not(:disabled){background:var(--ink);color:var(--bg)}button:hover:not(:disabled) *{color:inherit}button:disabled{opacity:.42;cursor:default}
+@media(hover:hover){button:hover:not(:disabled){background:var(--ink);color:var(--bg)}}@media(hover:hover){button:hover:not(:disabled) *{color:inherit}}button:disabled{opacity:.42;cursor:default}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 button.go{background:var(--ink);color:var(--bg);font-weight:700}button.go:hover:not(:disabled){background:var(--red);border-color:var(--red);color:#0a0a0a}
 button.q{border-color:transparent;padding-inline:8px;text-decoration:underline;text-underline-offset:4px;min-height:44px}
