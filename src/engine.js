@@ -136,6 +136,10 @@ export function fitStats(st) {
 export function validStats(st) {
   return !!st && KEYS.every(k => Number.isInteger(st[k]) && st[k] >= STAT_MIN && st[k] <= STAT_MAX && true) && KEYS.reduce((n, k) => n + st[k], 0) <= STAT_SUM;
 }
+// 一按即用的配點，總和都是 STAT_SUM
+const P = (n, d, ...v) => ({ n, d, st: Object.fromEntries(['str', 'dex', 'int', 'wil', 'cha'].map((k, i) => [k, v[i]])) });
+export const PRESETS = [P('平均', '甚麼都會一點，沒有明顯弱點。第一次玩可以選這個。', 40, 40, 40, 40, 40), P('強壯', '生命最多，擅長正面打架和用力氣解決問題。', 60, 45, 25, 45, 25), P('敏捷', '通常比敵人先行動，逃走也最容易，但不太耐打。', 35, 60, 40, 30, 35), P('博學', '擅長看穿機關和謎題，打架時靠頭腦。', 30, 35, 60, 45, 30), P('堅定', '自我最多，不容易被故事改寫，適合保護隊友。', 45, 30, 35, 60, 30), P('能言善道', '擅長說服和交涉，遇到會說話的角色時很有用。', 30, 35, 40, 35, 60)];
+export const BIO_MAX = 80; // 角色簡介的字數上限
 // 自訂台詞：每個場合最多 5 句。舊角色每個場合只有一句文字，這裡一併轉成列表
 export const LINE_MAX = 5, LINE_KEYS = ['ok', 'crit', 'no', 'hurt', 'down', 'win'];
 export function fitLines(x) {
@@ -144,7 +148,7 @@ export function fitLines(x) {
 }
 function makePlayer(id, c) {
   const lines = fitLines(c.lines);
-  return { id, cid: clean(c.cid, 24), name: clean(c.name, 12) || '無名氏', color: Math.abs(c.color | 0) % 6, stats: { ...c.stats }, trait: TRAITS[c.trait] ? c.trait : 'scribe', persona: PERSONAS[c.persona] || c.persona === 'hg' ? c.persona : 'calm', skill: STARTERS.includes(c.skill) || (c.ai && SKILLS[c.skill]) ? c.skill : 'read', learn: [], tick: {}, cd: {}, known: fitNotes(c.known), ed: fitEdits(c.ed), tale: fitTale(c.tale), op: Array.isArray(c.op) ? c.op.filter(i => Number.isInteger(i) && ENTER[i]).slice(-5) : [], q: {}, lines,
+  return { id, cid: clean(c.cid, 24), name: clean(c.name, 12) || '無名氏', bio: clean(c.bio, BIO_MAX), color: Math.abs(c.color | 0) % 6, stats: { ...c.stats }, trait: TRAITS[c.trait] ? c.trait : 'scribe', persona: PERSONAS[c.persona] || c.persona === 'hg' ? c.persona : 'calm', skill: STARTERS.includes(c.skill) || (c.ai && SKILLS[c.skill]) ? c.skill : 'read', learn: [], tick: {}, cd: {}, known: fitNotes(c.known), ed: fitEdits(c.ed), tale: fitTale(c.tale), op: Array.isArray(c.op) ? c.op.filter(i => Number.isInteger(i) && ENTER[i]).slice(-5) : [], q: {}, lines,
     ...(c.ai && c.bare !== undefined ? { bare: SKILLS[c.bare] ? c.bare : null } : {}), ai: !!c.ai, away: false, down: false, scar: 0, hand: null, head: null, body: null, feet: null, charm: null, fresh: true, saved: false, hp: 0, self: 0 };
 }
 
