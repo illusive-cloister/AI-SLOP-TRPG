@@ -47,6 +47,7 @@ export function standOf(id, done) {
   if (id && !asked.has(id)) { asked.add(id); run('readonly', s => s.get(id)).then(fixSet, () => null).then(x => { if (!all.has(id)) { all.set(id, x); if (x) done?.(); } }); }
   return null;
 }
+export const ready = id => new Promise(ok => { if (all.has(id)) ok(); else { standOf(id); let n = 0; const t = setInterval(() => { if (all.has(id) || ++n > 40) { clearInterval(t); ok(); } }, 50); } });
 export async function setStand(id, x) { x = fixSet(x); all.set(id, x); try { await run('readwrite', s => (x ? s.put(x, id) : s.delete(id))); return true; } catch { return !x; } }
 
 /* ---------- 顯示 ---------- */
@@ -58,3 +59,15 @@ export function urlOf(p, edge, done) {
 }
 // 缺了某張差分，便用平常那張，再加簡單的效果代替
 export const pick = (set, mood) => (set.pics[mood] ? [set.pics[mood], ''] : [set.pics.calm, mood === 'calm' || mood === 'happy' ? '' : 'as-' + mood]);
+
+/* ---------- 隊友的立繪 ---------- */
+// 圖的編號由內容算出。只在這一次遊玩期間留在記憶體，不會存進隊友的裝置
+const hash = s => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return ((a ^ b >>> 15) >>> 0).toString(36) + ((b ^ a >>> 13) >>> 0).toString(36); };
+const code = p => hash(p.c + p.m), far = new Map();
+export const outgoing = set => (set ? { pics: Object.fromEntries(Object.entries(set.pics).map(([k, p]) => [k, { c: p.c, m: p.m }])), list: JSON.stringify({ e: set.edge ? 1 : 0, ...Object.fromEntries(Object.entries(set.pics).map(([k, p]) => [k, code(p)])) }) } : null);
+export function listOf(x) { try { const o = JSON.parse(x), r = { edge: !!o.e, pics: {} }; for (const k of Object.keys(MOODS)) if (typeof o[k] === 'string' && /^[a-z0-9]{4,16}$/.test(o[k])) r.pics[k] = o[k]; return r.pics.calm ? r : null; } catch { return null; } }
+// 下載一次便記住；失敗的話隔一會再試。內容與編號不符的不要
+export function farPic(id, get, done) {
+  const o = far.get(id); if (o && (o.p || Date.now() < o.t)) return o.p || null;
+  far.set(id, { t: Date.now() + 15000 }); get().then(x => { if (x && okPic(x.c) && okPic(x.m) && code(x) === id) { far.set(id, { p: { c: x.c, m: x.m } }); done(); } }).catch(() => {}); return null;
+}

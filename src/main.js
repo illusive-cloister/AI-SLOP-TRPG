@@ -41,21 +41,32 @@ let ds = null, dsNew = false, dsMood = 'calm'; // 正在編輯的一份立繪、
 const GROUND = '<svg class="ground" viewBox="0 0 100 13" preserveAspectRatio="none" aria-hidden="true"><path d="M0 4L24 0L47 4H53L80 .5L100 4V13H0z"/></svg>';
 // 一位角色站在插圖裡。x 是左右位置，talk 是正在說話
 const figure = (src, x, cls, alt, talk) => src ? `<img class="fig ${cls}${talk ? ' talk' : ''}" style="left:${x}%" src="${src}" alt="${esc(alt)}">` : '';
-const card = (x, name, talk) => `<div class="fig blank${talk ? ' talk' : ''}" style="left:${x}%"><span>${esc(name)}</span></div>`;
+const card = (x, name, talk, cls = 'hg', many) => `<div class="fig blank ${cls}${many ? ' many' : ''}${talk ? ' talk' : ''}" style="left:${x}%"><span>${esc(name)}</span></div>`;
 const standFig = (set, mood, x, name, talk) => { const [p, cls] = S.pick(set, mood); return figure(S.urlOf(p, set.edge, () => { if (view === 'edit') keep(); else if (view === 'room') render(); }), x, cls, `${name}，${S.MOODS[mood][0]}`, talk); };
 const moodOf = p => { const nd = st.node; return p.down ? 'down' : p.self < E.maxSelf(st, p) / 2 ? 'low' : p.hp < E.maxHp(st, p) / 2 ? 'hurt' : (nd.roll && nd.roll.k === 'crit' && nd.actor === p.id) || (nd.type === 'result' && nd.from === 'combat' && nd.say) || (nd.type === 'end' && nd.win) ? 'happy' : 'calm'; };
-// 暫時只有單人：放了立繪的玩家站在左邊，迴觀站在右邊
+// 每人的位置，按同場人數分佈
+const SPOTS = { 1: [50], 2: [27, 74], 3: [20, 50, 80], 4: [15, 38, 62, 85], 5: [14, 32, 50, 68, 86] };
+// 有人放了立繪，全隊才會站出來；沒有立繪的人用寫着名字的素色卡。單人時玩家在左，迴觀在右
 function cast(hgMood) {
-  const p = me_(), set = net.solo && p && S.standOf(p.cid, () => { if (view === 'room') render(); }); if (!set) return '';
-  const h = st.players.find(q => q.id === C.HG.id), say = st.node.say && st.node.say.id, there = h ? !h.down : !st.layer && st.node.type !== 'open', pic = there && portrait(C.HG.id, hgMood || 'calm');
-  return (there ? pic ? `<div class="fig" style="left:74%">${pic}</div>` : card(74, C.HG.name, say === C.HG.id) : '') + standFig(set, moodOf(p), there ? 27 : 50, p.name, say === p.id) + GROUND;
+  const redraw = () => { if (view === 'room') render(); }, own = me_(), mine = own && S.standOf(own.cid, redraw), say = st.node.say && st.node.say.id;
+  const list = st.players.filter(p => p.id !== C.HG.id || !p.down), sets = new Map(list.filter(p => !p.ai).map(p => [p.id, p === own ? mine : S.listOf(net.stands && net.stands[p.id])]));
+  if (![...sets.values()].some(Boolean)) return '';
+  if (net.solo && !st.layer && st.node.type !== 'open' && !list.some(p => p.id === C.HG.id)) list.push({ ...C.HG });
+  const at = SPOTS[Math.min(5, list.length)] || SPOTS[5], many = list.length > 2;
+  return list.slice(0, 5).map((p, i) => {
+    const talk = say === p.id, x = at[i]; if (p.id === C.HG.id) { const f = portrait(p.id, hgMood || 'calm'); return f ? `<div class="fig${talk ? ' talk' : ''}" style="left:${x}%">${f}</div>` : card(x, p.name, talk, 'hg', many); }
+    const set = sets.get(p.id), mood = moodOf(p); if (!set) return card(x, p.name, talk, 'c' + (p.color | 0) + (p.down ? ' as-down' : ''), many);
+    if (p === own) return standFig(set, mood, x, p.name, talk);
+    const k = set.pics[mood] ? mood : 'calm', got = S.farPic(set.pics[k], () => net.getStand(p.id, k), redraw);
+    return got ? standFig({ edge: set.edge, pics: { [k]: got, ...(k === 'calm' ? {} : { calm: got }) } }, mood, x, p.name, talk) : card(x, p.name, talk, 'c' + (p.color | 0), many);
+  }).join('') + GROUND;
 }
 function standBox() {
   const slot = k => { const p = ds && ds.pics[k], [n, d] = S.MOODS[k], off = k !== 'calm' && !ds; return `<div class="slot"><label class="${off ? 'off' : ''}">${p && S.urlOf(p, ds.edge, keep) ? `<img src="${S.urlOf(p, ds.edge)}" alt="">` : p ? '' : '<i aria-hidden="true"></i>'}<input type="file" id="g-${k}" data-g="${k}" accept="image/*" ${off ? 'disabled' : ''} aria-label="${n}立繪，${p ? '更換' : '選擇'}圖片"></label><b class="sm">${n}</b><small class="dim">${d}</small>${p ? `<button class="q sm" data-a="nog" data-v="${k}">${k === 'calm' ? '全部移除' : '移除'}</button>` : ''}</div>`; }, rest = Object.keys(S.MOODS).slice(1);
   return `<section class="standbox"><h3>立繪（可不放）</h3>${ds ? `<div class="pic cast">${art('candy')}${standFig(ds, dsMood, 27, draft.name || '角色')}${card(74, C.HG.name)}${GROUND}</div><div class="chips" style="margin:10px 0" role="group" aria-label="預覽">${Object.entries(S.MOODS).map(([k, [n]]) => `<button data-a="gmood" data-v="${k}" class="${dsMood === k ? 'on' : ''}">${n}</button>`).join('')}</div>${ds.pics[dsMood] ? '' : '<p class="sm dim">這一張還沒有放，遊戲會用平常那張代替，並加上簡單的效果。</p>'}` : ''}
-  <p class="sm" style="margin-top:8px">放一張，角色便會站進單人冒險的插圖裡。其餘四張想畫才畫，冒險時會按角色的狀態更換。</p>
+  <p class="sm" style="margin-top:8px">放一張，角色便會站進冒險的插圖裡。其餘四張想畫才畫，冒險時會按角色的狀態更換。</p>
   <div class="slots"><div class="first">${slot('calm')}<ul class="sm"><li>去底 PNG，直向 3:4，建議 1200×1600</li><li>臉畫在上半部，最底一成會被地面遮住</li><li>每張的站位要一樣</li><li>大圖會自動縮小</li></ul></div><div class="four">${rest.map(slot).join('')}</div></div>
-  ${ds && ds.pics.calm.solid ? '<p class="sm red">平常這張圖沒有透明的部分，會顯示成一張長方形的卡。想只留下人物，請先去底，再存成 PNG。</p>' : ''}${ds ? `<label class="ck"><input type="checkbox" id="g-edge" ${ds.edge ? 'checked' : ''}>加上白色紙邊，像剪下來的紙人</label>` : ''}<small class="dim">立繪只存在這部裝置，請自己保留原圖。多人冒險暫時只會顯示頭像。</small></section>`;
+  ${ds && ds.pics.calm.solid ? '<p class="sm red">平常這張圖沒有透明的部分，會顯示成一張長方形的卡。想只留下人物，請先去底，再存成 PNG。</p>' : ''}${ds ? `<label class="ck"><input type="checkbox" id="g-edge" ${ds.edge ? 'checked' : ''}>加上白色紙邊，像剪下來的紙人</label>` : ''}<small class="dim">立繪存在這部裝置，請自己保留原圖。多人時會傳給同房的隊友看，你離開或斷線便會刪除。</small></section>`;
 }
 
 /* ---------- 首頁 ---------- */
@@ -295,7 +306,7 @@ function render() {
     const g = game(), sg = $('.stage'), pic = $('.pic'); if (pic.was !== g.pic) { pic.innerHTML = g.pic; pic.classList.toggle('cast', g.cast); pic.was = g.pic; }
     const fid = document.activeElement && sg.contains(document.activeElement) ? document.activeElement.dataset : null, fk = fid && fid.a && `[data-a="${fid.a}"]${fid.v ? `[data-v="${fid.v}"]` : ''}`;
     sg.innerHTML = g.stage; $('#side').innerHTML = g.side;
-    if (st.pid !== lastPid) { sg.classList.remove('new'); void sg.offsetWidth; sg.classList.add('new'); if (lastPid >= 0 && scrollY > 120) scrollTo(0, 0); lastPid = st.pid; dice(); ink(); } else if (fk) $(`.stage ${fk}`)?.focus();
+    if (st.pid !== lastPid) { sg.classList.remove('new'); void sg.offsetWidth; sg.classList.add('new'); if (scrollY > 120) scrollTo(0, 0); lastPid = st.pid; dice(); ink(); } else if (fk) $(`.stage ${fk}`)?.focus();
     clock(); netLine(); return;
   }
   const act = document.activeElement?.id, say = $('#say')?.value;
@@ -336,7 +347,7 @@ function onState(s) {
   if (s.phase === 'end' && recorded !== s.born && !(meta.last === s.born)) { recorded = s.born; meta.last = s.born; meta.runs++; meta.best = Math.max(meta.best, s.layer); if (s.players.some(p => p.id === C.HG.id)) meta.hg++; if (s.node.win) { meta.wins++; if (!meta.ends.includes(s.node.n)) meta.ends.push(s.node.n); } saveMeta(); }
   // 在大廳短暫離線太久而被移除的人，重新連上時自動回到房間
   if (net && s.phase !== 'lobby' && s.done && mp) keepEdits(s.done);
-  if (joined && net && !net.taken && s.phase === 'lobby' && !me_()) { const n = net, c = curChar(); n.dispatch({ type: 'join', char: charFor(c) }).then(ok => ok && n.joined(small(imgs[c.id]))).catch(() => {}); }
+  if (joined && net && !net.taken && s.phase === 'lobby' && !me_()) { const n = net, c = curChar(); n.dispatch({ type: 'join', char: charFor(c) }).then(ok => ok && n.joined(small(imgs[c.id]), S.outgoing(S.standOf(c.id)))).catch(() => {}); }
   if (view === 'room') render();
 }
 // 還沒有角色便想出發：先去捏角色，記住原本想做的事，儲存之後接着做
@@ -350,7 +361,7 @@ async function enter(code) {
     net = await Fire.openRoom(code, { state: onState, present: p => { present = p; }, online: x => { online = x; netLine(); }, avatars: () => view === 'room' && st && render(), clearChat: () => { chat = []; }, gone: () => { toast('房間已經關閉。'); quit(true); }, chat: m => { chat.push(m); if (chat.length > 80) chat.shift(); const e = $('#chat'); if (e) { e.innerHTML = chatLines(); scrollChat(); } } });
     const ok = await net.dispatch({ type: 'join', char: charFor(c) });
     if (!ok && !me_()) { const why = st && st.phase !== 'lobby' ? '這個房間的冒險已經開始。' : '這個房間已經滿了。'; const n = net; net = null; go('home'); await n.leave(); throw new Error(why); }
-    joined = true; await net.joined(small(imgs[c.id]));
+    joined = true; await S.ready(c.id); await net.joined(small(imgs[c.id]), S.outgoing(S.standOf(c.id)));
     try { localStorage.setItem('slop.room', code); history.replaceState(null, '', `?room=${code}`); } catch { /* 不影響遊玩 */ }
   } catch (e) { if (!net) { reset(); go('home'); } throw e; }
 }

@@ -1,12 +1,12 @@
 // 需要先啟動 Firebase 模擬器。三位玩家真連線試改字：預覽只有自己看見、提議、斷線不自動改字、重連後補票成立
-import { chromium } from 'playwright-core'; import http from 'node:http'; import { readFileSync } from 'node:fs';
+import { unpack } from '../src/pack.js'; import { chromium } from 'playwright-core'; import http from 'node:http'; import { readFileSync } from 'node:fs';
 const srv = http.createServer((q, r) => { const f = q.url.split('?')[0]; try { const b = readFileSync('docs' + (f === '/' ? '/index.html' : f)); r.setHeader('content-type', f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : 'text/html'); r.end(b); } catch { r.statusCode = 404; r.end(); } }).listen(5056);
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--no-proxy-server'] }), errs = [], ok = (n, x) => { console.log(x ? '✓' : '✗', n); if (!x) process.exitCode = 1; };
 const mk = async i => { const c = await b.newContext({ viewport: i ? { width: 390, height: 780 } : { width: 1100, height: 900 } }), p = await c.newPage(); p.on('pageerror', e => errs.push(i + ' ' + e));
   await p.addInitScript(() => { globalThis.__FIRE__ = { apiKey: 'demo', projectId: 'demo-slop', databaseURL: 'http://127.0.0.1:9000/?ns=demo-slop-default-rtdb', emulator: true }; }); await p.goto('http://127.0.0.1:5056/'); await p.click('[data-a=chars]'); await p.fill('#c-name', '玩家' + i); await p.click('[data-a=preset][data-v="0"]'); await p.click('[data-a=savechar]'); return p; };
 const P = []; for (let i = 0; i < 3; i++) P.push(await mk(i));
 await P[0].click('[data-a=host]'); const code = await P[0].locator('.code').textContent({ timeout: 8000 });
-const db = async () => JSON.parse((await (await fetch(`http://127.0.0.1:9000/rooms/${code}/s.json?ns=demo-slop-default-rtdb`, { headers: { authorization: 'Bearer owner' } })).json()).j);
+const db = async () => unpack(await (await fetch(`http://127.0.0.1:9000/rooms/${code}/s.json?ns=demo-slop-default-rtdb`, { headers: { authorization: 'Bearer owner' } })).json());
 for (const p of P.slice(1)) { await p.fill('#roomcode', code); await p.click('form[data-f=join] button'); await p.locator('.code').waitFor(); }
 await P[0].waitForFunction(() => document.body.textContent.includes('3/4'));
 for (const k of ['tutorial', 'intro']) { const e = P[0].locator(`[data-set=${k}]`); if (await e.count() && await e.isChecked()) await e.click(); }
