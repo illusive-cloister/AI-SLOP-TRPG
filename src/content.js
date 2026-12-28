@@ -452,7 +452,7 @@ export const BOSSES = {
 
 // 迴觀
 export const HG = {
-  id: 'huiguan', name: '迴觀', ai: true, color: 0, trait: 'reader', persona: 'hg',
+  id: 'huiguan', name: '迴觀', intro: '白髮的少女。她說她只是順路。', ai: true, color: 0, trait: 'reader', persona: 'hg',
   stats: { str: 20, dex: 40, int: 55, wil: 50, cha: 35 }, skill: 'deja'
 };
 export const HG_LINES = {

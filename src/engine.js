@@ -65,6 +65,16 @@ export function bestActor(s, opt, ids) {
   return pool.reduce((b, p) => (!b || sc(p) > sc(b) ? p : b), null);
 }
 export const teamSize = s => s.players.length;
+// 真人最多四位。同行的內置角色由系統操控，不佔名額：單人必定有迴觀，多人由房主決定。日後新增同行者，在這裡加
+export const PARTY_MAX = 4;
+export const companions = s => (isSolo(s) || s.settings.guide ? [HG] : []);
+// 舊版的單人冒險可能沒有迴觀：在下一次翻頁時加入，能力按已走過的層數補上
+function lateJoin(s, out) {
+  for (const c of companions(s)) if (isSolo(s) && !s.players.some(p => p.id === c.id)) {
+    const p = makePlayer(c.id, c); for (const k of KEYS) p.stats[k] = Math.min(STAT_CAP, p.stats[k] + 3 * (s.layer - 1));
+    p.hp = maxHp(s, p); p.self = maxSelf(s, p); s.players.push(p); out.push(`${c.name}坐在門邊，像是已經等了一會。她拍拍裙子，跟了上來`); log(s, `${c.name}加入隊伍`);
+  }
+}
 
 /* ---------- 頁邊註 ---------- */
 export const SOLO = '單人'; // 單人模式的房號
@@ -204,6 +214,7 @@ function enterLayer(s, o, now) {
     if (!first) { heal(s, p, 'hp', 3); heal(s, p, 'self', 3); }
     if (p.trait === 'scribe' && !first) out.push(`抄寫員${p.name}沿途收集：墨滴 +${gainInk(s, 3)}`);
   }
+  if (!first) lateJoin(s, out);
   if (!first) out.push('翻頁時喘了一口氣：全隊生命與自我 +3');
   if (o.rift) gainRelic(s, out);
   showLayer(s, out, now);
@@ -281,7 +292,7 @@ function openCombat(s, id, now, boss) {
 function planAttack(s, e) {
   const nd = s.node, a = e.at[(nd.round - 1) % e.at.length], alive = standing(s), deep = Math.max(0, s.layer - LAYERS);
   let d = a.d; if (nd.id !== 'typo') d += (s.layer >= 4 && a.to === 'one' ? 1 : 0) + (nd.round > 6 ? Math.floor((nd.round - 5) / 2) : 0) + (s.settings.diff === 3 && a.to === 'one' ? 1 : 0) + (nd.boss && nd.half && a.to === 'one' ? 1 : 0) + Math.floor(deep / 3) - (teamSize(s) === 1 && a.d > 1 ? 1 : 0);
-  const t = a.to === 'all' ? alive.map(p => p.id) : shuffle(s, alive).slice(0, alive.length >= 4 ? 2 : 1).map(p => p.id);
+  const t = a.to === 'all' ? alive.map(p => p.id) : shuffle(s, alive).slice(0, alive.length >= 5 ? 3 : alive.length >= 4 ? 2 : 1).map(p => p.id);
   nd.atk = { n: a.n, kind: a.kind, d, t, all: a.to === 'all' };
 }
 export const isFast = (s, p) => speedOf(s, p) >= s.node.spd;
@@ -549,7 +560,7 @@ function finish(s, win, now) {
   log(s, w ? `結局：${s.ending}` : '冒險在此中斷', !win && w ? `倒在第 ${s.layer} 層` : null);
 }
 function begin(s, now) {
-  if (s.settings.guide && s.players.length < 4) s.players.push(makePlayer(HG.id, HG));
+  for (const c of companions(s)) s.players.push(makePlayer(c.id, c));
   for (const p of s.players) { p.hp = maxHp(s, p); p.self = maxSelf(s, p); }
   s.born = now;
   s.next = { go: 'begin' };
@@ -609,7 +620,7 @@ export function reduce(old, a) {
   switch (a.type) {
     case 'join': {
       if (me) { if (s.phase === 'lobby' && a.char && validStats(a.char.stats)) s.players[s.players.indexOf(me)] = makePlayer(a.id, { ...a.char, ai: false }); else if (me.away) me.away = false; else return null; break; }
-      if (s.phase !== 'lobby' || s.players.length >= 4 || !a.char || !validStats(a.char.stats)) return null;
+      if (s.phase !== 'lobby' || s.players.length >= PARTY_MAX || !a.char || !validStats(a.char.stats)) return null;
       s.players.push(makePlayer(a.id, { ...a.char, ai: false, persona: PERSONAS[a.char.persona] ? a.char.persona : 'calm' })); break;
     }
     case 'leave': {
