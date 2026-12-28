@@ -1,0 +1,60 @@
+// 玩家自行上傳的立繪。每張統一成 3:4 的畫布，顏色和透明部分分開壓縮（手機瀏覽器不能輸出帶透明的小檔案），顯示前才合併。只存在這部裝置。
+export const MOODS = { calm: ['平常', '一定要有'], hurt: ['受傷', '生命低於一半'], low: ['自我低落', '自我低於一半'], down: ['倒下', '歸零之後'], happy: ['高興', '打贏或大成功'] };
+export const W = 540, H = 720;
+const canvas = (w = W, h = H) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; };
+const okPic = x => typeof x === 'string' && x.length < 400000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(x);
+const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error('圖片打不開')); i.src = src; });
+const RING = Array.from({ length: 16 }, (_, i) => [Math.cos(i * Math.PI / 8), Math.sin(i * Math.PI / 8)]);
+
+// 把一個圖片檔變成 { c 顏色, m 透明部分, top 最高一點, solid 是否沒有去底 }
+export async function pack(file) {
+  const u = URL.createObjectURL(file);
+  try {
+    const im = await load(u), k = Math.min(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
+    if (!(w > 0 && h > 0)) throw Error('圖片沒有大小');
+    const [a, x] = canvas(); x.imageSmoothingQuality = 'high'; x.drawImage(im, (W - w) / 2, H - h, w, h); // 左右置中，腳貼底邊
+    const d = x.getImageData(0, 0, W, H), p = d.data; let top = H, clear = 0;
+    for (let i = 3, n = 0; i < p.length; i += 4, n++) if (p[i] < 250) clear++; else if (top === H) top = Math.floor(n / W);
+    if (top === H) throw Error('這張圖是空白的');
+    // 透明部分的邊緣墊上相近的顏色，壓縮後輪廓才不會有黑邊
+    const [c, y] = canvas(); y.fillStyle = '#888'; y.fillRect(0, 0, W, H); for (const r of [12, 8, 5, 3, 1]) for (const [q, s] of RING) y.drawImage(a, q * r, s * r); for (let i = 0; i < 6; i++) y.drawImage(a, 0, 0);
+    for (let i = 0; i < p.length; i += 4) { p[i] = p[i + 1] = p[i + 2] = p[i + 3]; p[i + 3] = 255; }
+    const [m, z] = canvas(); z.putImageData(d, 0, 0);
+    let q = .84, col; do { col = c.toDataURL('image/jpeg', q); q -= .1; } while (col.length > 90000 && q > .3);
+    return { c: col, m: m.toDataURL('image/jpeg', .8), top, solid: clear < (W * H - w * h) + w * h * .01 };
+  } finally { URL.revokeObjectURL(u); }
+}
+// 合併成一張可以顯示的圖。edge：加上白色紙邊，像剪下來的紙人
+async function join(x, edge) {
+  const [ci, mi] = await Promise.all([load(x.c), load(x.m)]), [a, g] = canvas(), [b, f] = canvas(); g.drawImage(ci, 0, 0, W, H); f.drawImage(mi, 0, 0, W, H);
+  const d = g.getImageData(0, 0, W, H), m = f.getImageData(0, 0, W, H).data; for (let i = 0; i < m.length; i += 4) d.data[i + 3] = m[i] < 14 ? 0 : m[i] > 242 ? 255 : m[i];
+  g.putImageData(d, 0, 0); if (!edge) return a;
+  f.clearRect(0, 0, W, H); for (const [q, s] of RING) f.drawImage(a, q * 7, s * 7); f.globalCompositeOperation = 'source-in'; f.fillStyle = '#fff'; f.fillRect(0, 0, W, H); f.globalCompositeOperation = 'source-over'; f.drawImage(a, 0, 0); return b;
+}
+// 頭像：由立繪裁出一個正方形，at 是由頂部起計的位置
+export const HEAD = 270, HEAD_MAX = H - HEAD, headAt = x => Math.max(0, Math.min(HEAD_MAX, x.top - 14));
+export async function head(x, at) { const a = await join(x), [c, g] = canvas(256, 256); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256); g.drawImage(a, (W - HEAD) / 2, at, HEAD, HEAD, 0, 0, 256, 256); let q = .86, o; do { o = c.toDataURL('image/jpeg', q); q -= .1; } while (o.length > 30000 && q > .1); return o; }
+
+/* ---------- 存放 ---------- */
+// 一份立繪 = { pics: { calm, hurt, … }, edge, at }。瀏覽器不准存放時，仍然可以在這一次使用
+const all = new Map(), asked = new Set(); let db = null;
+const open = () => db || (db = new Promise((ok, no) => { const r = indexedDB.open('slop.stand', 1); r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => no(r.error || Error('不能存放')); }));
+const run = (mode, f) => open().then(d => new Promise((ok, no) => { const t = d.transaction('s', mode), q = f(t.objectStore('s')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); }));
+export function fixSet(x) { if (!x || typeof x !== 'object' || !x.pics) return null; const pics = {}; for (const k of Object.keys(MOODS)) { const p = x.pics[k]; if (p && okPic(p.c) && okPic(p.m)) pics[k] = { c: p.c, m: p.m, top: Math.max(0, Math.min(H, +p.top || 0)), solid: !!p.solid }; } return pics.calm ? { pics, edge: x.edge !== false, at: Math.max(0, Math.min(HEAD_MAX, +x.at || 0)) } : null; }
+// 讀取某位角色的立繪；第一次會在背景載入，載入後呼叫 done
+export function standOf(id, done) {
+  if (all.has(id)) return all.get(id);
+  if (id && !asked.has(id)) { asked.add(id); run('readonly', s => s.get(id)).then(fixSet, () => null).then(x => { if (!all.has(id)) { all.set(id, x); if (x) done?.(); } }); }
+  return null;
+}
+export async function setStand(id, x) { x = fixSet(x); all.set(id, x); try { await run('readwrite', s => (x ? s.put(x, id) : s.delete(id))); return true; } catch { return !x; } }
+
+/* ---------- 顯示 ---------- */
+const urls = new Map(); // 合併好的圖
+export function urlOf(p, edge, done) {
+  const k = p.c + (edge ? 1 : 0), o = urls.get(k); if (o !== undefined) return o; urls.set(k, '');
+  join(p, edge).then(c => new Promise(ok => c.toBlob(ok, 'image/png'))).then(b => { urls.set(k, URL.createObjectURL(b)); if (urls.size > 24) { const f = urls.keys().next().value; if (urls.get(f)) URL.revokeObjectURL(urls.get(f)); urls.delete(f); } done?.(); }).catch(() => {});
+  return '';
+}
+// 缺了某張差分，便用平常那張，再加簡單的效果代替
+export const pick = (set, mood) => (set.pics[mood] ? [set.pics[mood], ''] : [set.pics.calm, mood === 'calm' || mood === 'happy' ? '' : 'as-' + mood]);

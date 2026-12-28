@@ -589,7 +589,7 @@ function checkWipe(s) { if (!standing(s).length) s.next = { go: 'lose' }; }
 
 /* ---------- 戰鬥結束 ---------- */
 function winCombat(s, now) {
-  const nd = s.node, fx = [], g = nd.id === 'typo' ? 2 : nd.boss ? (s.endless ? 15 : 0) : 5 + Math.min(s.layer, 10);
+  const nd = s.node, fx = [], g = nd.id === 'typo' ? 2 : (nd.boss ? (s.endless ? 15 : 0) : 5 + Math.min(s.layer, 10)) + (standing(s).some(p => p.trait === 'forager') ? 3 : 0);
   if (g) fx.push(`墨滴 +${gainInk(s, g)}`);
   for (const k of [['postHp', 'hp'], ['postSelf', 'self']]) { const v = relicSum(s, k[0]); if (v) { for (const p of standing(s)) heal(s, p, k[1], v); fx.push(`全隊 ${KN[k[1]]} +${v}`); } }
   const top = nd.feed.filter(l => l.id).slice().sort((x, y) => y.dmg - x.dmg).map(l => s.players.find(p => p.id === l.id)).find(p => p && !p.down);
