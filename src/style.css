@@ -151,3 +151,4 @@ header.top{border-bottom-width:4px}
 .spine{display:flex;flex-direction:column;background:var(--ink);margin-block:6px}.spine::before,.spine::after{content:'';flex:1}.spine svg{display:block;width:34px;background:var(--bg);fill:var(--ink)}.spine .w{fill:var(--bg)}.spine u{flex:1.1;background:linear-gradient(var(--ink),var(--ink)) 50%/2px 100% no-repeat var(--bg)}
 .page{padding:16px clamp(16px,2.6vw,36px) 8px;min-height:min(82vh,820px);display:flex;flex-direction:column;align-items:stretch}.page>.foot{margin-top:auto}.page>:not(.foot){flex:none}.pick .chips{max-height:min(38vh,340px)}}
 @media(min-width:560px){.cells{grid-template-columns:repeat(5,minmax(0,1fr))}.cells button{padding-inline:10px}}@media(max-width:559px){.cells button:last-child{grid-column:1/-1;min-height:46px}}
+.feed li.note{padding:10px 14px;margin:6px 0}

@@ -1,13 +1,13 @@
 // 局外資料：角色、收集到的頁邊註、結局。先存在瀏覽器，登入後再同步到雲端。
 import { validStats, fitStats, fitLines, fitEdits, fitFacts, BIO_MAX } from './engine.js';
-import { STARTERS, TRAITS, PERSONAS } from './content.js';
+import { STARTERS, PLAYABLE, PERSONAS } from './content.js';
 import { LOOK_KEYS, fitLook } from './looks.js';
 import { clean, fitTale, WORLDS, REASONS } from './tales.js';
 const KEY = 'slop.meta';
 const blank = () => ({ chars: [], cur: null, notes: [], ends: [], runs: 0, wins: 0, hg: 0, best: 0, items: [], keeps: [], opened: [], ops: [], edits: {}, gone: [] });
 const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}), own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
 // 這個版本不認識的選項（由較新版本的頁面存下）：暫時用預設值顯示，原值收在 later，等認識的版本讀到時還原
-const PICKS = { trait: [k => own(TRAITS, k), 'scribe'], persona: [k => own(PERSONAS, k), 'calm'], skill: [k => STARTERS.includes(k), 'read'], w: [k => own(WORLDS, k), 'own'], y: [k => own(REASONS, k), 'stray'] };
+const PICKS = { trait: [k => PLAYABLE.includes(k), 'scribe'], persona: [k => own(PERSONAS, k), 'calm'], skill: [k => STARTERS.includes(k), 'read'], w: [k => own(WORLDS, k), 'own'], y: [k => own(REASONS, k), 'stray'] };
 // 整理一位角色：舊版能力總和縮到新的上限，補上欠缺的欄位；完全讀不懂的不要
 export function fixChar(c) {
   if (!c || typeof c !== 'object' || typeof c.id !== 'string' || !c.id) return null;

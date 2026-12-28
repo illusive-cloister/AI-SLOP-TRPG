@@ -40,7 +40,7 @@ const near = word(toEvent(2, 8), 'p0'), q = E.reduce(near, { type: 'timeout', no
 // 舊存檔
 const old = copy(toEvent(1, 77)); old.ver = 4; delete old.words; delete old.node.edit; for (const p of old.players) if (p.id === HG.id) delete p.bare;
 const up = E.upgrade(old, 5e4); ok('v0.11 的冒險得到兩個不同的字，進行中的事件不變', up.ver === E.VER && new Set(up.words).size === 2 && !up.node.edit && JSON.stringify(up.node) === JSON.stringify(old.node) && up.v === old.v + 1 && !E.reduce(up, { type: 'word', id: 'p0', w: up.words[0], now: 6e4 }));
-ok('舊事件照常可以投票', out(vote(up, 'p0', 0))); ok('舊存檔的迴觀不會使出赤手空拳', E.weaponSkill(up.players.find(p => p.id === HG.id)) === null);
+ok('舊事件照常可以投票', out(vote(up, 'p0', 0))); ok('舊存檔的迴觀換上自己的武器', E.weaponSkill(up.players.find(p => p.id === HG.id)) === 'circle');
 const lob = E.upgrade({ ...copy(E.newRoom({ code: 'ABCDE', seed: 1, host: 'p0', settings: {} })), ver: 4, words: undefined }, 1); ok('未出發的舊房間，出發時才得到字', lob.words.length === 0);
 
 // 整局：字囊不超過上限、不重複；三個事件出現的次數；攤檔有字

@@ -16,6 +16,7 @@
 - `test/tabs.mjs`（要先啟動模擬器，並建置單人版）：同一帳號雙開、兩部裝置同時存檔。
 - `src/wrap.js`：中文換行，自動套用到所有畫面，寫文字時不用理會。`node test/wrap.mjs` 檢查全部文字；`node test/lines.mjs`（先建置單人版）用三種闊度走遍各畫面，並在每個輸入欄試惡意內容。
 - `src/looks.js`：外貌的欄位、選項，以及旁人提到外貌的句子。存檔存的是選項文字，欄位編號不可改（日後紙娃娃也用它）。
+- `src/huiguan.js`：迴觀專屬能力的文字，規則在 `engine.js` 的 `outfit`、`drip`、`phase`。`node test/huiguan.mjs` 檢查她離隊、歸隊和舊存檔。
 - `src/editor.js`：捏角色頁的七個頁籤和「替我捏好其餘的」。`src/lookbox.js`：其中「外貌」一頁。`node test/editor.mjs` 檢查填寫、換頁、儲存和鍵盤操作。
 - `src/ways.js`：因外貌、技能或出身而多出的做法，每個事件每次最多出現一個。`node test/looks.mjs` 檢查外貌、舊存檔和新出身的規則。
 - `src/origins.js`：不同出身留意到的事，以及出身獨有的選項。`node test/origins.mjs` 檢查執行者並量度出現次數。

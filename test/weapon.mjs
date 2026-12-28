@@ -11,7 +11,7 @@ s = E.reduce(s, { type: 'start', id: 'a', now: 2 });
 const me = s.players[0], hg = s.players[1];
 ok('沒有武器便是赤手空拳', E.skillsOf(me).includes('fist'));
 ok('玩家不能自訂徒手招式', me.bare === undefined);
-ok('同行者的徒手招式另外設定', E.weaponSkill(hg) === C.HG.bare);
+ok('迴觀用自己的武器', E.weaponSkill(hg) === 'circle');
 ok('拿起武器便換成武器的招式', W.every(k => { const a = E.skillsOf({ ...me, hand: k }); return a.includes(C.EQUIP[k].sk) && !a.includes('fist'); }));
 
 let r = 9, seen = 0, bad = 0, shop = 0, drain = 0, know = 0;

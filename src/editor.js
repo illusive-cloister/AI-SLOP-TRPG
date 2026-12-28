@@ -20,7 +20,7 @@ export function fillRest(d) {
   const free = k => !U.touched.has(k), was = snap(d), keys = LOOK_KEYS.filter(free);
   if (free('color')) d.color = rnd([0, 1, 2, 3, 4, 5]);
   if (free('stats')) d.stats = { ...rnd(E.PRESETS).st };
-  if (free('trait')) d.trait = rnd(Object.keys(C.TRAITS)); if (free('skill')) d.skill = rnd(C.STARTERS); if (free('persona')) d.persona = rnd(Object.keys(C.PERSONAS));
+  if (free('trait')) d.trait = rnd(C.PLAYABLE); if (free('skill')) d.skill = rnd(C.STARTERS); if (free('persona')) d.persona = rnd(Object.keys(C.PERSONAS));
   if (free('w')) d.tale.w = rnd(Object.keys(Q.WORLDS).filter(k => k !== 'own')); if (free('y')) d.tale.y = rnd(Object.keys(Q.REASONS));
   const l = { ...d.look }; for (const k of keys) delete l[k]; d.look = lookAct.fill(l, keys).look;
   return snap(d) !== was;
@@ -43,7 +43,7 @@ const PAGE = {
     <small class="dim">圖片存在這部裝置。多人時會傳一張小圖給同房的隊友看，你離開或斷線便會刪除。</small>`],
   look: (d, { esc }) => [`全部可以不選，現在選了 ${lookCount(d.look)} 項。`, lookBox(d.look, esc)],
   stat: d => [`<span id="left" class="red">還有 ${left(d)} 點</span>`, `<p class="sm">不想自己配點，可以直接選一種，之後仍然可以微調。</p><div class="chips">${E.PRESETS.map((p, i) => `<button class="${same(d, p) ? 'on' : ''}" data-a="preset" data-v="${i}">${p.n}</button>`).join('')}</div><p class="sm" id="pd" style="margin:8px 0 14px">${presetText(d)}</p>${K.map(k => `<div class="alloc"><span>${C.STATS[k]}</span><button id="m-${k}" data-a="less" data-v="${k}" aria-label="${C.STATS[k]}減 5" ${d.stats[k] <= E.STAT_MIN ? 'disabled' : ''}>−</button><input type="range" id="s-${k}" data-s="${k}" aria-label="${C.STATS[k]}" min="${E.STAT_MIN}" max="${E.STAT_MAX}" step="5" value="${d.stats[k]}"><button id="p-${k}" data-a="more" data-v="${k}" aria-label="${C.STATS[k]}加 5" ${d.stats[k] >= E.STAT_MAX || left(d) < 5 ? 'disabled' : ''}>+</button><b id="v-${k}">${d.stats[k]}</b></div>`).join('')}<div class="row" style="margin:8px 0"><button data-a="zero">全部重設</button></div><small class="dim">每項由 ${E.STAT_MIN} 開始，每次加減 5，最多加到 ${E.STAT_MAX}。數字就是判定的基本成功率，冒險途中會成長，最高 ${E.STAT_CAP}。體魄愈高，生命愈多；意志愈高，自我愈多；靈巧愈高，速度愈快。低的能力成長得比較快。</small>`],
-  trait: d => ['會影響角色在故事裡留意到的事，有時還會想到別人想不到的做法。', `${chips(names(C.TRAITS), 'trait', d.trait, '出身')}<div class="note"><b>${C.TRAITS[d.trait].n}</b><p>${C.TRAITS[d.trait].d}</p><p class="sm">專屬技能：${skLine(C.TRAIT_SKILL[d.trait])}</p></div>`],
+  trait: d => ['會影響角色在故事裡留意到的事，有時還會想到別人想不到的做法。', `${chips(C.PLAYABLE.map(k => [k, C.TRAITS[k].n]), 'trait', d.trait, '出身')}<div class="note"><b>${C.TRAITS[d.trait].n}</b><p>${C.TRAITS[d.trait].d}</p><p class="sm">專屬技能：${skLine(C.TRAIT_SKILL[d.trait])}</p></div>`],
   skill: d => ['選一項，冒險一開始便會。', `${chips(C.STARTERS.map(k => [k, C.SKILLS[k].n]), 'skill', d.skill, '起始技能')}<p class="note">${skLine(d.skill)}</p><small class="dim">每人都懂得攻擊和防守，其餘技能來自出身、武器和冒險途中的學習。</small>`],
   tale: (d, { esc }) => { const t = d.tale, w = Q.WORLDS[t.w], r = Q.REASONS[t.y]; return ['決定角色在冒險中遇上的個人故事，不影響強弱。多人時，隊友可能會看到你在這裡填的字。', `<h3>角色的世界</h3>${chips(names(Q.WORLDS), 'world', t.w, '角色的世界')}
     ${t.w === 'own' ? `<label class="sm gap">在角色的世界裡，通往故事的缺口是甚麼樣子？<input type="text" id="t-x" data-t="x" maxlength="60" value="${esc(t.x)}" placeholder="${esc(w.x)}"></label>` : `<p class="gap">${w.x}</p>`}
