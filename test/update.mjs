@@ -8,14 +8,14 @@ const run = async (tag, vp) => {
   await p.waitForTimeout(400); ok('版本相同時沒有提示', !await p.locator('#update').isVisible());
   // 舊角色的台詞是一句文字
   await p.evaluate(() => { localStorage['slop.meta'] = JSON.stringify({ chars: [{ id: 'c1', name: '舊人', color: 1, stats: { str: 40, dex: 40, int: 40, wil: 40, cha: 40 }, trait: 'liar', persona: 'hot', lines: { ok: '舊台詞' }, t: 1 }], cur: 'c1', runs: 1 }); }); await p.reload();
-  await p.click('[data-a=chars]'); await p.click('[data-a=edit]'); ok('舊台詞保留', await p.inputValue('#l-ok-0') === '舊台詞');
+  await p.click('[data-a=chars]'); await p.click('[data-a=edit]'); await p.click('[data-a=etab][data-v=persona]'); ok('舊台詞保留', await p.inputValue('#l-ok-0') === '舊台詞');
   for (let i = 1; i < 5; i++) { await p.click('[data-a=addline][data-v=ok]'); await p.fill(`#l-ok-${i}`, '第' + (i + 1) + '句'); } ok('最多 5 句', !await p.locator('[data-a=addline][data-v=ok]').count());
   await p.click('[data-a=savechar]'); ok('儲存 5 句', await p.evaluate(() => JSON.parse(localStorage['slop.meta']).chars[0].lines.ok.length) === 5);
-  await p.click('[data-a=chars]'); await p.click('[data-a=new]'); ok('由 15 開始，剩 125 點', (await p.innerText('#left')).includes('125') && await p.innerText('#v-str') === '15');
+  await p.click('[data-a=chars]'); await p.click('[data-a=new]'); await p.click('[data-a=etab][data-v=stat]'); ok('由 15 開始，剩 125 點', (await p.innerText('#left')).includes('125') && await p.innerText('#v-str') === '15');
   await p.click('#p-str'); await p.click('#p-str'); await p.click('#m-str'); ok('加兩次減一次是 20', await p.innerText('#v-str') === '20'); await p.locator('#s-dex').fill('60'); ok('到頂後不能再加', await p.locator('#p-dex').isDisabled());
-  await p.fill('#c-name', '新人'); await p.click('[data-a=savechar]'); ok('未分配完會提醒', (await p.innerText('#modal')).includes('未分配')); await p.click('#modal [data-a=close]'); await p.click('summary:has-text("自訂台詞")'); await p.screenshot({ path: `/tmp/u-${tag}-edit.png`, fullPage: true });
+  await p.click('[data-a=etab][data-v=id]'); await p.fill('#c-name', '新人'); await p.click('[data-a=savechar]'); ok('未分配完會提醒', (await p.innerText('#modal')).includes('未分配')); await p.click('#modal [data-a=etab]'); ok('返回分配會打開能力頁', await p.locator('#s-str').count() === 1); await p.screenshot({ path: `/tmp/u-${tag}-edit.png`, fullPage: true });
   ver = JSON.stringify({ v: 'v9.99', id: 'zzz' }); await p.evaluate(() => { const n = Date.now; Date.now = () => n() + 60000; dispatchEvent(new Event('focus')); }); await p.waitForSelector('#update'); ok('捏角色時只顯示橫條', await p.locator('.bar-up').isVisible() && !await p.locator('#update [data-a=update]').count()); await p.screenshot({ path: `/tmp/u-${tag}-bar.png` });
-  await p.click('[data-a=preset][data-v="0"]'); await p.click('[data-a=savechar]'); ok('離開後全畫面提示', await p.locator('.full-up').isVisible()); await p.screenshot({ path: `/tmp/u-${tag}-full.png` }); await p.click('[data-a=later]'); ok('稍後改為橫條', await p.locator('.bar-up [data-a=update]').isVisible());
+  await p.click('[data-a=etab][data-v=stat]'); await p.click('[data-a=preset][data-v="0"]'); await p.click('[data-a=savechar]'); ok('離開後全畫面提示', await p.locator('.full-up').isVisible()); await p.screenshot({ path: `/tmp/u-${tag}-full.png` }); await p.click('[data-a=later]'); ok('稍後改為橫條', await p.locator('.bar-up [data-a=update]').isVisible());
   ver = null; await p.click('[data-a=update]'); await p.waitForTimeout(700); ok('更新後提示消失，角色保留', !await p.locator('#update').isVisible() && !p.url().includes('u=') && await p.evaluate(() => JSON.parse(localStorage['slop.meta']).chars.length) === 2);
 };
 await Promise.all([run('d', { width: 1200, height: 860 }), run('m', { width: 375, height: 760 })]);
