@@ -5,5 +5,6 @@ const chk = (n, a) => { if (a.length < 10) bad.push(`${n} 只有 ${a.length} 句
 for (const [k, p] of Object.entries(C.PERSONAS)) { for (const o of Object.keys(C.OCCASIONS)) chk(p.n + C.OCCASIONS[o], p.l[o]); }
 for (const o of Object.keys(C.OCCASIONS)) chk('迴觀' + C.OCCASIONS[o], C.HG_LINES[o]); chk('迴觀營火', C.HG_REST); if (C.HG_REST_SOLO.length !== 2 || C.NOTES.length !== 11) bad.push('頁邊註或單人營火數目不對');
 for (const m of Object.values(C.MUTS)) { chk(m.n, m.at); if (m !== C.MUTS.swap && m.at.some(x => /\{[ab]\}/.test(x))) console.log('用到人物名：' + m.n); for (const s of Object.values(C.STORIES)) for (const x of m.at) if (/[{}]/.test(x.replaceAll('{a}', s.cast[0]).replaceAll('{b}', s.cast[1]))) bad.push('代入詞：' + x); }
+import('../src/tales.js').then(Q => { if (Q.ENTER.length < 10 || new Set(Q.ENTER).size < 10) { console.log('入頁一句不足 10 句'); process.exitCode = 1; } });
 for (const G of [C.PATHS, C.PACE, C.NARR]) for (const [k, a] of Object.entries(G)) chk(k, a);
 console.log(all.size, '句，最長', Math.max(...len)); console.log(bad.length ? bad.join('\n') : '沒有問題'); process.exitCode = bad.length ? 1 : 0;

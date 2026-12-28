@@ -36,13 +36,13 @@ const forget = code => keepMine(mine().filter(c => c !== code));
 // 沒有伺服器可以定時打掃，所以由開過房的人在下次開房時，清走自己超過一日沒有動靜的舊房間
 async function sweep() { for (const code of mine()) { try { const x = await get(ref(db, `rooms/${code}/s`)); if (x.exists() && now() - x.val().t < 864e5) continue; if (x.exists()) await remove(ref(db, `rooms/${code}`)); forget(code); } catch { /* 下次再清 */ } } }
 const pack = s => ({ v: s.v, t: now(), j: JSON.stringify(s) });
-export async function createRoom(tutorial) {
+export async function createRoom(tutorial, intro) {
   const u = await user();
   for (let k = 0; k < 8; k++) {
     const code = Array.from(crypto.getRandomValues(new Uint8Array(5)), b => AZ[b % 32]).join(''), old = await get(ref(db, `rooms/${code}/s`));
     if (old.exists() && now() - old.val().t < 864e5) continue;
     if (old.exists()) await remove(ref(db, `rooms/${code}`));
-    const s = newRoom({ code, seed: crypto.getRandomValues(new Int32Array(1))[0], host: u.uid, settings: { tutorial }, now: now() });
+    const s = newRoom({ code, seed: crypto.getRandomValues(new Int32Array(1))[0], host: u.uid, settings: { tutorial, intro }, now: now() });
     const r = await runTransaction(ref(db, `rooms/${code}/s`), cur => (cur ? undefined : pack(s)));
     if (r.committed) { keepMine([...mine(), code]); sweep(); return code; }
   }
