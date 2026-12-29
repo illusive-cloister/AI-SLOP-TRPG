@@ -29,7 +29,7 @@ for (let g = 0; g < N; g++) {
       if (s.layer - L > 1) c.skip++; L = s.layer;
       if (nd.type === 'event' && s.phase === 'vote') { evs++; c.ev++; const f = nd.o.filter(o => o.fl); if (nd.o.length > 5) c.five++; if (f.length > 1 || (f.length && nd.o.some(o => o.mutx))) c.five++; const b = f.find(o => o.fl === 'shard'); if (b) { c.offered++; kinds[b.m] = (kinds[b.m] || 0) + 1; if (evs === 1) c.first++; if (s.layer % 5 === 0) c.late++; }
         if (after && !f.some(o => o.fl === 'carry')) c.back++; after = false; }
-      if (nd.type === 'layer' && nd.pass) { c.leap++; leaps++; landed[s.story] = (landed[s.story] || 0) + 1; if (s.story === from) c.same++; if (errTo && !H.TAGS[s.story].includes(errTo)) c.wrongTo++; if (!nd.carry || E.shardsOf(s).length) c.bad++; after = true; }
+      if (nd.type === 'layer' && nd.pass) { c.leap++; leaps++; landed[s.story] = (landed[s.story] || 0) + 1; if (s.story === from) c.same++; if (errTo && !H.TAGS[s.story].includes(errTo)) c.wrongTo++; if (!nd.carry || E.shardsOf(s).length > (from === 'candy' ? 1 : 0)) c.bad++; after = true; }
       if (nd.toting) c.carry++; if (nd.type === 'boss' && nd.end) { c.end++; ended++; }
       if (nd.type === 'errand') { met++; c.done++; if (!H.TAGS[s.story].includes(errTo)) c.wrongTo++; errTo = null; }
       if (nd.type === 'result' && nd.shard && E.shardsOf(s).length === 2) c.full++;
@@ -44,20 +44,20 @@ ok('全部走得完，仍是五稿，沒有跳過一稿', !c.stuck && !c.skip); 
 ok('第一個事件和第五稿沒有碎片', !c.first && !c.late); ok('不會跨到眼前的故事；帶着託付必定去到要去的地方', !c.same && !c.wrongTo);
 ok('跨頁後第一個事件必定有帶着來處的做法', !c.back); ok('文字沒有漏填，每件託付必定有到達或收尾其中一個', !c.bad); ok(`每種碎片都會出現，每個故事都到得了；接到 ${c.take} 局，走到 ${c.done} 局，途中句子 ${c.carry} 次，收尾 ${c.end} 次`, M.every(m => kinds[m]) && K.every(k => landed[k]) && c.carry > 0 && c.end > 0);
 /* ---------- 過半數 ---------- */
-const atFork = (n, g) => { let s = start(n, g), now = 3; for (let i = 0; i < 900 && s.phase !== 'end'; i++) { heal(s); if (s.phase === 'vote' && s.node.type === 'path' && s.node.o.some(o => o.leap)) return s; s = turn(s, ++now, x => { const k = x.node.o.findIndex(o => o.fl === 'shard'); return k; }); } return null; };
+const atFork = (n, g) => { let s = start(n, g), now = 3; for (let i = 0; i < 900 && s.phase !== 'end'; i++) { heal(s); if (s.phase === 'vote' && s.node.type === 'path' && s.node.o.some(o => o.leap) && E.shardsOf(s).length === 2 && s.story !== 'candy') return s; s = turn(s, ++now, x => { const k = x.node.o.findIndex(o => o.fl === 'shard'); return k; }); } return null; };
 const forkAny = g => { let s; while (!(s = atFork(1, g++))); return s; };
 const vote = (s, id, i, now = 1e6) => E.reduce(s, { type: 'vote', id, i, now }); let v = { two: 0, tie3: 0, most: 0, time: 0, none: 0, minor: 0, gone: 0, n: 0, keep: 0, solo: 0, back: 0 };
 for (let g = 0; g < 60; g++) {
   const s1 = atFork(1, g), s4 = atFork(4, g + 100), s3 = atFork(3, g + 200); if (!s1 || !s4 || !s3) continue; v.n++;
-  const X = s => s.node.o.findIndex(o => o.leap), jumped = s => s.node.type === 'layer' && !!s.node.pass, stay = s => !jumped(s) && E.shardsOf(s).length === 2;
+  const X = s => s.node.o.findIndex(o => o.leap), past = s => { for (let i = 0; i < 60 && (s.then || (s.next && s.next.go === 'leap')); i++) { heal(s); s = turn(s, 1e6 + i, () => 0); } return s; }, jumped = s => { s = past(s); return s.node.type === 'layer' && !!s.node.pass; }, stay = s => !jumped(s) && E.shardsOf(s).length === 2;
   if (X(s1) === s1.node.o.length - 1 && jumped(vote(s1, 'p0', X(s1)))) v.solo++;
-  let a = s4; for (const [id, i] of [['p0', X(s4)], ['p1', X(s4)], ['p2', 0], ['p3', 1]]) a = vote(a, id, i); if (stay(a)) v.two++; // 四人之中兩人，得票最多但不過半
+  let a = s4; for (const [id, i] of [['p0', X(s4)], ['p1', X(s4)], ['p2', 0], ['p3', X(s4) === 1 ? 0 : 1]]) a = vote(a, id, i); if (stay(a)) v.two++; // 四人之中兩人，得票最多但不過半
   a = s4; for (const [id, i] of [['p0', X(s4)], ['p1', X(s4)], ['p2', 0], ['p3', X(s4)]]) a = vote(a, id, i); if (jumped(a)) v.most++;
   a = vote(vote(s4, 'p0', X(s4)), 'p1', X(s4)); a = E.reduce(a, { type: 'timeout', now: 9e9 }); if (a && stay(a)) v.time++;
   a = E.reduce(s4, { type: 'timeout', now: 9e9 }); if (stay(a)) v.none++;
   const m = copy(s3); m.cors = ['minority']; a = vote(vote(vote(m, 'p0', X(m)), 'p1', 0), 'p2', 0); if (stay(a)) v.minor++;
   // 斷線：在線人數變少，過半數的門檻跟着變；離線的人回來後狀態一致
-  a = vote(vote(s3, 'p0', X(s3)), 'p1', X(s3)); a = E.reduce(a, { type: 'away', id: 'p0', who: 'p2', val: true, now: 1e6 }); if (jumped(a)) v.gone++; const b = E.reduce(a, { type: 'join', id: 'p2', char: { name: 'P2', stats: st }, now: 1e6 }); if (b && jumped(b) && b.story === a.story && !b.players.find(p => p.id === 'p2').away) v.back++;
+  a = vote(vote(s3, 'p0', X(s3)), 'p1', X(s3)); a = E.reduce(a, { type: 'away', id: 'p0', who: 'p2', val: true, now: 1e6 }); if (jumped(a)) v.gone++; const b = E.reduce(a, { type: 'join', id: 'p2', char: { name: 'P2', stats: st }, now: 1e6 }); if (b && jumped(b) && past(b).layer === past(a).layer && !b.players.find(p => p.id === 'p2').away) v.back++;
 }
 ok(`單人一按即跨；四人之中兩人、逾時、沒有人投票、「少數服從」都不會跨（${v.n} 次）`, v.n > 30 && [v.solo, v.two, v.time, v.none, v.minor].every(x => x === v.n)); ok('四人之中三人同意便跨；有人斷線時按在線人數計，重連後一致', [v.most, v.gone, v.back].every(x => x === v.n)); if (process.exitCode) console.log(v);
 /* ---------- 壞資料與舊存檔 ---------- */

@@ -1,11 +1,15 @@
 // 改字：把事件原文裡墨色未乾的詞換掉，故事便走向另一邊。想改文字，只需要改這個檔案。
 import { ALL_ACTS } from './acts/index.js';
+import { BLANK } from './blank.js';
 export const WORDS = ['睡', '忘', '笑', '空', '歸', '光'];
 export const BAG_MAX = 5, EDIT_INK = 2, WORD_COST = 3; // 字囊最多放幾個字、每次改字用多少墨、攤檔的價錢
 
 // at：原文裡可以改的詞，在原文中只可出現一次。to：接受哪些字；a 是改後的詞，ok 是結果，fx 是效果
 // 正文在 src/acts/
 export const EDITS = Object.fromEntries(ALL_ACTS.map(a => [a.id, a.edit]));
+
+// 一次改字的結果：{ a 改後的詞, ok, fx }。親手寫的字只有 a，結果由 engine.js 另外抽
+export const toOf = (id, e) => (e.w === BLANK ? { a: e.x } : EDITS[id] && EDITS[id].to[e.w]);
 
 // 改字的一刻：先顯示一句，再顯示結果
 export const MOMENT = [

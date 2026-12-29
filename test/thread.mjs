@@ -14,7 +14,7 @@ const start = (code, seed, ms, guide = true) => { let s = E.newRoom({ code, seed
 function run(s, o = {}) {
   let last = -1, c = 0; const g = { slop: [], ph: [], pre: 0, bad: [], ev: [], ways: 0, words: 0, L: {} };
   while (s.phase !== 'end' && c++ < 6000) {
-    const nd = s.node; if (s.pid !== last) { last = s.pid; if (nd.slop) { g.slop.push(nd.slop); } if (nd.type === 'layer') g.ph.push(s.mt && s.mt.ph); if (nd.type === 'event' && nd.pre) g.pre++;
+    const nd = s.node; if (s.pid !== last) { last = s.pid; if (nd.slop) { g.slop.push(nd.slop); } if (nd.type === 'layer') g.ph.push(s.mt && s.mt.ph); if (nd.type === 'event' && (P.SLOP.includes(nd.pre) || /^(broken|bent|mend)/.test(nd.slop || ''))) g.pre++;
       if (nd.mt) { g.ev.push(nd.id); g.L[nd.id] = s.layer; if (nd.o.some(x => x.who)) g.ways++; } if (nd.sheet && (nd.note != null || !sheetText(nd.sheet))) g.bad.push('單據和頁邊註重疊'); for (const x of [nd.pre, nd.mt && nd.x, ...(nd.bits || []).map(b => b.x)]) if (x && BAD.test(x)) g.bad.push(x); if (o.each) { const t = o.each(s, g); if (t) { s = t; continue; } } }
     for (const p of s.players) { if (s.phase !== 'combat') p.down = false; if (p.down) continue; p.hp = Math.max(p.hp, 9); p.self = Math.max(p.self, 9); }
     const p = s.phase === 'combat' ? E.awaited(s).find(p => !s.acts[p.id]) : E.humans(s).find(p => (s.phase === 'vote' ? s.votes[p.id] === undefined && !(nd.type === 'slip' && !E.voters(s).includes(p)) : s.ready[p.id] === undefined)); let a;
@@ -30,9 +30,9 @@ const fresh = () => ({ known: [], mt: {} }), after = (ms, g) => ms.map((m, j) =>
 { const at = [], bad = [], T = { games: 0, slop: 0, pre: 0, rep: 0, desk: 0, ways: 0, words: 0, again: 0 }; let phase = true, room3 = true;
   for (let k = 0; k < N; k++) { let ms = Array.from({ length: 1 + (k % 4) }, fresh), seen = 0; for (let g = 1; g <= 7; g++) { const x = run(start('T' + k, k * 97 + g * 13, ms, k % 3 > 0)); T.games++; T.slop += x.slop.length; T.pre += x.pre; T.ways += x.ways; T.words += x.words; bad.push(...x.bad); if (!x.done) bad.push('未走完'); if (x.pre > 3) bad.push('開頭多過三次');
     if (x.ev.includes(REPAIR)) { T.rep++; if (seen) phase = false; } if (x.ev.includes(DESK)) { T.desk++; if (!seen && !x.ev.includes(ROOM)) phase = false; } if (x.ev.filter(e => e !== ROOM).length > 1) bad.push('一局兩件');
-    if (x.ev.includes(ROOM)) { if (seen) T.again++; else at.push(g); seen = g; if (![3, 4].includes(x.L[ROOM])) room3 = false; if (!x.s.keeps.includes(ROOM)) bad.push('沒有紀念品'); } if (x.slop.some(i => /^a|^mend/.test(i)) && !seen) phase = false; ms = after(ms, x); } }
+    if (x.ev.includes(ROOM)) { if (seen) T.again++; else at.push(g); seen = g; if (![2, 3].includes(x.L[ROOM])) room3 = false; if (!x.s.keeps.includes(ROOM)) bad.push('沒有紀念品'); } if (x.slop.some(i => /^a|^mend/.test(i)) && !seen) phase = false; ms = after(ms, x); } }
   at.sort((a, b) => a - b); ok('句子齊全，同一局不重複，開頭最多三次，另外兩件每局最多一件', !bad.length, [...new Set(bad)].slice(0, 6)); ok('兩個階段的內容沒有混在一起', phase);
-  ok(`中間的一幕：最快第 ${at[0]} 局，中位第 ${at[at.length >> 1]} 局，最慢第 ${at[at.length - 1]} 局，${at.length}/${N} 組遇到，都在第三或第四稿`, at.length === N && room3 && at[0] >= 2 && at[at.length - 1] <= 5 && !T.again);
+  ok(`中間的一幕：最快第 ${at[0]} 局，中位第 ${at[at.length >> 1]} 局，最慢第 ${at[at.length - 1]} 局，${at.length}/${N} 組遇到，都在走進第三或第四稿之前`, at.length === N && room3 && at[0] >= 2 && at[at.length - 1] <= 5 && !T.again);
   console.log(`  每局平均：有內容的場面 ${(T.slop / T.games).toFixed(1)}，事件開頭 ${(T.pre / T.games).toFixed(1)}，階段一的事 ${T.rep} 次、階段二的事 ${T.desk} 次（共 ${T.games} 局），專屬做法 ${T.ways}，改字 ${T.words}`); ok('兩件事都會遇到', T.rep && T.desk && T.ways && T.words); }
 const S8 = { s: 255 }, seenAll = { s: 255, r: 1 }, K = E.fitNotes([0, 1, 2, 10]);
 // 一人未看過、一人看過：回到階段一；看過的人再看一次；中途斷線的人不算看過，重連後保留原有進度

@@ -4,7 +4,8 @@
 //   todo = [{ b 哪一局, c 角色, o: [可選的經歷], e: 1 這一局已經完結 }]；old 舊存檔折成的篇數；oldTo 由哪個角色收下；oldT 轉換的時間
 //   kit = { 角色: { x: [帶着的經歷], k 行囊, v 選了哪一件 } }
 import { STORIES, EVENTS, EQUIP } from './content.js';
-import { WORDS, EDITS } from './words.js';
+import { WORDS, EDITS, toOf } from './words.js';
+import { BLANK, BLANK_BOOK, fitBlank } from './blank.js';
 import { ERRANDS, MOTIFS, ERRAND_KEEPS } from './shards.js';
 import { REASONS, KEEPS, clean } from './tales.js';
 import { CHAPTER } from './book-text.js';
@@ -20,7 +21,7 @@ const storyOf = id => (EVENTS.find(e => e.id === id) || {}).s;
 export function fitRec(r) {
   r = obj(r); const n = num(r.n, 9), base = { k: r.k, n };
   switch (r.k) {
-    case 'w': return has(EDITS, r.e) && has(EDITS[r.e].to, r.w) && storyOf(r.e) ? { ...base, e: r.e, w: r.w } : null;
+    case 'w': if (r.w === BLANK) { const x = fitBlank(r.x); return has(EDITS, r.e) && x && storyOf(r.e) ? { ...base, e: r.e, w: BLANK, x } : null; } return has(EDITS, r.e) && has(EDITS[r.e].to, r.w) && storyOf(r.e) ? { ...base, e: r.e, w: r.w } : null;
     case 'o': { const t = clean(r.t, 40); return storyOf(r.e) && t ? { ...base, e: r.e, t } : null; }
     case 'c': return has(REASONS, r.y) && (r.i === 0 || r.i === 1) && has(STORIES, r.s) ? { ...base, y: r.y, i: r.i, s: r.s } : null;
     case 'e': return has(ERRANDS, r.s) && has(STORIES, r.s) ? { ...base, s: r.s } : null;
@@ -31,10 +32,10 @@ export function fitRec(r) {
 export const recId = r => [r.k, r.e || r.s, r.w || (r.k === 'c' ? r.y + r.i : '')].join(':');
 export const recStory = r => r.s || storyOf(r.e);
 const bare = x => x.replace(/^[，。]+|[，。]+$/g, '');
-const words = (r, name) => { const E = r.k === 'w' && EDITS[r.e]; return { 名字: name, 故事: STORIES[recStory(r)].n, ...(E ? { 舊: E.at, 新: bare(E.to[r.w].a) } : {}), 物: r.k === 'e' ? ERRANDS[r.s].it : '', 做法: r.t || '', 決定: r.k === 'c' ? REASONS[r.y].end.o[r.i].t : '' }; };
-export const fillRec = (t, r, name) => { const m = words(r, name); return t.replace(/\{(名字|故事|舊|新|物|做法|決定)\}/g, (_, k) => m[k]); };
+const words = (r, name) => { const E = r.k === 'w' && EDITS[r.e]; return { 名字: name, 故事: STORIES[recStory(r)].n, ...(E ? { 舊: E.at, 新: bare(toOf(r.e, r).a), 字: r.x || r.w } : {}), 物: r.k === 'e' ? ERRANDS[r.s].it : '', 做法: r.t || '', 決定: r.k === 'c' ? REASONS[r.y].end.o[r.i].t : '' }; };
+export const fillRec = (t, r, name) => { const m = words(r, name); return t.replace(/\{(名字|故事|舊|新|字|物|做法|決定)\}/g, (_, k) => m[k]); };
 export const recTitle = r => fillRec({ w: '把「{舊}」改成「{新}」', e: '把{物}帶到別的故事', o: '{做法}', c: '{決定}', d: '倒下之後，又站了起來', s: '走過一趟' }[r.k], r, '');
-export const recText = (r, name) => fillRec(CHAPTER[r.k][r.n], r, name);
+export const recText = (r, name) => fillRec((r.w === BLANK ? BLANK_BOOK : CHAPTER[r.k])[r.n], r, name);
 
 /* ---------- 一局之中 ---------- */
 // 走完了幾稿：翻到下一稿，或者做完這一稿的成長檢定。寫下結局再多兩篇，無限冒險最多再多五篇

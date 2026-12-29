@@ -25,7 +25,7 @@ for (let g = 0; g < 80; g++) {
     if (q.phase === 'vote') a = { type: 'vote', i: nd.type === 'cross' ? 0 : R(nd.o.length) };
     else if (q.phase === 'combat') { const can = E.skillsOf(p).filter(k => (p.cd[k] || 0) <= nd.round), w = E.weaponSkill(p); a = { type: 'act', act: p.down ? 'whisper' : can.includes(w) ? w : 'hit' }; }
     else if (q.phase === 'pick') { if (nd.kind === 'equip') { seen++; if (nd.offers.a.length !== 3 || hands(nd.offers.a) !== 1 || nd.offers.a.includes(p.hand)) bad++; } a = { type: 'pick', i: nd.kind === 'equip' ? 9 : 0 }; }
-    else if (q.phase === 'shop') { shop++; if (hands(nd.goods.map(x => x.id)) !== 1) bad++; }
+    else if (q.phase === 'shop') { shop++; if (hands(nd.goods.map(x => x.id)) !== (q.next.go === 'growth' ? 2 : 1)) bad++; }
     const t = E.reduce(q, { ...a, id: 'a', now: ++now }); if (!t) throw Error('卡住 ' + q.phase + JSON.stringify(a));
     for (const f of t.node.feed || []) { if (f.sk === 'sever' && f.fx.some(x => x.includes('生命 +1'))) drain++; if (f.sk === 'knock' && f.fx.some(x => x.includes('弱點是'))) know++; }
     q = t;

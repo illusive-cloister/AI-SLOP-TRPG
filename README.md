@@ -18,6 +18,8 @@
 - `src/looks.js`：外貌的欄位、選項，以及旁人提到外貌的句子。存檔存的是選項文字，欄位編號不可改（日後紙娃娃也用它）。
 - `src/huiguan.js`：迴觀專屬能力的文字，規則在 `engine.js` 的 `outfit`、`drip`、`phase`。`node test/huiguan.mjs` 檢查她離隊、歸隊和舊存檔。
 - `src/editor.js`：捏角色頁的七個頁籤和「替我捏好其餘的」。`src/lookbox.js`：其中「外貌」一頁。`node test/editor.mjs` 檢查填寫、換頁、儲存和鍵盤操作。
+- `src/blank.js`：空白的字，每局一個，由玩家親手寫。整理文字的規則和結果的句子都在這裡。`node test/v42.mjs` 和 `node test/blank-net.mjs`（要先啟動模擬器並建置）檢查清理、收藏、斷線重連和舊存檔。
+- `src/acts/`：各故事的正文，每幕一節；加長了的故事在 `src/acts/more/`，每個故事的幕數可以不同。
 - `src/ways.js`：因外貌、技能或特質而多出的做法，每個事件每次最多出現一個。`node test/looks.mjs` 檢查外貌、舊存檔和新特質的規則。
 - `src/worlds.js`：較後加入的角色世界（開場、小事、途中重提）。`src/accents.js`：角色台詞按世界和特質變化的句子與代入詞。加一個世界，要同時補 `accents.js` 的 WORDS 和單人劇情正文的 WORN。`node test/accents.mjs` 檢查有沒有漏。
 - `src/origins.js`：不同特質留意到的事，以及特質獨有的選項。`node test/origins.mjs` 檢查執行者並量度出現次數。
@@ -34,7 +36,7 @@
 - `src/store.js`：角色與收藏的儲存與合併。
 - `src/book.js`：局外成長（行記、經歷、想起、行囊）的規則與存檔合併；`src/book-text.js` 是文字，`src/diary.js` 是畫面。成長的是經歷和選擇，不加能力值。新增一種行囊：在 `KITS` 加一行，再在 `engine.js` 寫效果。迴觀和單人連續故事的事件不可成為經歷。`node test/book.mjs` 檢查規則、舊存檔、兩部裝置合併與斷線；`node test/book-net.mjs`（要先啟動模擬器並建置）檢查多人。
 - `src/replay.js`：重看單人故事的規則與存檔合併（另一份進度，原有進度不變）；`src/replay-data.js` 是介面用字，已打亂，用 `tools/plot-pack.mjs` 產生。測試：`test/replay.mjs`。
-- `src/trace-text.js`：故事認得你。帶着某個故事的經歷再走進去時的句子，每個故事十句以上，寫留下來的東西，不可和三幕矛盾；規則在 `engine.js` 的 `knownDoor`、`traceOf`。加故事時在這裡加一組。`node test/knows.mjs` 檢查。
+- `src/trace-text.js`：故事認得你。帶着某個故事的經歷再走進去時的句子，每個故事十句以上，寫留下來的東西，不可和正文矛盾；規則在 `engine.js` 的 `knownDoor`、`traceOf`。加故事時在這裡加一組。`node test/knows.mjs` 檢查。
 - `src/main.js`、`src/art.js`、`src/style.css`：畫面與插圖。
 - `src/config.js`：Firebase 設定。頭像小圖只在房間內、主人連線期間存在，斷線由資料庫自動刪除。
 - `src/changes.js`：版本號與更新紀錄。每版加一條，不寫劇透，最後一句是廢話。

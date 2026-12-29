@@ -3,6 +3,7 @@ import data from './multi-data.js';
 import { turn } from './scramble.js';
 import { EDITS } from './words.js';
 import { WAYS } from './ways.js';
+import { scrub } from './scrub.js';
 export const M = JSON.parse(turn(data, -1));
 export const REPAIR = 'mt:' + M.REPAIR.id, ROOM = 'mt:' + M.ROOM.id, DESK = 'mt:' + M.DESK.id;
 export const MT_EVENTS = { [REPAIR]: M.REPAIR, [ROOM]: M.ROOM, [DESK]: M.DESK };
@@ -14,4 +15,4 @@ const FULL = { s: 2 ** M.SHEETS.length - 1, a: 2 ** M.AFTER.length - 1, r: 1, b:
 export const fitMt = x => Object.fromEntries(Object.entries(FULL).map(([k, m]) => [k, x && Number.isInteger(x[k]) && x[k] > 0 ? x[k] & m : 0]));
 export const joinMt = (a, b) => { const x = fitMt(a), y = fitMt(b); return Object.fromEntries(Object.keys(FULL).map(k => [k, x[k] | y[k]])); };
 export const count = n => { let c = 0; while (n) { c += n & 1; n >>>= 1; } return c; };
-export const sheetText = x => (Array.isArray(x) && (x[0] === 'a' ? M.AFTER : M.SHEETS)[x[1]]) || '';
+export const sheetText = x => Array.isArray(x) && x[0] === 'b' ? (M.BLANK_SHEETS[x[1]] || '').replace(/\{字\}/g, () => scrub(String(x[2]))) : (Array.isArray(x) && (x[0] === 'a' ? M.AFTER : M.SHEETS)[x[1]]) || '';

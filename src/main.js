@@ -15,7 +15,7 @@ import { P, CH, CH_N, MATE, fitPlot, maxPlot, PLOT_KEYS, REP_KEEP } from './plot
 import { T as RT, joinRe } from './replay.js';
 import * as B from './book.js';
 import * as D from './diary.js';
-import { ACT_N } from './acts.js';
+import { BLANK, BLANK_LEN, BLANK_UI, BLANK_NO, fitBlank, leftBlank } from './blank.js';
 import { watchText } from './wrap.js';
 import { LOOKS, lookText, fitLook } from './looks.js';
 import { lookAct, pick, filterLooks } from './lookbox.js';
@@ -125,7 +125,7 @@ function sheet(id) {
 // 多人房的頁邊單據，讀過才會列出
 const bills = () => { const m = fitMt(meta.mt); return [['s', M.SHEETS], ['a', M.AFTER]].flatMap(([k, a]) => a.map((_, i) => [k, i]).filter(([, i]) => (m[k] >> i) & 1)); };
 function book() {
-  const E1 = { 無結局: '一路把故事修好的人，會走到同一扇門前。', 圓滿: '一路把故事修好的人，會走到同一扇門前。', 此處無誤: '一路改寫故事的人，遲早會被發現。', 紅筆易主: '一路改寫故事的人，遲早會被發現。', [P.DUEL.end.n]: '單人冒險中，做完約好的事，再走到第五稿的盡頭。' }, has = id => meta.items.includes(id);
+  const E1 = { 無結局: '一路把故事修好的人，會走到同一扇門前。', 圓滿: '一路把故事修好的人，會走到同一扇門前。', 此處無誤: '一路改寫故事的人，遲早會被發現。', 紅筆易主: '一路改寫故事的人，遲早會被發現。', [E.OWN_END]: '在同一局裡，改過三次字的人。', [P.DUEL.end.n]: '單人冒險中，做完約好的事，再走到第五稿的盡頭。' }, has = id => meta.items.includes(id);
   const item = (id, x, how) => `<li>${has(id) ? `<b>${x.n}</b>　<span class="dim">${x.d}</span><br><em>${x.x}</em>` : `<span class="dim">▢▢▢▢　${how}</span>`}</li>`;
   const T = { ends: ['結局', Object.keys(E1), e => meta.ends.includes(e), e => `<li>${meta.ends.includes(e) ? `<b>${e}</b>` : `<span class="dim">▢▢▢▢　${E1[e]}</span>`}</li>`], keeps: ['紀念品', [...Q.KEEPS, ...H.ERRAND_KEEPS, LAST_KEEP, ...(meta.keeps.includes(REP_KEEP) ? [REP_LAST] : []), ...MT_KEEPS.filter(k => meta.keeps.includes(k.id))], k => meta.keeps.includes(k.id), k => `<li>${meta.keeps.includes(k.id) ? `<b>${k.n}</b><br><em>${k.d}</em>` : `<span class="dim">▢▢▢▢　${k.how}</span>`}</li>`], notes: ['頁邊註', [...C.NOTES.map((_, i) => i), ...bills()], i => Array.isArray(i) || meta.notes.includes(i), i => Array.isArray(i) ? `<li>${sheetText(i)}</li>` : `<li>${meta.notes.includes(i) ? C.NOTES[i] : '<span class="dim">▢▢▢▢　翻到新的一稿時，依次出現。'+(C.NOTES_SOLO.includes(i)?'只在單人冒險中出現。':'')+'</span>'}</li>`],
     sheets: ['散頁', [...CH.map((_, i) => 'c' + i).filter((k, i) => i < CH_N || sheetHas(k)), ...P.PAGES.map((_, i) => 'p' + i), 's', 'f', ...(sheetHas('r') ? ['r'] : [])], sheetHas, id => `<li>${sheetHas(id) ? sheet(id) : `<span class="dim">▢▢▢▢　${id === 's' || id === 'f' ? '讀完全部散頁之後。' : id[0] === 'c' ? '單人冒險中，與迴觀同行便會遇到。' : '單人冒險中，在路上拾到。'}</span>`}</li>`],
@@ -167,7 +167,7 @@ const dots = ids => ids.map(id => st.players.find(p => p.id === id)).filter(Bool
 const corBox = () => st.cors.length ? `<div class="cor sm"><b class="red">侵蝕異變</b>　${st.cors.map(c => `<b>${C.CORS[c].n}</b>：${C.CORS[c].d}`).join('<br>')}</div>` : '';
 const mutLine = () => st.mut && st.layer ? `<span>異變「${C.MUTS[st.mut].n}」：${C.MUTS[st.mut].d}</span>` : '';
 const steps = (n, all, x, w) => `<span class="prog" role="img" aria-label="${x}"><small class="wide">${w}</small> ${Array.from({ length: all }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')} ${n}/${all}</span>`;
-const progBar = () => st.layer && !['door', 'cross', 'boss'].includes(st.node.type) ? E.acting(st) ? steps(E.actNow(st), ACT_N, `這一稿共 ${ACT_N} 幕，現在是第 ${Math.max(1, E.actNow(st))} 幕`, '幕') : steps(st.prog, E.GOAL, `這一稿走了 ${st.prog} 步，共 ${E.GOAL} 步`, '探索') : '';
+const progBar = () => st.layer && !['door', 'cross', 'boss'].includes(st.node.type) ? E.acting(st) ? steps(E.actNow(st), E.actCount(st), `這一稿共 ${E.actCount(st)} 幕，現在是第 ${Math.max(1, E.actNow(st))} 幕`, '幕') : steps(st.prog, E.GOAL, `這一稿走了 ${st.prog} 步，共 ${E.GOAL} 步`, '探索') : '';
 // 頂欄：第幾稿、哪個故事、走了幾步
 const where = () => st.node && st.node.type === 'duel' ? TITLE : st.layer ? `<span class="at"><b>${E.draftName(st.layer)}</b><small class="wide">${st.endless ? '無限冒險' : '共五稿'}</small><span>${E.titleOf(st)}</span></span>${E.replaying(st) ? `<small class="dim">${RT.UI.tag}</small>` : ''}${progBar()}` : TITLE;
 const head = (nd, extra = '') => `<div class="meta sm dim">${st.layer ? shardBar() : ''}${mutLine()}<span class="clock" id="clock"></span></div><h2>${esc(nd.n)}</h2>${extra}`;
@@ -196,23 +196,28 @@ const slipDone = d => `<div class="tells">${d.o.map((t, i) => `<div>${i === d.cu
 let ed = { pid: -1, open: false, w: null };
 const inkLine = () => `<span class="inkline">墨滴 ${st.ink}　字囊 ${bag() || '空的'}</span>`;
 const edNow = () => (ed.pid === st.pid ? ed : (ed = { pid: st.pid, open: false, w: null }));
-const tile = w => `<b class="tile">${esc(w)}</b>`, bag = () => (st.words || []).map(tile).join('');
+const tile = w => (w === BLANK ? '<b class="tile void" role="img" aria-label="空白的字"></b>' : `<b class="tile">${esc(w)}</b>`), bag = () => [...(st.words || []), ...(st.blank ? [BLANK] : [])].map(tile).join('');
 const gaps = t => esc(t).replace(/\n\n/g, '<span class="lull"></span>'); // 段落之間留半行
 function storyView(nd) {
-  const e = W.EDITS[nd.id], v = edNow(), to = v.w && e.to[v.w], at = nd.x.indexOf(nd.edit), pre = (nd.x.slice(0, at).match(/[「『（〈《]+$/) || [''])[0], a = nd.x.slice(0, at - pre.length), b = nd.x.slice(at + nd.edit.length), dot = (b.match(/^[，。！？；：、」』）〉》…]+/) || [''])[0]; // 標點跟着詞走，不會獨自掉到下一行
+  const e = W.EDITS[nd.id], v = edNow(), to = v.w === BLANK ? v.tx && { a: v.tx } : v.w && e.to[v.w], at = nd.x.indexOf(nd.edit), pre = (nd.x.slice(0, at).match(/[「『（〈《]+$/) || [''])[0], a = nd.x.slice(0, at - pre.length), b = nd.x.slice(at + nd.edit.length), dot = (b.match(/^[，。！？；：、」』）〉》…]+/) || [''])[0]; // 標點跟着詞走，不會獨自掉到下一行
   const past = nd.past ? `<p class="past">${esc(nd.past)}</p>` : '';
   return `<p class="story">${gaps(a)}<span class="keep">${esc(pre)}<button class="wet${to ? ' new' : ''}" data-a="wet" aria-expanded="${v.open}">${esc(to ? to.a : nd.edit)}</button>${esc(dot)}</span>${gaps(b.slice(dot.length))}</p>${v.open ? editBox(nd, e, v) + atView(nd) : atView(nd) + `<small class="wetnote">紅線上的字可以改，點一下看看。${inkLine()}</small>`}${past}`;
 }
 // 異變的描寫緊貼故事正文，角色的反應全部在它下面
 const atView = nd => (nd.at ? `<p class="red at-x">${esc(nd.at)}</p>` : '');
 function editBox(nd, e, v) {
-  const ws = st.words || [], poor = st.ink < W.EDIT_INK, need = E.editNeed(st), done = v.w && nd.o.some(o => o.word === v.w);
-  const hint = !ws.length ? '字囊是空的。每翻到新的一稿，便會得到一個字。' : !ws.some(w => e.to[w]) ? '字囊裡的字，都放不進這一句。' : v.w ? '' : '選一個字，先看看句子會變成怎樣。灰色的字放不進這一句。';
-  return `<div class="edit"><b>換掉「${esc(nd.edit)}」　<small>墨滴 ${st.ink}，改一次用 ${W.EDIT_INK} 滴</small></b>${ws.length ? `<div class="tiles">${ws.map(w => `<button class="tile ${v.w === w ? 'on' : ''}" data-a="try" data-v="${w}" ${e.to[w] ? '' : 'disabled'} aria-label="${w}${e.to[w] ? '' : '，放不進這一句'}">${w}</button>`).join('')}</div>` : ''}${hint ? `<small class="dim">${hint}</small>` : ''}
-  ${v.w ? `<button class="go" data-a="${done ? 'agree' : 'rewrite'}" ${poor ? 'disabled' : ''}>${poor ? `墨滴不足，需要 ${W.EDIT_INK} 滴` : `${net.solo ? '就這樣改' : done ? '同意這樣改' : '提議這樣改'}　用去「${v.w}」`}</button>` : ''}
-  ${v.w && !net.solo && E.voters(st).length > 1 ? `<small class="dim">最少 ${need} 人同意才會改字，不夠便不會用去字和墨。</small>` : ''}<button class="q" data-a="unwet">${v.w ? '還原句子' : '收起'}</button></div>`;
+  const ws = st.words || [], poor = st.ink < W.EDIT_INK, need = E.editNeed(st), own = v.w === BLANK, done = v.w && nd.o.some(o => o.word === v.w && (!own || o.tx === v.tx)), free = st.blank && E.blankAt(nd);
+  const hint = !ws.length && !free ? '字囊是空的。每翻到新的一稿，便會得到一個字。' : v.w ? '' : free ? `選一個字，先看看句子會變成怎樣。空白的一格可以${BLANK_UI.t}。` : !ws.some(w => e.to[w]) ? '字囊裡的字，都放不進這一句。' : '選一個字，先看看句子會變成怎樣。灰色的字放不進這一句。';
+  const put = `${net.solo ? '就這樣改' : done ? '同意這樣改' : '提議這樣改'}`;
+  return `<div class="edit"><b>換掉「${esc(nd.edit)}」　<small>墨滴 ${st.ink}，改一次用 ${W.EDIT_INK} 滴</small></b>${ws.length || free ? `<div class="tiles">${ws.map(w => `<button class="tile ${v.w === w ? 'on' : ''}" data-a="try" data-v="${w}" ${e.to[w] ? '' : 'disabled'} aria-label="${w}${e.to[w] ? '' : '，放不進這一句'}">${w}</button>`).join('')}${free ? `<button class="tile void ${own ? 'on' : ''}" data-a="try" data-v="${BLANK}" aria-label="空白的字，${BLANK_UI.t}"></button>` : ''}</div>` : ''}${hint ? `<small class="dim">${hint}</small>` : ''}
+  ${own ? `<label class="own"><span class="sm">${BLANK_UI.d}</span><input id="bk" type="text" autocomplete="off" enterkeyhint="done" value="${esc(v.tx || '')}" aria-describedby="bkn"><small id="bkn" class="dim">${v.no ? esc(v.no) : leftText(v.tx)}</small></label>` : ''}
+  ${v.w ? `<button class="go" data-a="${done ? 'agree' : 'rewrite'}" ${poor ? 'disabled' : ''}>${poor ? `墨滴不足，需要 ${W.EDIT_INK} 滴` : own ? `${BLANK_UI.go}${net.solo ? '' : done ? '　同意這樣改' : '　提議這樣改'}` : `${put}　用去「${v.w}」`}</button>` : ''}
+  ${v.w && !net.solo && E.voters(st).length > 1 ? `<small class="dim">最少 ${need} 人同意才會改字，不夠便不會用去字和墨。</small>` : ''}<button class="q" data-a="unwet">${own ? BLANK_UI.back : v.w ? '還原句子' : '收起'}</button></div>`;
 }
+const leftText = t => BLANK_UI.left.replace('{數}', leftBlank(t));
 
+// 旁邊擺着一碟吃的：吃不吃各人自己決定，不算投票
+const eatView = (nd, my) => (!nd.eat ? '' : st.players.filter(p => nd.ate[p.id]).map(p => `<div class="see">${av(p, true)}<p><small class="dim">${esc(p.name)}${nd.ate[p.id].d ? `　生命 +${nd.ate[p.id].d}` : ''}</small><br>${esc(nd.ate[p.id].x)}</p></div>`).join('') + (my && !my.down && !nd.ate[my.id] ? `<div class="row"><button data-a="eat">${esc(nd.eat)}</button></div>` : ''));
 // 某個角色因為特質而留意到的事，全隊都看見
 const seepView = nd => { const p = nd.seep && st.players.find(p => p.id === nd.seep.id); return p ? `<div class="see">${av(p, true)}<p><small class="dim">來自${esc(p.name)}的世界</small><br>${esc(nd.seep.x)}</p></div>` : ''; };
 const seeView = nd => { const p = nd.see && st.players.find(p => p.id === nd.see.id); return p ? `<div class="see">${av(p, true)}<p><small class="dim">${nd.see.k === 'look' ? `旁人眼中的${esc(p.name)}` : `${esc(p.name)}${nd.see.k === 'skill' ? '' : `（${C.TRAITS[p.trait].n}）`}留意到`}</small><br>${esc(nd.see.x)}</p></div>` : ''; };
@@ -252,17 +257,17 @@ function voteView() {
       if (ids.length && !hid) { const a = E.bestActor(st, o, ids), n = ids.filter(x => x !== a.id && st.players.some(p => p.id === x)).length; sub += `，由${esc(a.name)}執行，成功率 ${E.chance(st, a, o, n)}%`; }
       const rm = o.rem && st.players.find(p => p.id === o.rem.id); if (rm) { pc = '成功率 ' + E.chance(st, rm, o, ids.filter(x => x !== rm.id).length) + '%'; sub = `<b>想起</b>　由${esc(rm.name)}親自去做，${C.STATS[o.st]}判定`; }
     }
-    if (o.word) { const n = E.voters(st).filter(p => st.votes[p.id] === i).length; sub = `<b>改字</b>　用去「${o.word}」和 ${W.EDIT_INK} 滴墨。${hid ? '' : `已有 ${n} 人同意，`}需要 ${E.editNeed(st)} 人。`; }
+    if (o.word) { const n = E.voters(st).filter(p => st.votes[p.id] === i).length; sub = `<b>改字</b>　用去${o.word === BLANK ? '空白的字' : `「${o.word}」`}和 ${W.EDIT_INK} 滴墨。${hid ? '' : `已有 ${n} 人同意，`}需要 ${E.editNeed(st)} 人。`; }
     const own = o.who && st.players.find(p => p.id === o.who); if (own) sub = `<b>${o.by === 'look' ? `因為${esc(o.bn)}` : o.by === 'skill' ? `技能「${esc(o.bn)}」` : `特質「${C.TRAITS[own.trait].n}」`}</b>　由${esc(own.name)}執行`;
     if (nd.type === 'path' && E.acting(st) && o.to) sub = `<b>${o.to === 'event' ? '往下一幕' : '先繞一段路'}</b>${o.d ? '　' + esc(o.d) : ''}`;
     if (o.past) sub = '用不着字，也用不着墨。';
     if (o.mutx) sub += '（異變帶來的選項）';
     if (o.fl === 'shard' && H.isMotif(o.m)) sub = `<b class="shl">${shIcon(o.m)}別處的做法</b>　必定得到一塊「${H.MOTIFS[o.m].n}」的碎片`;
     if (o.fl === 'carry') sub = '<b>從上一個故事帶來的做法</b>'; if (o.fl === 'take') sub = '<b>有人想託你帶一件東西</b>';
-    if (o.leap) { const n = E.voters(st).filter(p => st.votes[p.id] === i).length; sub = `<b class="shl">${E.shardsOf(st).map(shIcon).join('')}用去兩塊碎片</b>　${esc(o.d)}${net.solo ? '' : `${hid ? '' : `已有 ${n} 人同意，`}需要 ${E.editNeed(st)} 人。`}`; }
+    if (o.leap) { const n = E.voters(st).filter(p => st.votes[p.id] === i).length; sub = `<b class="shl">${E.shardsOf(st).slice(0, o.n || 2).map(shIcon).join('')}用去${o.n === 1 ? '一' : '兩'}塊碎片</b>　${esc(o.d)}${net.solo ? '' : `${hid ? '' : `已有 ${n} 人同意，`}需要 ${E.editNeed(st)} 人。`}`; }
     return `<button class="${mine === i ? 'on' : ''}" data-a="vote" data-v="${i}"><span>${nd.view && !o.word && !o.past && !o.who && !o.fl ? 'ABCDE'[i] + '　' : ''}${esc(o.word || o.past || o.who || o.leap ? o.t : mask(o.t, i))}</span><span class="pc">${pc}</span><small class="dim">${sub}</small>${hid ? '' : net.solo ? '' : `<span class="vs">${dots(ids)}</span>`}</button>`;
   }).join('');
-  return (nd.mine ? choiceBody(nd.mine) : '') + (nd.mine ? '' : head(nd)) + (nd.mine ? `<hr class="turn">${head(nd)}` : '') + lastBar(nd) + preView(nd) + goView(nd) + (nd.edit && my && Object.hasOwn(W.EDITS, nd.id) ? storyView(nd) : (nd.chose ? `<p class="dim" style="margin:10px 0 0">${nd.how ? esc(nd.how) : ''}你們選了：${esc(nd.chose)}</p>` : '') + para(nd.x) + atView(nd)) + bitsView(nd) + whisper(nd) + seeView(nd) + seepView(nd) + (nd.type === 'tempt' && nd.t.includes(net.uid) && Q.temptLine(my) ? para(Q.temptLine(my)) : '') + (nd.tip ? `<div class="note sm">${nd.tip}</div>` : '') + corBox() + w + (nd.type === 'path' && st.moved !== undefined && st.prog ? `<small class="dim">${st.moved > 0 ? `剛才前進了 ${st.moved} 步。` : st.moved < 0 ? `剛才後退了 ${-st.moved} 步。` : '剛才繞了一圈，沒有前進。'}走滿 ${E.GOAL} 步便到達這一稿的盡頭。</small>` : '') + (nd.lead && nd.o[nd.lead.i] ? `<div class="say">${av(C.HG)}<div>迴觀望向${['第一', '第二'][nd.lead.i]}扇門：「${esc(nd.lead.x)}」</div></div>` : '') + `<div class="opts">${opts}</div>` + (hot.length ? D.recallBox(E.recallsOf(my), memNow(), hot.map(([i, o]) => [i, mask(o.t, i), E.chance(st, my, { ...o, rem: 1 }, 0)]), net.solo, DX) : '') + (nd.o.some(o => o.st) ? '<button class="q sm" data-a="how">怎樣判定？</button>' : '') + (nd.o.some(o => o.leap || o.fl === 'shard') ? shHelp : '') + (hid ? '<small class="dim">匿名投票：結束前看不見各人的選擇。</small>' : waiting(st.votes, E.voters(st)));
+  return (nd.mine ? choiceBody(nd.mine) : '') + (nd.mine ? '' : head(nd)) + (nd.mine ? `<hr class="turn">${head(nd)}` : '') + lastBar(nd) + preView(nd) + (nd.fx && nd.fx.length ? `<ul class="fx">${nd.fx.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : '') + goView(nd) + (nd.edit && my && Object.hasOwn(W.EDITS, nd.id) ? storyView(nd) : (nd.chose ? `<p class="dim" style="margin:10px 0 0">${nd.how ? esc(nd.how) : ''}你們選了：${esc(nd.chose)}</p>` : '') + para(nd.x) + atView(nd)) + eatView(nd, my) + bitsView(nd) + whisper(nd) + seeView(nd) + seepView(nd) + (nd.type === 'tempt' && nd.t.includes(net.uid) && Q.temptLine(my) ? para(Q.temptLine(my)) : '') + (nd.tip ? `<div class="note sm">${nd.tip}</div>` : '') + corBox() + w + (nd.type === 'path' && st.moved !== undefined && st.prog ? `<small class="dim">${st.moved > 0 ? `剛才前進了 ${st.moved} 步。` : st.moved < 0 ? `剛才後退了 ${-st.moved} 步。` : '剛才繞了一圈，沒有前進。'}走滿 ${E.GOAL} 步便到達這一稿的盡頭。</small>` : '') + (nd.lead && nd.o[nd.lead.i] ? `<div class="say">${av(C.HG)}<div>迴觀望向${['第一', '第二'][nd.lead.i]}扇門：「${esc(nd.lead.x)}」</div></div>` : '') + `<div class="opts">${opts}</div>` + (hot.length ? D.recallBox(E.recallsOf(my), memNow(), hot.map(([i, o]) => [i, mask(o.t, i), E.chance(st, my, { ...o, rem: 1 }, 0)]), net.solo, DX) : '') + (nd.o.some(o => o.st) ? '<button class="q sm" data-a="how">怎樣判定？</button>' : '') + (nd.o.some(o => o.leap || o.fl === 'shard') ? shHelp : '') + (hid ? '<small class="dim">匿名投票：結束前看不見各人的選擇。</small>' : waiting(st.votes, E.voters(st)));
 }
 // 戰鬥過程逐項播放：記下每一項何時開始，重畫畫面也不會由頭播過
 let play = {}, playKey = '', playEnd = 0, roller = null, nextRow = null;
@@ -347,7 +352,7 @@ function editedView(d) {
   return `<p class="story">${esc(a)}<s>${esc(d.was)}</s><ins class="wet">${esc(d.a)}</ins>${esc(b)}</p><p class="dim">${esc(d.x)}</p>`;
 }
 // 翻到新的一稿時得到的字
-const gotView = nd => !nd.words ? '' : `<div class="note got">${nd.words.map(g => `<div>${tile(g.w)}<span>${esc(g.x)}</span></div>`).join('')}${st.layer === 1 ? `<p class="sm"><b>字囊</b>　隊伍共用，最多放五個字。故事裡有些詞的墨色還沒有乾，點下去，便可以用字囊裡的字把它換掉。每次用去一個字和 ${W.EDIT_INK} 滴墨，不用擲骰。</p>` : ''}</div>`;
+const gotView = nd => !nd.words ? '' : `<div class="note got">${nd.words.map(g => `<div>${tile(g.w)}<span>${esc(g.x)}</span></div>`).join('')}${st.layer === 1 ? `<p class="sm"><b>字囊</b>　隊伍共用，最多放五個字。故事裡有些詞的墨色還沒有乾，點下去，便可以用字囊裡的字把它換掉。每次用去一個字和 ${W.EDIT_INK} 滴墨，不用擲骰。${st.blank ? `空白的一格可以${BLANK_UI.t}：${BLANK_UI.d}` : ''}</p>` : ''}</div>`;
 const choiceView = () => choiceBody(st.node, true) + readyBtn('繼續');
 function choiceBody(nd, full) {
   const p = me_(), i = p && p.q.e, o = q => Q.REASONS[Q.taleOf(q).y].end.o[q.q.e], rest = st.players.filter(q => !q.ai && q !== p && q.q && q.q.e !== undefined);
@@ -422,10 +427,12 @@ function render() {
   if (view === 'room' && net && net.taken) { app.innerHTML = takenView(); return; }
   if (view === 'room' && st && st.phase !== 'lobby') {
     if (!$('.game')) app.innerHTML = `<div class="wrap"><header class="top"><div id="where"></div><span class="sm" id="net"></span><button class="q" data-a="team">技能</button><button class="q" data-a="ask">離開</button></header><div class="game"><div class="pic"><div class="bg"></div><div class="over"></div></div>${SPINE}<main class="stage"></main><aside class="side"><div id="side"></div>${chatBox()}</aside></div></div>`;
+    if (ime && st.pid === lastPid && $('#bk')) { late = true; return; } ime = false;
+    const bk = document.activeElement?.id === 'bk' ? document.activeElement.selectionStart : -1;
     const g = game(), sg = $('.stage'), pic = $('.pic'); for (const [e, x] of [[pic.children[0], g.pic], [pic.children[1], g.over]]) if (e.was !== x) { e.innerHTML = x; e.was = x; } pic.classList.toggle('cast', g.cast); $('.game').classList.toggle('fight', g.fight); $('.game').style.setProperty('--n', st.players.length); $('.game').classList.toggle('crowd', st.players.length > 2);
     const fid = document.activeElement && sg.contains(document.activeElement) ? document.activeElement.dataset : null, fk = fid && fid.a && `[data-a="${fid.a}"]${fid.v ? `[data-v="${fid.v}"]` : ''}`;
     sg.innerHTML = g.stage; $('#where').innerHTML = where(); $('#side').innerHTML = g.side;
-    if (st.pid !== lastPid) { sg.classList.remove('new'); void sg.offsetWidth; sg.classList.add('new'); if (scrollY > 120) scrollTo(0, 0); lastPid = st.pid; dice(); ink(); } else if (fk) $(`.stage ${fk}`)?.focus();
+    if (st.pid !== lastPid) { sg.classList.remove('new'); void sg.offsetWidth; sg.classList.add('new'); if (scrollY > 120) scrollTo(0, 0); lastPid = st.pid; dice(); ink(); } else if (bk >= 0 && $('#bk')) { $('#bk').focus({ preventScroll: true }); $('#bk').setSelectionRange(bk, bk); } else if (fk) $(`.stage ${fk}`)?.focus();
     if (g.fight) setTimeout(showActs, 80); clock(); netLine(); return;
   }
   const was = document.activeElement, act = was?.id, say = $('#say')?.value, key = !act && app.contains(was) && was.dataset.a ? `[data-a="${CSS.escape(was.dataset.a)}"]${was.dataset.v ? `[data-v="${CSS.escape(was.dataset.v)}"]` : ''}` : '', list = $('#look-o')?.scrollTop, box = $('#pick')?.scrollTop;
@@ -438,7 +445,7 @@ function render() {
 }
 // 墨跡由濃變淡：只在翻到這一頁或換字時播一次，別人投票時不重播
 // 手機改字：把要改的一句移到畫面中間，下面是固定在底部的字
-function seeWet() { if (innerWidth <= 820) $('.stage .wet')?.scrollIntoView({ block: 'center' }); }
+function seeWet() { if (innerWidth <= 820) $('.stage .wet')?.scrollIntoView({ block: $('#bk') ? 'start' : 'center' }); }
 function ink() { $('.stage .wet')?.classList.add('fresh'); }
 function dice() { const d = $('#die'); if (!d || shownRoll === st.pid || matchMedia('(prefers-reduced-motion:reduce)').matches) return; shownRoll = st.pid; const r = st.node.roll.r; let n = 0; const t = setInterval(() => { const e = $('#die'); if (!e || ++n > 9) { clearInterval(t); if (e) e.textContent = r; } else e.textContent = 1 + Math.floor(Math.random() * 100); }, 55); }
 function clock() { const e = $('#clock'); if (!e || !st) return; e.textContent = st.deadline ? `剩餘 ${Math.max(0, Math.ceil((st.deadline - net.now()) / 1000))} 秒` : ''; }
@@ -556,20 +563,27 @@ const act = {
   set: (v, d) => send({ type: 'settings', set: { [d.k]: +v } }), start: () => send({ type: 'start' }),
   copy: async () => { const u = `${location.origin}${location.pathname}?room=${st.code}`; try { await navigator.clipboard.writeText(u); toast('邀請連結已複製。'); } catch { toast(`房號：${st.code}`); } },
   ask: () => modal(`<h2>離開冒險？</h2><p style="margin-top:12px">${net.solo ? '進度已經保存，可以在首頁繼續。' : '你離開後，角色會由系統代行。用同一部裝置再輸入房號，便可以回來。'}</p><div class="row"><button class="go" data-a="leave">離開</button><button data-a="close">留下</button></div>`), leave: () => { modal(''); quit().catch(() => {}); },
-  wet: () => { const v = edNow(); if (v.open && !v.w) v.open = false; else v.open = true; keep(); if (v.open) seeWet(); }, try: v => { edNow().w = v; keep(); ink(); seeWet(); }, unwet: () => { ed = { pid: st.pid, open: false, w: null }; keep(); $('.wet')?.focus(); },
+  wet: () => { const v = edNow(); if (v.open && !v.w) v.open = false; else v.open = true; keep(); if (v.open) seeWet(); }, try: v => { edNow().w = v; keep(); ink(); if (v === BLANK) $('#bk')?.focus({ preventScroll: true }); seeWet(); }, unwet: () => { ed = { pid: st.pid, open: false, w: null }; keep(); $('.wet')?.focus(); },
   diary: v => { did = v || (curChar() || {}).id; if (view === 'room') act.leave(); go('diary'); }, sign: v => { const t = $('#dy-ti'), p = $('#dy-ps'), b = B.bookOf(meta, v); B.sign(meta, v, { ti: t ? t.value : b.ti, ps: p ? p.value : b.ps }); saveMeta(); keep(); toast('已儲存。'); },
   todo: v => modal(`<div class="scroll">${D.writeBox(meta, v, DX)}</div>`), old: () => modal(D.oldBox(meta, DX)), giveold: v => { B.giveOld(meta, v); saveMeta(); modal(''); did = v; go('diary'); }, writeold: v => { const i = v.lastIndexOf(':'); B.writeOld(meta, meta.chars.find(c => c.id === v.slice(0, i)), v.slice(i + 1)); saveMeta(); keep(); },
   write: v => { const [k, i, ...o] = v.split(':'); B.write(meta, k, +i, o.join(':')); saveMeta(); modal(''); keep(); }, swap: v => modal(D.swapBox(meta, v, DX)), nowrite: v => { B.write(meta, v, -1); saveMeta(); modal(''); keep(); },
   bring: v => { const c = myChar(), q = B.packOf(meta, c.id), n = B.slots(B.pages(B.bookOf(meta, c.id))), a = q.x.includes(v) ? q.x.filter(k => k !== v) : [...q.x, v].slice(-n); B.setPack(meta, c.id, { x: a }); saveMeta(); sync(true); keep(); },
   kit: v => { const c = myChar(), t = B.KITS[v]; B.setPack(meta, c.id, { k: v, v: t.of ? t.of(meta)[0] : undefined }); saveMeta(); sync(true); keep(); }, kitv: v => { const c = myChar(); B.setPack(meta, c.id, { v }); saveMeta(); sync(true); keep(); },
   mem: () => { const v = memNow(); v.open = !v.open; keep(); }, memx: v => { memNow().x = +v; keep(); }, recall: v => { const [i, x] = v.split(':'); send({ type: 'recall', i: +i, x: +x, pid: st.pid }); },
-  rewrite: () => { const w = edNow().w; if (w) send({ type: 'word', w, pid: st.pid }); }, agree: () => act.rewrite(),
+  eat: () => send({ type: 'eat', pid: st.pid }),
+  rewrite: () => { const v = edNow(), w = v.w; if (w === BLANK) { const t = E.okBlank(v.tx); if (!t) { v.no = BLANK_NO[Math.floor(Math.random() * BLANK_NO.length)]; keep(); $('#bk')?.focus(); return; } send({ type: 'word', w, tx: t, pid: st.pid }); return; } if (w) send({ type: 'word', w, pid: st.pid }); }, agree: () => act.rewrite(),
   vote: v => send({ type: 'vote', i: +v, pid: st.pid }), aim: v => { aim = { ...aim, k: v }; keep(); }, dropsk: v => send({ type: 'pick', i: swap.i, drop: v, pid: st.pid }), noswap: () => { swap = { pid: 0, i: -1 }; keep(); }, act: v => send({ type: 'act', act: v, pid: st.pid }), pick: v => { const p = me_(); if (st.node.kind === 'skill' && +v !== 9 && p && E.learnFull(p)) { swap = { pid: st.pid, i: +v }; keep(); $('#swap')?.scrollIntoView({ block: 'nearest' }); return; } send({ type: 'pick', i: +v, pid: st.pid }); }, buy: v => send({ type: 'buy', i: +v, pid: st.pid }), ready: () => send({ type: 'ready', pid: st.pid }), show: () => send({ type: 'show', pid: st.pid }), showhg: () => send({ type: 'show', who: C.HG.id, pid: st.pid }), tell: () => send({ type: 'tell', pid: st.pid }), again: () => { if (net.solo && st.born < meta.pz) { net.leave(); return solo(); } send({ type: 'again' }); }
 };
 function keep() { const y = scrollY; render(); scrollTo(0, y); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) act[b.dataset.a]?.(b.dataset.v, b.dataset); });
 document.addEventListener('toggle', e => { const d = e.target; if (d.dataset?.p) { if (d.open) openPl = d.dataset.p; else if (openPl === d.dataset.p) openPl = null; } }, true);
-document.addEventListener('input', e => { const d = e.target.dataset, v = e.target.value; if (e.target.id === 'roomcode') { typed = v; return; }
+// 親手寫字：輸入法未完成時不可改動輸入框，也不可重畫畫面，否則拼到一半的字會不見
+let ime = false, late = false;
+function inkBlank(el) { const v = edNow(), t = fitBlank(el.value); v.tx = t; v.no = ''; if (el.value !== t) el.value = t; const w = $('.stage .wet'); if (w) { w.textContent = t || st.node.edit; w.classList.toggle('new', !!t); } $('#bkn').textContent = leftText(t); }
+document.addEventListener('compositionstart', e => { if (e.target.id === 'bk') ime = true; });
+document.addEventListener('compositionend', e => { if (e.target.id !== 'bk') return; ime = false; inkBlank(e.target); if (late) { late = false; keep(); } });
+document.addEventListener('keydown', e => { if (e.target.id === 'bk' && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); act.rewrite(); } });
+document.addEventListener('input', e => { if (e.target.id === 'bk') { if (!e.isComposing && !ime) inkBlank(e.target); return; } const d = e.target.dataset, v = e.target.value; if (e.target.id === 'roomcode') { typed = v; return; }
   if (e.target.id === 'g-at' && ds) { const c = draft, at = +v; ds = { ...ds, at }; dsNew = true; S.head(ds.pics.calm, at).then(x => { if (draft === c && ds && ds.at === at) { c.img = x; $('#headav').innerHTML = av({ ...c, name: c.name || '？' }); } }).catch(() => {}); }
   if (d.q) { pick.q[d.q] = v; filterLooks(); }
   if (d.d === 'name') $('#who-n').textContent = v.trim() || '未取名';
