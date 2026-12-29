@@ -7,7 +7,7 @@ import { fitCoda } from './acts.js';
 import { clean, fitTale, WORLDS, REASONS } from './tales.js';
 import { fitBooks, fitTodo, fitPacks, oldPages, joinBooks } from './book.js';
 const KEY = 'slop.meta';
-const blank = () => ({ chars: [], cur: null, notes: [], ends: [], runs: 0, wins: 0, hg: 0, best: 0, items: [], keeps: [], opened: [], ops: [], edits: {}, gone: [], plot: {}, nx: 0, coda: {}, books: {}, todo: [], kit: {}, old: 0, oldT: 0, oldTo: '' });
+const blank = () => ({ chars: [], cur: null, notes: [], ends: [], runs: 0, wins: 0, hg: 0, best: 0, items: [], keeps: [], opened: [], ops: [], edits: {}, gone: [], plot: {}, nx: 0, coda: {}, books: {}, todo: [], kit: {}, old: 0, oldT: 0, oldTo: '', team: 3 });
 const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}), own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
 // 這個版本不認識的選項（由較新版本的頁面存下）：暫時用預設值顯示，原值收在 later，等認識的版本讀到時還原
 const PICKS = { trait: [k => PLAYABLE.includes(k), 'scribe'], persona: [k => own(PERSONAS, k), 'calm'], skill: [k => STARTERS.includes(k), 'read'], w: [k => own(WORLDS, k), 'own'], y: [k => own(REASONS, k), 'stray'] };

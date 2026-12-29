@@ -9,7 +9,7 @@ import * as Up from './update.js';
 import * as Q from './tales.js';
 import * as W from './words.js';
 import * as H from './shards.js';
-import { P, CH, MATE, fitPlot, PLOT_KEYS } from './plot.js';
+import { P, CH, CH_N, MATE, fitPlot, PLOT_KEYS, REP_KEEP } from './plot.js';
 import * as B from './book.js';
 import * as D from './diary.js';
 import { ACT_N } from './acts.js';
@@ -109,10 +109,11 @@ function editor() {
 }
 let tab = 'ends', did = null; // did：正在看誰的行記
 // 收藏裡的散頁和與迴觀經過的事。重看不會改變進度
-const LAST_KEEP = { id: 'p:end', n: P.DUEL.end.k, d: P.DUEL.end.d, how: '單人冒險中的某一個結局。' };
-const sheetHas = id => (id === 's' || id === 'f' ? fitPlot(meta.plot).sv > 0 : id[0] === 'c' ? fitPlot(meta.plot).o : fitPlot(meta.plot).pg) > +id.slice(1);
+const LAST_KEEP = { id: 'p:end', n: P.DUEL.end.k, d: P.DUEL.end.d, how: '單人冒險中的某一個結局。' }, REP_LAST = { id: REP_KEEP, n: P.REPORT.k, d: P.REPORT.d };
+const sheetHas = id => id === 'r' ? !!fitPlot(meta.plot).rp : (id === 's' || id === 'f' ? fitPlot(meta.plot).sv > 0 : id[0] === 'c' ? fitPlot(meta.plot).o : fitPlot(meta.plot).pg) > +id.slice(1);
 function sheet(id) {
   const i = +id.slice(1), c = curChar(), n = x => esc(x.replaceAll('{名字}', c ? c.name : '你').replaceAll('{來處}', () => (c ? Q.homeOf(c) : '')));
+  if (id === 'r') return `<details><summary><b>${P.REPORT.n}</b></summary><p>${n(P.REPORT.x)}</p><p>${n(P.REPORT.end)}</p><p>${n(P.REPORT.gift)}</p><p class="marg">${n(P.REPORT.note)}</p></details>`;
   if (id === 'f') return `<details><summary><b>${P.FULL.n}</b></summary><p>${n(P.FULL.x)}</p></details>`; if (id === 's') return `<details><summary><b>${P.SEE.n}</b></summary><p>${n(P.SEE.x)}</p><p>${n(P.SEE.end)}</p><p class="marg">${n(P.SEE.note)}</p></details>`;
   if (id[0] === 'p') { const p = P.PAGES[i]; return `<details><summary><b>${p.n}</b></summary><p>${n(p.t)}</p><p>${n(p.h)}</p>${p.a ? `<p class="marg">${n(p.a)}</p>` : ''}</details>`; }
   const x = CH[i], m = fitPlot(meta.plot); return `<details><summary><b>${x.n}</b></summary><p>${n(x.x)}</p>${m.e > i ? `<p>${n(x.end)}</p>` : `<p class="dim">約好的事「${x.task.n}」還未做完。${x.task.d}</p>`}${m.nt > i ? `<p class="marg">${n(x.note)}</p>` : ''}</details>`;
@@ -120,8 +121,8 @@ function sheet(id) {
 function book() {
   const E1 = { 無結局: '一路把故事修好的人，會走到同一扇門前。', 圓滿: '一路把故事修好的人，會走到同一扇門前。', 此處無誤: '一路改寫故事的人，遲早會被發現。', 紅筆易主: '一路改寫故事的人，遲早會被發現。', [P.DUEL.end.n]: '單人冒險中，做完約好的事，再走到第五稿的盡頭。' }, has = id => meta.items.includes(id);
   const item = (id, x, how) => `<li>${has(id) ? `<b>${x.n}</b>　<span class="dim">${x.d}</span><br><em>${x.x}</em>` : `<span class="dim">▢▢▢▢　${how}</span>`}</li>`;
-  const T = { ends: ['結局', Object.keys(E1), e => meta.ends.includes(e), e => `<li>${meta.ends.includes(e) ? `<b>${e}</b>` : `<span class="dim">▢▢▢▢　${E1[e]}</span>`}</li>`], keeps: ['紀念品', [...Q.KEEPS, ...H.ERRAND_KEEPS, LAST_KEEP], k => meta.keeps.includes(k.id), k => `<li>${meta.keeps.includes(k.id) ? `<b>${k.n}</b><br><em>${k.d}</em>` : `<span class="dim">▢▢▢▢　${k.how}</span>`}</li>`], notes: ['頁邊註', C.NOTES.map((_, i) => i), i => meta.notes.includes(i), i => `<li>${meta.notes.includes(i) ? C.NOTES[i] : '<span class="dim">▢▢▢▢　翻到新的一稿時，依次出現。'+(C.NOTES_SOLO.includes(i)?'只在單人冒險中出現。':'')+'</span>'}</li>`],
-    sheets: ['散頁', [...CH.map((_, i) => 'c' + i), ...P.PAGES.map((_, i) => 'p' + i), 's', 'f'], sheetHas, id => `<li>${sheetHas(id) ? sheet(id) : `<span class="dim">▢▢▢▢　${id === 's' || id === 'f' ? '讀完全部散頁之後。' : id[0] === 'c' ? '單人冒險中，與迴觀同行便會遇到。' : '單人冒險中，在路上拾到。'}</span>`}</li>`],
+  const T = { ends: ['結局', Object.keys(E1), e => meta.ends.includes(e), e => `<li>${meta.ends.includes(e) ? `<b>${e}</b>` : `<span class="dim">▢▢▢▢　${E1[e]}</span>`}</li>`], keeps: ['紀念品', [...Q.KEEPS, ...H.ERRAND_KEEPS, LAST_KEEP, ...(meta.keeps.includes(REP_KEEP) ? [REP_LAST] : [])], k => meta.keeps.includes(k.id), k => `<li>${meta.keeps.includes(k.id) ? `<b>${k.n}</b><br><em>${k.d}</em>` : `<span class="dim">▢▢▢▢　${k.how}</span>`}</li>`], notes: ['頁邊註', C.NOTES.map((_, i) => i), i => meta.notes.includes(i), i => `<li>${meta.notes.includes(i) ? C.NOTES[i] : '<span class="dim">▢▢▢▢　翻到新的一稿時，依次出現。'+(C.NOTES_SOLO.includes(i)?'只在單人冒險中出現。':'')+'</span>'}</li>`],
+    sheets: ['散頁', [...CH.map((_, i) => 'c' + i).filter((k, i) => i < CH_N || sheetHas(k)), ...P.PAGES.map((_, i) => 'p' + i), 's', 'f', ...(sheetHas('r') ? ['r'] : [])], sheetHas, id => `<li>${sheetHas(id) ? sheet(id) : `<span class="dim">▢▢▢▢　${id === 's' || id === 'f' ? '讀完全部散頁之後。' : id[0] === 'c' ? '單人冒險中，與迴觀同行便會遇到。' : '單人冒險中，在路上拾到。'}</span>`}</li>`],
     relics: ['異物', Object.keys(C.RELICS).filter(id => !C.RELICS[id].own), has, id => item(id, C.RELICS[id], '事件、攤檔或裂縫中取得。')], ...Object.fromEntries(Object.entries(C.SLOTS).map(([k, n]) => [k, [n, Object.keys(C.EQUIP).filter(id => C.EQUIP[id].k === k && !C.EQUIP[id].own), has, id => item(id, C.EQUIP[id].sk ? { ...C.EQUIP[id], d: `${C.EQUIP[id].d}。技能「${C.SKILLS[C.EQUIP[id].sk].n}」：${C.SKILLS[C.EQUIP[id].sk].d}` } : C.EQUIP[id], '戰勝敵人、事件或攤檔中取得，使用過便會記下。')]])) };
   const c = T[tab];
   return `<div class="wrap"><header class="top"><b>收藏</b><button class="q" data-a="home">返回</button></header><p style="margin-top:16px">冒險 ${meta.runs} 次，寫下結局 ${meta.wins} 次。${meta.best > 5 ? `無限冒險最遠到${E.draftName(meta.best)}。` : ''}</p><div class="chips">${Object.entries(T).map(([k, x]) => `<button class="${tab === k ? 'on' : ''}" data-a="tab" data-v="${k}">${x[0]} ${x[1].filter(x[2]).length}/${x[1].length}</button>`).join('')}</div><ul class="fx">${c[1].map(c[3]).join('')}</ul></div>`;
@@ -134,10 +135,10 @@ function lobby() {
   return `<div class="wrap"><header class="top"><b>${net.solo ? '單人冒險' : '房間'}</b><button class="q" data-a="leave">離開</button></header><div class="cols">
   <section>${net.solo ? '<h3>出發的人</h3>' : `<h3>房號</h3><div class="row"><span class="code">${esc(s.code)}</span><button data-a="copy">複製邀請連結</button></div>`}
   ${s.players.map(p => `<div class="row pl">${av(p)}<div><b>${esc(p.name)}</b>${p.id === s.host && !net.solo ? '（房主）' : ''}${p.bk && p.bk.ti ? `　《${esc(p.bk.ti)}》` : ''}<br><small class="dim">${C.TRAITS[p.trait].n}：${C.TRAITS[p.trait].d}</small>${lookText(p) ? `<div class="sm">${esc(lookText(p))}</div>` : ''}${p.bio ? `<div class="sm bio">${esc(p.bio)}</div>` : ''}</div></div>`).join('')}
-  ${E.companions(s).map(c => `<div class="row pl">${av(c)}<div><b>${c.name}</b>${net.solo ? '' : '（同行，不佔名額）'}<br><small class="dim">${c.intro}</small></div></div>`).join('')}${E.canMate(s) ? `<label class="ck"><input type="checkbox" id="o-m" data-set="mate" ${E.mateOn(s) ? 'checked' : ''}>${MATE.name}同行</label>` : ''}
+  ${E.companions(s).map(c => `<div class="row pl">${av(c)}<div><b>${c.name}</b>${net.solo ? '' : '（同行，不佔名額）'}<br><small class="dim">${c.intro}</small></div></div>`).join('')}${E.canPick(s) ? (fitPlot(meta.plot).cz ? '' : P.CHOOSE.split('\n\n').map(x => para(x)).join('')) + `<label class="ck"><input type="checkbox" id="o-h" data-set="hg" ${E.guideOn(s) ? 'checked' : ''}>${C.HG.name}同行</label><label class="ck"><input type="checkbox" id="o-m" data-set="mate" ${E.mateOn(s) ? 'checked' : ''}>${MATE.name}同行</label>` : ''}
   ${net.solo ? '' : `<small class="dim">${s.players.length}/${E.PARTY_MAX} 人。人齊後由房主開始。</small>${isHost ? `<br><small class="${net.oldRules ? 'red' : 'dim'}">${net.oldRules ? '資料庫規則仍是舊版：隊友看不到立繪，房間也沒有保護。' : '資料庫規則已生效：隊友看得到立繪，外人不能改寫這個房間。'}</small>` : ''}`}</section>
   <section>${mine ? D.packView(meta, mine, s.players.filter(p => p.id !== net.uid), openPl === 'pack', DX) : ''}<h3>難度</h3><div class="chips">${Object.entries(E.DIFFS).map(([k, d]) => `<button ${dis} class="${S.diff == k ? 'on' : ''}" data-a="set" data-k="diff" data-v="${k}">${d.n}</button>`).join('')}</div><p style="margin-top:10px">${E.DIFFS[S.diff].d}</p>
-  ${net.solo ? '' : `<label class="ck"><input type="checkbox" id="o-g" ${dis} data-set="guide" ${S.guide ? 'checked' : ''}>迴觀同行（不佔 4 人名額）</label>`}${E.canMate(s) ? '' : `<label class="ck"><input type="checkbox" id="o-t" ${dis} data-set="tutorial" ${S.tutorial ? 'checked' : ''}>先走一遍教學</label>`}<label class="ck"><input type="checkbox" id="o-i" ${dis} data-set="intro" ${S.intro !== false ? 'checked' : ''}>播放各人走進故事前的開場</label>
+  ${net.solo ? '' : `<label class="ck"><input type="checkbox" id="o-g" ${dis} data-set="guide" ${S.guide ? 'checked' : ''}>迴觀同行（不佔 4 人名額）</label>`}<label class="ck"><input type="checkbox" id="o-t" ${dis} data-set="tutorial" ${S.tutorial ? 'checked' : ''}>先走一遍教學</label><label class="ck"><input type="checkbox" id="o-i" ${dis} data-set="intro" ${S.intro !== false ? 'checked' : ''}>播放各人走進故事前的開場</label>
   ${net.solo ? '' : `<h3 style="margin-top:12px">每次選擇的時限</h3><div class="chips">${[30, 60, 90, 0].map(t => `<button ${dis} class="${S.timer === t ? 'on' : ''}" data-a="set" data-k="timer" data-v="${t}">${t ? t + ' 秒' : '不限時'}</button>`).join('')}</div>`}</section></div>
   <div class="row" style="margin-top:24px">${isHost ? '<button class="go" data-a="start">翻開第一頁</button>' : '<p>等待房主開始。</p>'}</div>${net.solo ? '' : `<div style="max-width:560px;margin-top:20px">${chatBox()}</div>`}</div>`;
 }
@@ -203,9 +204,9 @@ const seeView = nd => { const p = nd.see && st.players.find(p => p.id === nd.see
 // 單人劇情附在各個場面上的段落：收尾、散頁、頁邊字、路上的話、交託的事
 const bitsView = nd => (nd.bits || []).map(b => {
   if (b.k === 'page') { const p = P.PAGES[b.i], n = x => x.replaceAll('{名字}', me_().name); return `<div class="sheet"><small>路上拾到一張散頁</small><b>${esc(p.n)}</b><p>${esc(n(p.t))}</p></div>${para(n(p.h))}${p.a ? `<p class="marg">${esc(n(p.a))}</p>` : ''}`; }
-  if (b.k === 'task') { const k = CH[b.i].task; return `<div class="note"><b>和迴觀約好的事：${esc(k.n)}</b><br>${esc(k.d)}</div>`; }
+  if (b.k === 'task') { const k = CH[b.i].task; return `<div class="note"><b>${b.i < CH_N ? '和迴觀約好的事' : '約好的事'}：${esc(k.n)}</b><br>${esc(k.d)}</div>`; }
   return b.k === 'admin' ? `<p class="marg">${esc(b.x)}</p>` : para(b.x);
-}).join('') + (net.solo && E.canTell(st) ? '<div class="row"><button data-a="tell">說說出門之前的事</button></div>' : '');
+}).join('') + (net.solo && E.canTell(st) ? '<div class="row"><button data-a="tell">${esc(CH[E.doing(st)].task.label || `說說出門之前的事`)}</button></div>' : '');
 const goView = nd => (nd.go ? nd.go.split('\n\n').map(x => para(x)).join('') : '');
 const preView = nd => (nd.pre ? `<p style="margin-top:14px" class="dim">${esc(nd.pre)}</p>` : '');
 // 最後一幕：上面是她剩下的格子，下面是自己的格子，中間只有對話
@@ -457,7 +458,7 @@ function sync(force) {
 let want = null;
 function needChar(t, f) { if (curChar()) return true; want = { t, f }; edit(newChar()); return false; }
 function reset() { joined = false; st = null; lastPid = -1; chat = []; openPl = null; app.innerHTML = ''; }
-function solo(resume) { resume = E.withPlot(resume, meta.plot); if (resume) for (const p of resume.players) if (p.id === 'me') p.known = E.fitNotes(meta.notes); reset(); view = 'room'; net = soloNet(onState, resume, !meta.runs, resume ? true : unseen()); const c = curChar(); if (!resume) net.dispatch({ type: 'join', char: { ...charFor(c), pl: meta.plot } }); render(); }
+function solo(resume) { resume = E.withPlot(resume, meta.plot); if (resume) for (const p of resume.players) if (p.id === 'me') p.known = E.fitNotes(meta.notes); reset(); view = 'room'; net = soloNet(onState, resume, !meta.runs, resume ? true : unseen()); const c = curChar(); if (!resume) { net.dispatch({ type: 'join', char: { ...charFor(c), pl: meta.plot } }); if (fitPlot(meta.plot).rp && meta.team !== 3) net.dispatch({ type: 'settings', set: { hg: !!(meta.team & 1), mate: !!(meta.team & 2) } }); } render(); }
 async function enter(code) {
   reset(); view = 'room'; render(); const c = curChar();
   try {
@@ -534,7 +535,7 @@ document.addEventListener('input', e => { const d = e.target.dataset, v = e.targ
   if (d.fact) draft.facts[+d.fact] = v;
   if (d.d) draft[d.d] = v; if (d.t) draft.tale[d.t] = v; if (d.l) { const a = draft.lines[d.l] || (draft.lines[d.l] = ['']); a[+d.i] = v; }
   if (d.s) { chose('stats'); const room = left() + draft.stats[d.s], x = Math.min(+v, Math.floor(room / 5) * 5); draft.stats[d.s] = x; e.target.value = x; $(`#v-${d.s}`).textContent = x; $('#left').textContent = `還有 ${left()} 點`; $('#pd').textContent = presetText(draft); document.querySelectorAll('[data-a=preset]').forEach((b, i) => b.classList.toggle('on', same(draft, E.PRESETS[i]))); for (const k of K) { $(`#m-${k}`).disabled = draft.stats[k] <= E.STAT_MIN; $(`#p-${k}`).disabled = draft.stats[k] >= E.STAT_MAX || left() < 5; } } });
-document.addEventListener('change', e => { const t = e.target; if (t.dataset.set) send({ type: 'settings', set: { [t.dataset.set]: t.checked } });
+document.addEventListener('change', e => { const t = e.target; if (t.dataset.set) { if (['hg', 'mate'].includes(t.dataset.set)) { const b = t.dataset.set === 'hg' ? 1 : 2; meta.team = t.checked ? meta.team | b : meta.team & ~b; saveMeta(); } } if (t.dataset.set) send({ type: 'settings', set: { [t.dataset.set]: t.checked } });
   if (t.id === 'g-edge') { ds = { ...ds, edge: t.checked }; dsNew = true; keep(); }
   if (t.dataset.g && t.files[0]) { const k = t.dataset.g, d = draft; toast('正在處理圖片……'); S.pack(t.files[0]).then(async p => { if (view !== 'edit' || draft !== d || (k !== 'calm' && !ds)) return; ds = ds ? { ...ds, pics: { ...ds.pics, [k]: p } } : { pics: { [k]: p }, edge: true, at: 0 }; dsNew = true; dsMood = k; if (k === 'calm') { ds.at = S.headAt(p); d.img = await S.head(p, ds.at); } toast(''); keep(); }).catch(() => toast('這個檔案打不開，或者整張都是透明的，請換一張圖片。')); }
   if (t.id === 'c-img' && t.files[0]) { const u = URL.createObjectURL(t.files[0]), im = new Image(); im.onload = () => { const c = document.createElement('canvas'), n = 256, k = Math.min(im.width, im.height); c.width = c.height = n; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, n, n); x.drawImage(im, (im.width - k) / 2, 0, k, k, 0, 0, n, n); let q = 0.86; do { draft.img = c.toDataURL('image/jpeg', q); q -= 0.1; } while (draft.img.length > 30000 && q > 0.1); URL.revokeObjectURL(u); keep(); }; im.onerror = () => toast('這個檔案打不開，請換一張圖片。'); im.src = u; } });
