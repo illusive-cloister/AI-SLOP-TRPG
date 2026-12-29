@@ -423,12 +423,15 @@ function enterLayer(s, o, now) {
   const words = got.filter(Boolean).map(w => ({ w, x: fresh(s, 'got', GOT).replace('{字}', w) }));
   const more = arrival(s, o); showLayer(s, out, now, words, { ...more, ...back, ...seepLayer(s, more.pass || more.toting || back.back) });
 }
-export const layerName = s => `異變的故事${s.cors.length ? '（侵蝕）' : ''}`;
+// 這一稿的標題：（異變）的（故事名稱）。t 是讀來不通順的名稱在標題中的寫法，日後新增異變或故事時留意
+const TITLE_MUT = { paper: '紙造' }, TITLE_STORY = { bird: '填海記', perseus: '不可直視之物' };
+export const titleFor = (mut, story) => `${TITLE_MUT[mut] || MUTS[mut].n}的${TITLE_STORY[story] || STORIES[story].n}`;
+export const titleOf = s => (MUTS[s.mut] && STORIES[s.story] ? titleFor(s.mut, s.story) : '');
 function showLayer(s, out, now, words = [], more = {}) {
   const st = STORIES[s.story], note = nextNote(s);
   if (note != null) s.notes.push(note);
   s.next = { go: 'event' };
-  log(s, `${layerName(s)}：${st.n}`, `異變「${MUTS[s.mut].n}」${s.cors.length ? '，侵蝕「' + s.cors.map(c => CORS[c].n).join('」「') + '」' : ''}`);
+  log(s, titleOf(s), `異變「${MUTS[s.mut].n}」${s.cors.length ? '，侵蝕「' + s.cors.map(c => CORS[c].n).join('」「') + '」' : ''}`);
   // 第一層的線索：編號放在狀態裡，畫面只讓本人看見自己的一段
   let clue = null;
   if (s.layer === 1) for (const p of s.players) if (!p.ai && !(p.q && p.q.c !== undefined)) { p.q = { ...p.q, c: int(s, REASONS[taleOf(p).y].clue.length) }; (clue = clue || {})[p.id] = p.q.c; }
@@ -598,6 +601,25 @@ function useSkill(s, p, id) {
   if (nd.boss && !nd.half && nd.hp > 0 && nd.hp <= nd.mhp / 2) { nd.half = true; feed(s, { turn: e.p2 }); }
 }
 function dripNote(s) { if (s.dripT) { feed(s, { turn: s.dripT }); delete s.dripT; } }
+// 戰鬥中正在生效的效果：w 誰（foe 敵人、all 全隊，其餘是角色編號）、n 名稱、d 內容、t 還剩多久。只列會改變數字或結果的，裝備和出身的固定加成不列
+export function effectsOf(s) {
+  const nd = s.node, e = nd.boss ? BOSSES[nd.id] : ENEMIES[nd.id], out = [], add = (w, n, d, t) => out.push({ w, n, d, t }), ONE = '直至敵人出手', ALL = '整場戰鬥';
+  if (nd.expose) add('foe', '破綻', `受到的傷害 +${nd.expose}`, ALL);
+  if (nd.known) add('foe', '弱點已知', `受到${STATS[e.weak]}招式的傷害 +2`, ALL);
+  if (nd.soften) add('foe', '攻擊減弱', `下一招 −${nd.soften}`, ONE);
+  if (nd.slow) add('foe', '遲緩', `速度 −${nd.slow}`, nd.slowed ? '下回合起，整場戰鬥' : ALL);
+  if (nd.boss && nd.half) add('foe', '生命過半已失', '單體攻擊 +1', ALL);
+  if (nd.id !== 'typo' && nd.round > 6) add('foe', '久戰', `攻擊 +${Math.floor((nd.round - 5) / 2)}`, '每兩回合再 +1');
+  if (nd.guard) add('all', '防護', `受到的傷害 −${nd.guard}`, ONE);
+  if (nd.whisper) add('all', '低語', `成功率 +${nd.whisper * (5 + relicSum(s, 'assist'))}`, ONE);
+  for (const p of standing(s)) {
+    if (nd.dodge.includes(p.id)) add(p.id, '閃避', '躲開敵人的下一招', ONE);
+    if (p.id === HG.id && nd.ph) add(p.id, '虛身同調', `受到和造成的傷害 −${nd.ph}`, ALL);
+    if (p.trait === 'reader' && p.fresh) add(p.id, TRAITS.reader.n, '成功率 +20', '下一次判定');
+    if (p.trait === 'grave' && (p.hp <= maxHp(s, p) / 2 || p.self <= maxSelf(s, p) / 2)) add(p.id, TRAITS.grave.n, '成功率 +10', '生命或自我不過半時');
+  }
+  return out;
+}
 // 敵人這一擊會被擋下多少、餘下多少。畫面的預告也用這一條
 export function foeHit(s) { const nd = s.node, cut = nd.guard + nd.soften + relicSum(s, 'soft'); return { cut, base: Math.max(nd.atk.all || nd.id === 'typo' ? 0 : 1, nd.atk.d - cut) }; }
 function foeAct(s) {
