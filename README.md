@@ -13,6 +13,8 @@
 - `test/store.mjs`、`test/rooms.mjs`（要先啟動模擬器）：壞資料、兩個分頁、新舊版本同房與惡意內容。
 - `test/weapon.mjs`：武器與赤手空拳。
 - `src/words.js`：改字。可以改的詞、接受的字、結果和效果。每個事件都要有三個字的改法。`node test/words.mjs` 和 `node test/words-net.mjs`（要先啟動模擬器）驗證平手、逾時、斷線都不會自動用去字和墨。
+- `src/purse.js`：墨滴的分配、付款和湊墨（多人各人一份，單人一份）。`src/gift.js`、`src/share.js`：轉贈的畫面和文字。`src/nodes.js`：三個故事專屬地點的文字。`src/alone.js`：把多人說法換成單人說法，`node test/alone.mjs` 會檢查有沒有漏網。
+- `node test/v44.mjs`、`node test/v44-net.mjs`（要先啟動模擬器）驗證每次動作前後墨滴總數一致，以及斷線、離房和同時付款。
 - `test/tabs.mjs`（要先啟動模擬器，並建置單人版）：同一帳號雙開、兩部裝置同時存檔。
 - `src/wrap.js`：中文換行，自動套用到所有畫面，寫文字時不用理會。`node test/wrap.mjs` 檢查全部文字；`node test/lines.mjs`（先建置單人版）用三種闊度走遍各畫面，並在每個輸入欄試惡意內容。
 - `src/looks.js`：外貌的欄位、選項，以及旁人提到外貌的句子。存檔存的是選項文字，欄位編號不可改（日後紙娃娃也用它）。

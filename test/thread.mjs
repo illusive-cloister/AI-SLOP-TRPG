@@ -18,7 +18,7 @@ function run(s, o = {}) {
       if (nd.mt) { g.ev.push(nd.id); g.L[nd.id] = s.layer; if (nd.o.some(x => x.who)) g.ways++; } if (nd.sheet && (nd.note != null || !sheetText(nd.sheet))) g.bad.push('單據和頁邊註重疊'); for (const x of [nd.pre, nd.mt && nd.x, ...(nd.bits || []).map(b => b.x)]) if (x && BAD.test(x)) g.bad.push(x); if (o.each) { const t = o.each(s, g); if (t) { s = t; continue; } } }
     for (const p of s.players) { if (s.phase !== 'combat') p.down = false; if (p.down) continue; p.hp = Math.max(p.hp, 9); p.self = Math.max(p.self, 9); }
     const p = s.phase === 'combat' ? E.awaited(s).find(p => !s.acts[p.id]) : E.humans(s).find(p => (s.phase === 'vote' ? s.votes[p.id] === undefined && !(nd.type === 'slip' && !E.voters(s).includes(p)) : s.ready[p.id] === undefined)); let a;
-    const w = nd.edit && Object.keys(EDITS[nd.id].to).find(w => E.canEdit(s, w));
+    const w = nd.edit && Object.keys(EDITS[nd.id].to).find(w => E.canEdit(s, w, p));
     if (s.phase === 'vote' && w && !nd.o.some(x => x.word) && R(2)) a = { type: 'word', w };
     else if (s.phase === 'vote') { const e = nd.o.findIndex(x => x.word), can = nd.o.map((_, i) => i).filter(i => !nd.o[i].quit && !nd.o[i].leap && !nd.o[i].word); a = { type: 'vote', i: e >= 0 ? e : Object.values(s.votes)[0] ?? any(can) }; }
     else a = s.phase === 'combat' ? { type: 'act', act: p.down ? 'whisper' : 'hit' } : s.phase === 'pick' ? { type: 'pick', i: 0, drop: (p.learn || [])[0] } : { type: 'ready' };

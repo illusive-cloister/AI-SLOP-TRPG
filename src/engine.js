@@ -18,12 +18,16 @@ import { deed, fitKit, fitCarry, fitRec, fillRec, recTitle, recStory, RECALL, RE
 import { RECALL as RECALL_X, HG_READ } from './book-text.js';
 import { KNOWS, KNOWS_MORE, KNOWN_DOOR } from './trace-text.js';
 import { INTRO } from './feel.js';
+import { inkOf, inkHere, storyInk, flow, own as ownInk, pay as payInk, lacks, putIn, refund, hasBlank, split, share, OLD_WORTH } from './purse.js';
+import { GIVE_INK, GIVE_GEAR, SWAP_GEAR, REFUSE_GEAR, POOL_OK, POOL_NO, OLD_INK } from './share.js';
+import { NODES } from './nodes.js';
 import { M, MT_EVENTS, REPAIR, ROOM, DESK, fitMt, count } from './multi.js';
 import { P, CH, CH_N, chId, fitPlot, maxPlot, MATE, SEE_ID, REP_ID, REP_KEEP } from './plot.js';
 import { T as RE, fitRe, joinRe, activeRe, copyOf } from './replay.js';
 
-export const VER = 25; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
-const VER_ACTS = 17, VER_GAP = 25; // 由這兩版起：改好的故事依次出現；故事長短不一、自己的事改在兩稿之間
+export const VER = 26; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
+export { inkOf, inkSum, hasBlank } from './purse.js';
+const VER_ACTS = 17, VER_GAP = 25, VER_PURSE = 26; // 由這三版起：改好的故事依次出現；故事長短不一、自己的事改在兩稿之間；多人各有一份墨
 export const LAYERS = 5, GOAL = 5; // GOAL：走完一稿需要的探索步數
 export const STAT_MIN = 15, STAT_MAX = 60, STAT_SUM = 200, STAT_CAP = 90;
 export const DIFFS = {
@@ -51,7 +55,18 @@ const DIGIT = '零一二三四五六七八九';
 export const draftName = n => `第${n > 99 || n < 1 ? n : (n > 19 ? DIGIT[Math.floor(n / 10)] : '') + (n > 9 ? '十' : '') + (n % 10 ? DIGIT[n % 10] : '')}稿`;
 export const hasRelic = (s, id) => s.relics.includes(id);
 const relicSum = (s, k) => s.relics.reduce((n, id) => n + (RELICS[id][k] || 0), 0);
-const gear = p => Object.keys(SLOTS).map(k => p[k]).filter(Boolean).map(id => EQUIP[id]);
+// 加工過的裝備：每項能力再加 5；生命、自我、速度各加原來的一半；只加傷害的，傷害再加 1；只擋傷害的，相應的上限加 2。p.fg 是這個人身上加工過的裝備
+const WORDY = [['mhp', '生命上限'], ['mself', '自我上限'], ['spd', '速度'], ['dmg', '戰鬥傷害']], sign = n => (n < 0 ? '−' + -n : '+' + n);
+const FORGED = Object.fromEntries(Object.entries(EQUIP).map(([id, e]) => {
+  const g = { ...e, st: { ...e.st }, fg: true }; let hit = 0; for (const k of KEYS) if (g.st[k] > 0) { g.st[k] += 5; hit = 1; }
+  for (const k of ['mhp', 'mself', 'spd']) if (g[k] > 0) { g[k] += Math.max(1, Math.floor(e[k] / 2)); hit = 1; }
+  if (!hit && g.dmg) { g.dmg++; hit = 1; } if (!hit) g[g.sarm ? 'mself' : 'mhp'] = (g[g.sarm ? 'mself' : 'mhp'] || 0) + 2;
+  g.d = [...(g.arm ? [`每次受到的生命傷害 −${g.arm}`] : []), ...(g.sarm ? [`每次受到的自我傷害 −${g.sarm}`] : []), ...KEYS.filter(k => g.st[k]).map(k => `${STATS[k]} ${sign(g.st[k])}`), ...WORDY.filter(([k]) => g[k]).map(([k, n]) => `${n} ${sign(g[k])}`)].join('，'); return [id, g];
+}));
+export const forgedOf = id => FORGED[id];
+export const isForged = (p, id) => (p.fg || []).includes(id);
+export const gearIn = (p, k) => (p[k] ? (isForged(p, p[k]) ? FORGED : EQUIP)[p[k]] : null);
+const gear = p => Object.keys(SLOTS).map(k => gearIn(p, k)).filter(Boolean);
 const gearSum = (p, k) => gear(p).reduce((n, g) => n + (g[k] || 0), 0);
 export const standing = s => s.players.filter(p => !p.down && !p.out); // out：迴觀退出了這一場戰鬥
 const guide = s => s.players.find(p => p.trait === 'navi' && !p.down && !p.out); // 領航員在場
@@ -199,7 +214,7 @@ function fits(p, cond) {
   return null;
 }
 export function waysOf(s, id, ps = cast(s)) {
-  const out = [], pay = w => s.ink + Math.min(0, w.okf.ink || 0) >= 0;
+  const out = [], pay = w => inkHere(s) + Math.min(0, w.okf.ink || 0) >= 0;
   for (const p of ps) { const o = (WAY[id] || {})[p.trait]; if (o && pay(o)) out.push({ p, w: { ...o, see: SEE[id][p.trait] }, k: 'trait', n: TRAITS[p.trait].n }); for (const w of WAYS[id] || ERRAND_WAY[id] || []) { const f = pay(w) && fits(p, w.c); if (f) out.push({ p, w, ...f }); } }
   return out;
 }
@@ -228,7 +243,9 @@ function personView(s, node) {
 }
 const seen = (s, node, at, odds = 1) => { if (odds < 1 && rnd(s) >= odds) return node; const x = lookLine(s, at); if (x) node.see = x; return node; };
 // 改字的條件：過半數在線的真人同意。平手、逾時或有人離線都不會自動用去字和墨
-export const canEdit = (s, w) => (w === BLANK ? !!s.blank : (s.words || []).includes(w)) && s.ink >= EDIT_INK;
+// 多人時由提出的人付墨，所以要看那個人（p）有沒有；結算時已經付不起或不在場，那一項便作廢
+export const canEdit = (s, w, p) => (w === BLANK ? hasBlank(s, p) : (s.words || []).includes(w)) && inkOf(s, p) >= EDIT_INK;
+const payer = (s, o) => (s.purse ? s.players.find(p => p.id === o.pid) : null), goodEdit = (s, o) => { const p = payer(s, o); return (!s.purse || (!!p && !p.away)) && canEdit(s, o.word, p); };
 export const editNeed = s => Math.floor(voters(s).length / 2) + 1;
 const editVotes = (s, i) => voters(s).filter(p => s.votes[p.id] === i).length;
 const editOption = (id, w, by) => { const e = EDITS[id].to[w]; return { t: `把「${EDITS[id].at}」改成「${e.a.replace(/^，|，$/g, '')}」`, tend: 'r', ok: e.ok, okf: e.fx, word: w, by }; };
@@ -526,7 +543,7 @@ function makePlayer(id, c) {
 }
 
 /* ---------- 流程工具 ---------- */
-function setPhase(s, phase, now) { s.phase = phase; if (phase !== 'combat') for (const p of s.players) delete p.out; for (const p of s.players) if (!p.ai && !p.down && p.self > 0 && p.self <= maxSelf(s, p) * (s.slipL ? SHAKY : SHAKY_1)) p.shaky = true; s.pid++; s.votes = {}; s.ready = {}; s.deadline = 0; s.now = now || s.now || 0; armTimer(s); }
+function setPhase(s, phase, now) { s.phase = phase; if (phase !== 'combat') for (const p of s.players) delete p.out; for (const p of s.players) if (!p.ai && !p.down && p.self > 0 && p.self <= maxSelf(s, p) * (s.slipL ? SHAKY : SHAKY_1)) p.shaky = true; s.pid++; if (s.offer) dropOffer(s); for (const p of s.players) if (p.old && (phase === 'combat' || phase === 'end' || s.pid - p.old.pid > 1)) melt(s, p); s.votes = {}; s.ready = {}; s.deadline = 0; s.now = now || s.now || 0; armTimer(s); }
 function armTimer(s) {
   const t = s.settings.timer;
   s.deadline = 0;
@@ -567,22 +584,58 @@ const homeLine = (s, p) => fresh(s, 'seep-' + taleOf(p).w, SEEP[taleOf(p).w] || 
 const teamKit = (s, k) => (s.players.find(p => p.kit && p.kit.k === k) || {}).kit;
 function useKits(s) {
   for (const p of s.players) if (p.kit && p.kit.k === 'arm') p.hand = p.kit.v;
-  if (teamKit(s, 'ink')) s.ink += 4; if (teamKit(s, 'shard')) s.shards = [teamKit(s, 'shard').v];
+  const k = s.players.find(p => p.kit && p.kit.k === 'ink'); if (k) ownInk(s, k, 4); if (teamKit(s, 'shard')) s.shards = [teamKit(s, 'shard').v];
 }
 // 這一幕可不可以想起：故事裡要擲骰的事件，迴觀的個人事件不算
 export const canRecall = s => s.phase === 'vote' && ['event', 'tempt', 'errand'].includes(s.node.type) && s.node.ch === undefined && !s.node.see2 && (s.recN || 0) < RECALL_TEAM && s.node.o.some(o => o.st) && !s.node.o.some(o => o.rem);
 export const recallsOf = p => ((p && p.bk) || { x: [] }).x.map((r, i) => ({ r, i, used: (p.ru || []).includes(i) }));
 const KN = { hp: '生命', self: '自我' };
-function gainInk(s, n) { if (n < 0) { const b = s.ink; s.ink = Math.max(0, b + n); return s.ink - b; } const g = n + relicSum(s, 'ink'); s.ink += g; return g; }
+const gainInk = (s, n) => flow(s, n < 0 ? n : n + relicSum(s, 'ink')); // 故事給的墨
+const gainOwn = (s, p, n) => ownInk(s, p, n + relicSum(s, 'ink')); // 特質、技能和行囊帶來的墨，歸那個人
+const evenly = s => (s.purse && humans(s).length > 1 ? '，平均分給各人' : '');
+const inkNote = (s, g) => (g < 0 ? `墨滴 −${-g}${s.purse && humans(s).length > 1 ? '，由墨最多的人付' : ''}` : `墨滴 +${g}${evenly(s)}`);
 function gainRelic(s, out) {
   const left = Object.keys(RELICS).filter(id => !s.relics.includes(id) && !RELICS[id].own);
-  if (!left.length) { out.push(`墨滴 +${gainInk(s, 6)}`); return; }
+  if (!left.length) { out.push(inkNote(s, gainInk(s, 6))); return; }
   const id = pick(s, left); s.relics.push(id);
   const r = RELICS[id]; if (r.mhp) for (const p of standing(s)) { p.hp += r.mhp; p.self += r.mself; }
   out.push(`獲得異物「${r.n}」：${r.d}`);
 }
 function clampAll(s) { for (const p of s.players) { p.hp = Math.min(p.hp, maxHp(s, p)); p.self = Math.min(p.self, maxSelf(s, p)); } }
 function equipItem(s, p, id) { const e = EQUIP[id], bh = maxHp(s, p), bs = maxSelf(s, p); p[e.k] = id; if (!p.down) { p.hp = Math.max(1, p.hp + Math.max(0, maxHp(s, p) - bh)); p.self = Math.max(1, p.self + Math.max(0, maxSelf(s, p) - bs)); } clampAll(s); }
+// 不回復生命和自我的換法：轉贈、交換和節點都用這個，否則來回交換便可以無限補血。f 是加工過沒有
+function wear(s, p, k, id, f) { p.fg = (p.fg || []).filter(x => x !== p[k] && x !== id); p[k] = id || null; if (id && f) p.fg.push(id); if (!p.fg.length) delete p.fg; clampAll(s); }
+// 撿到或買到新裝備。換下來的一件化成墨；多人時，可以留給那一格空着的隊友
+function newGear(s, p, id) {
+  const k = EQUIP[id].k, old = p[k], f = old && isForged(p, old); equipItem(s, p, id); if (old) p.fg = (p.fg || []).filter(x => x !== old && x !== id); if (p.fg && !p.fg.length) delete p.fg;
+  if (!old || old === id || EQUIP[old].own || p.ai) return; if (p.old) melt(s, p); p.old = { id: old, k, pid: s.pid, ...(f ? { f: 1 } : {}) }; if (!s.purse || !matesFor(s, p).length) melt(s, p);
+}
+const others = (s, p) => humans(s).filter(q => q !== p && q.id !== p.id);
+export const matesFor = (s, p) => (p && p.old ? others(s, p).filter(q => !q[p.old.k]) : []);
+function melt(s, p) { const id = p.old.id; delete p.old; if (s.offer && s.offer.old && s.offer.from === p.id) delete s.offer; ownInk(s, p, OLD_WORTH); tellAll(s, OLD_INK, 'old', { 物: EQUIP[id].n }, p.id); log(s, p.name, `「${EQUIP[id].n}」化成 ${OLD_WORTH} 滴墨`); }
+// 彈出的一句。w 只讓一個人看見
+function tellAll(s, arr, key, m, w) { const a = s.nt || [], k = (a.length ? a[a.length - 1].k : 0) + 1; s.nt = [...a, { k, x: fresh(s, 'sh-' + key, arr).replace(/\{(甲|乙|物二|物|數|貨)\}/g, (_, x) => m[x]), ...(w ? { w } : {}) }].slice(-6); }
+/* ---------- 轉贈 ---------- */
+// s.offer：等人收下的一件裝備。同時只有一個，翻頁、斷線或任何一方那一格有變便取消
+const offerPh = s => !['lobby', 'end', 'combat'].includes(s.phase);
+function offerOk(s) {
+  const o = s.offer, a = s.players.find(p => p.id === o.from), b = s.players.find(p => p.id === o.to); if (!offerPh(s) || o.pid !== s.pid || !a || !b || a.away || b.away || (b[o.k] || null) !== o.h) return false;
+  return o.old ? !!a.old && a.old.id === o.g && !o.h : a[o.k] === o.g;
+}
+function dropOffer(s) { const o = s.offer; if (!o) return; delete s.offer; const a = o.old && s.players.find(p => p.id === o.from); if (a && a.old) melt(s, a); }
+export function canOffer(s, me, to, k, old) {
+  if (!s.purse || !offerPh(s) || s.offer || !me || me.away || !others(s, me).includes(to)) return false; if (old) return !!me.old && !to[me.old.k];
+  return Object.hasOwn(SLOTS, k) && !!me[k] && !EQUIP[me[k]].own && !(to[k] && EQUIP[to[k]].own) && me[k] !== to[k];
+}
+export const canGive = (s, me, to, n) => !!s.purse && !['lobby', 'end'].includes(s.phase) && !!me && !me.away && others(s, me).includes(to) && Number.isInteger(n) && n > 0 && n <= inkOf(s, me);
+function takeOffer(s, yes) {
+  const o = s.offer, a = s.players.find(p => p.id === o.from), b = s.players.find(p => p.id === o.to), m = { 甲: a.name, 乙: b.name, 物: EQUIP[o.g].n, 物二: o.h ? EQUIP[o.h].n : '' };
+  if (!yes) { tellAll(s, REFUSE_GEAR, 'no', m); return dropOffer(s); } delete s.offer;
+  const f = o.old ? a.old.f : isForged(a, o.g), g = o.h && isForged(b, o.h); if (o.old) delete a.old; else wear(s, a, o.k, o.h, g); wear(s, b, o.k, o.g, f);
+  tellAll(s, o.h ? SWAP_GEAR : GIVE_GEAR, o.h ? 'swap' : 'gear', m); log(s, a.name, o.h ? `和${b.name}交換：「${m.物}」換「${m.物二}」` : `把「${m.物}」送給${b.name}`);
+}
+// 有人斷線或離開：碟子裡的墨退回，待收的取消，換下來的舊裝備化成墨
+function letGo(s, p) { refund(s, p.id); if (s.offer && (s.offer.from === p.id || s.offer.to === p.id)) dropOffer(s); if (p.old) melt(s, p); }
 function grow(p, k, n) { const b = p.stats[k]; p.stats[k] = Math.min(STAT_CAP, b + n); return p.stats[k] - b; }
 // 執行效果，回傳文字列表；特殊去向寫進 s.next
 function apply(s, fx, actor, out) {
@@ -592,11 +645,11 @@ function apply(s, fx, actor, out) {
     const v = fx[kind + 'All'];
     if (v) { if (v < 0) { for (const p of standing(s)) hurt(s, p, kind, -v, out); out.push(`全隊 ${KN[kind]} −${-v}`); } else { for (const p of standing(s)) heal(s, p, kind, v); out.push(`全隊 ${KN[kind]} +${v}`); } }
   }
-  if (fx.ink) { const g = gainInk(s, fx.ink); out.push(`墨滴 ${g < 0 ? '−' + -g : '+' + g}`); }
+  if (fx.ink) { out.push(inkNote(s, gainInk(s, fx.ink))); }
   if (fx.shard) gainShard(s, fx.shard, out);
   if (fx.errand && errandOf(fx.errand)) { s.errand = fx.errand; s.errandN = 1; out.push(`帶着${errandOf(fx.errand).it}上路`); }
   if (fx.prog && s.then) { // 兩稿之間沒有路可以抄：近路省下力氣，耽擱了便用多一點墨
-    if (fx.prog > 0) { for (const p of standing(s)) heal(s, p, 'hp', fx.prog); out.push(`少走了一段路：全隊 生命 +${fx.prog}`); } else { const g = gainInk(s, fx.prog); if (g) out.push(`耽擱了一會：墨滴 −${-g}`); }
+    if (fx.prog > 0) { for (const p of standing(s)) heal(s, p, 'hp', fx.prog); out.push(`少走了一段路：全隊 生命 +${fx.prog}`); } else { const g = gainInk(s, fx.prog); if (g) out.push(`耽擱了一會：${inkNote(s, g)}`); }
   } else if (fx.prog) s.extra += fx.prog;
   if (fx.relic) gainRelic(s, out);
   if (fx.grow && actor) out.push(`${actor.name} ${STATS[fx.grow]} +${grow(actor, fx.grow, 5)}`);
@@ -675,7 +728,7 @@ function enterLayer(s, o, now) {
     p.fresh = true;
     if (!first) { heal(s, p, 'hp', 3); heal(s, p, 'self', 3); }
     if (p.trait === 'cook' && !first) { for (const q of s.players) heal(s, q, 'hp', 2); out.push(`${p.name}煮了一鍋熱的：全隊生命 +2`); }
-    if (p.trait === 'scribe' && !first) out.push(`${p.name}沿途記下見聞：墨滴 +${gainInk(s, 3)}`);
+    if (p.trait === 'scribe' && !first) out.push(`${p.name}沿途記下見聞：墨滴 +${gainOwn(s, p, 3)}`);
   }
   if (!first) for (const id of s.relics) if (RELICS[id].turn) { for (const p of standing(s)) heal(s, p, 'self', RELICS[id].turn); out.push(`${RELICS[id].n}：全隊自我 +${RELICS[id].turn}`); }
   if (!first) lateJoin(s, out);
@@ -685,7 +738,7 @@ function enterLayer(s, o, now) {
   // 每次都先給這個故事用得着的字。分幕的故事每稿兩個，第一個必定用得在第一幕；其餘故事出發時兩個，之後每稿一個
   const evs = EVENTS.filter(e => e.s === s.story && EDITS[e.id] && !s.used.includes(e.id)), use = [...new Set(evs.flatMap(e => Object.keys(EDITS[e.id].to)))], A = actsOf(s), mine = first && teamKit(s, 'word'), got = mine ? [giveWord(s, [mine.v]), giveWord(s, A ? Object.keys(EDITS[A.acts[0].id].to) : use)] : A ? [giveWord(s, Object.keys(EDITS[A.acts[0].id].to)), giveWord(s, use.length ? use : WORDS)] : first ? [giveWord(s, use), giveWord(s)] : [giveWord(s, use.length ? use : WORDS)];
   const words = got.filter(Boolean).map(w => ({ w, x: fresh(s, 'got', GOT).replace('{字}', w) }));
-  if (first && s.blank) words.push({ w: BLANK, x: fresh(s, 'bgot', BLANK_GOT) }); // 每局一個，由玩家自己寫
+  if (first && (s.blank || s.purse)) words.push({ w: BLANK, x: fresh(s, 'bgot', BLANK_GOT) }); // 每局一個，由玩家自己寫
   const more = arrival(s, o); showLayer(s, out, now, words, { ...more, ...back, ...seepLayer(s, more.pass || more.toting || back.back || (s.plot && s.plot.e < s.plot.c)) });
 }
 // 這一稿的標題：（異變）的（故事名稱）。t 是讀來不通順的名稱在標題中的寫法，日後新增異變或故事時留意
@@ -748,7 +801,7 @@ function openEvent(s, now) {
 }
 // 一定要繞路時的一句
 const MUST = ['前面的路給倒下來的樹擋住了，要先繞開。', '你們走錯了一個彎，發現時已經走了很遠。', '耽擱得太久，原來的路已經看不清楚。', '直路上有人在修路，牌子寫着「請稍後再來」。', '橋斷了一截，不算長，但跳不過去。', '霧忽然濃了，只好揀看得見的地方走。', '剛才跑得太急，誰也沒有留意是往哪邊跑。', '前面的腳印亂成一團，分不出哪一行才對。', '路口站着一群鵝，怎樣也不肯讓開。', '鞋底濕透了，你們只好揀乾的地方落腳。'];
-const GOES = { event: '前面有事發生', fight: '前面有敵人', rest: '前面可以歇腳', shop: '前面有攤檔' };
+const GOES = { event: '前面有事發生', fight: '前面有敵人', rest: '前面可以歇腳', shop: '前面有攤檔', node: '前面有人等着和你們交換' };
 // 分幕的故事，幕數由各故事自己決定。s.act 走完了幾幕、s.did 正在這一幕、s.marks 各幕留下的記號、s.dn 這一稿繞過幾次路、s.det 這次有沒有繞路、s.skip 沒有經過岔路。
 // oldA：更新前已走到一半的一稿，照舊走三幕。
 // oldL：更新前已走到一半的一稿，照舊規則走完
@@ -762,7 +815,7 @@ const RUN_INK = 3; // 信差每稿第一次沒有繞路，順路送一封信
 // 這一幕正文之前的句子：沒有經過岔路時的過場，以及最後一幕按之前選擇加的一句
 function actLead(s, node, A) {
   const a = A.acts[s.act], x = []; if (s.skip && s.act) x.push(A.acts[s.act - 1].go);
-  if (s.act && !s.det && s.runL !== s.layer) { const p = cast(s).find(p => p.trait === 'courier'); if (p) { s.runL = s.layer; x.push(`${p.name}抄了熟路，順便送了一封信。墨滴 +${gainInk(s, RUN_INK)}。`); } }
+  if (s.act && !s.det && s.runL !== s.layer) { const p = cast(s).find(p => p.trait === 'courier'); if (p) { s.runL = s.layer; x.push(`${p.name}抄了熟路，順便送了一封信。墨滴 +${gainOwn(s, p, RUN_INK)}。`); } }
   if (a.since) x.push(a.since[[...s.marks].reverse().find(k => k && a.since[k])] || a.since.none);
   if (x.length) node.go = x.join('\n\n'); s.skip = 0; s.det = 0;
 }
@@ -808,7 +861,7 @@ function ruleEnd(s, A, fx) {
     const ate = rl.ate || {}, ps = s.players.filter(p => ate[p.id] >= all && !p.down); if (!Object.keys(ate).length) { s.loot = 1; fx.push('發現了裝備，每人可以挑一件'); return fresh(s, 'candy-clean', R.clean); }
     for (const p of ps) { const b = maxHp(s, p), g = grow(p, 'str', 3 + int(s, 4)); p.hp += maxHp(s, p) - b; if (g) fx.push(`${p.name} ${STATS.str} +${g}`); } return ps.length ? fresh(s, 'candy-full', R.full) : '';
   }
-  if (k === 'rapunzel' && rl.hair > 5) { fx.push(`墨滴 +${gainInk(s, 5)}`); if (rl.hair > 6) { for (const p of standing(s)) heal(s, p, 'self', 2); fx.push('全隊 自我 +2'); } return fresh(s, 'rapunzel-tail', R.tail); }
+  if (k === 'rapunzel' && rl.hair > 5) { fx.push(inkNote(s, gainInk(s, 5))); if (rl.hair > 6) { for (const p of standing(s)) heal(s, p, 'self', 2); fx.push('全隊 自我 +2'); } return fresh(s, 'rapunzel-tail', R.tail); }
   return '';
 }
 // 故事草草收場：先回應玩家在最後一幕做過的事，再接一段。全隊看過最少次的先出
@@ -831,12 +884,68 @@ function openPath(s, now, must) {
     if (!must && s.layer === 4 && !s.endless && !s.fireN && !types.includes('rest')) types[Math.min(1, types.length)] = 'rest';
     if (!must) types.splice(int(s, types.length + 1), 0, 'event');
   }
+  const N = A && nodeOpen(s); if (N) { const at = types.map((k, i) => (k === 'event' || (k === 'rest' && s.layer === 4 && !s.endless && !s.fireN) ? -1 : i)).filter(i => i >= 0); if (at.length) { types[pick(s, at)] = 'node'; s.rl.nd = 1; } } // 特殊節點佔用一個繞路的選擇
   const pace = shuffle(s, [1, 2, 3]);
-  const o = types.map((k, i) => { if (A) { const id = A.acts[s.act] && A.acts[s.act].id, b = k === 'event' ? id : k; return { t: fresh(s, s.story + b, k === 'event' ? A.paths.to[id] : A.paths[k]), d: '', to: k }; } const t = fresh(s, k, PATHS[k]); return { t, d: fresh(s, 'pace' + pace[i], PACE[pace[i]]), to: k, pace: pace[i] }; });
+  const o = types.map((k, i) => { if (k === 'node') return { t: fresh(s, 'node-' + N, NODES[N].path), d: '', to: k }; if (A) { const id = A.acts[s.act] && A.acts[s.act].id, b = k === 'event' ? id : k; return { t: fresh(s, s.story + b, k === 'event' ? A.paths.to[id] : A.paths[k]), d: '', to: k }; } const t = fresh(s, k, PATHS[k]); return { t, d: fresh(s, 'pace' + pace[i], PACE[pace[i]]), to: k, pace: pace[i] }; });
   const free = shuffle(s, o.map((_, i) => i)); for (const p of cast(s)) if (p.trait === 'mapper' && free.length) { const q = o[free.pop()]; q.d += `（${p.name}認得這條路：${GOES[q.to]}）`; }
   const R = RULE[ruleOf(s)], odd = !R ? '' : canLeap(s) && shardsOf(s).length < SHARD_MAX ? fresh(s, 'thin', R.thin) : shutIn(s) && !deadEnd(s) && shardsOf(s).length >= SHARD_MAX ? fresh(s, 'shut', R.shut) : '';
   if (canLeap(s)) o.push(leapOption(s)); // 必須放在最後：要過半數同意才算
   openVote(s, seen(s, { type: 'path', n: '分岔的句子', x: A ? [s.det ? '' : A.acts[s.act - 1].go, must ? fresh(s, 'must', MUST) : '', odd].filter(Boolean).join('\n\n') : '故事在這裡斷開，接出三種寫法。', at: fill(s, fresh(s, 'at' + s.mut, MUTS[s.mut].at)), o }, 'any', 0.5), now);
+}
+/* ---------- 特殊節點 ---------- */
+// 每個故事一種，每次進入故事最多出現一次。畫面只寫付出和得到（rule）；與故事規矩的配合只寫在這裡：
+// candy 不算進吃過的東西；rapunzel 有人加工過便剪短一截頭髮；raksha 告示貶低的那項能力，必定有一件相關的異物
+const FORGE_INK = 4;
+const swappable = (p, k) => !!p[k] && !EQUIP[p[k]].own, forgeable = (p, k) => swappable(p, k) && !isForged(p, p[k]);
+export const nodeSlots = (nk, p) => Object.keys(SLOTS).filter(k => (nk === 'candy' ? swappable : forgeable)(p, k));
+export const forgeCost = (s, p) => FORGE_INK - ((s.node.more || {})[p.id] ? NODES.rapunzel.way.less : 0);
+const dealable = s => s.relics.filter(id => RELICS[id] && !RELICS[id].own);
+// 有人用得着才出現。回傳故事編號
+function nodeOpen(s) {
+  const k = ruleOf(s); if (!NODES[k] || (s.rl || {}).nd) return ''; if (k === 'raksha') return dealable(s).length ? k : '';
+  return humans(s).some(p => nodeSlots(k, p).length) ? k : '';
+}
+const wayText = (t, p, f) => fillLook(t, p.name, f.words || {});
+function openNode(s, now) {
+  const k = ruleOf(s), N = NODES[k], solo = isSolo(s), w = N.way, way = {}; if (!N) return nextStep(s, now);
+  for (const p of humans(s)) { const f = !p.down && fits(p, w.c); if (f && (k !== 'raksha' || !Object.keys(way).length)) way[p.id] = { see: wayText(w.see, p, f), t: wayText(w.t, p, f), ok: wayText(w.ok, p, f) }; }
+  const node = { type: k === 'raksha' ? 'node' : 'pick', nk: k, n: N.n, x: fresh(s, 'nodex-' + k, N.scene), rule: solo ? N.rule1 || N.rule : N.rule, way, more: {} };
+  if (k === 'raksha') return openVote(s, { ...node, step: 1, o: [{ t: N.out }, ...dealable(s).map(id => ({ t: N.t.replace('{舊}', `「${RELICS[id].n}」`), d: RELICS[id].d, maj: true, id }))] }, now);
+  s.node = { ...node, kind: 'node', offers: Object.fromEntries(s.players.map(p => [p.id, []])), two: {}, did: {} }; setPhase(s, 'pick', now);
+}
+const nodeText = (s, k, m) => fresh(s, 'noded-' + k, NODES[k].done).replace(/\{(名字|舊|新)\}/g, (_, x) => m[x]);
+// 各人自己的步驟：way 專屬做法、put 放進模子、take 揀走一件、forge 加工、leave 甚麼也不做
+function nodeAct(s, p, a, now) {
+  const nd = s.node, k = nd.nk; if (!k || p.away) return false; const deal = nd.type === 'node'; if (deal ? s.phase !== 'vote' || nd.step !== 1 : s.phase !== 'pick' || s.ready[p.id] !== undefined) return false;
+  const two = !deal && nd.two[p.id], done = x => { if (x) nd.did[p.id] = x; s.ready[p.id] = x ? 1 : 9; maybeResolve(s, now); return true; };
+  if (a.op === 'way') { if (!nd.way[p.id] || nd.more[p.id] || two) return false; nd.more[p.id] = 1; return true; }
+  if (deal) return false; if (a.op === 'leave') return !two && done('');
+  if (k === 'candy' && a.op === 'put') { if (two || !Object.hasOwn(SLOTS, a.k) || !swappable(p, a.k)) return false; const old = p[a.k]; nd.two[p.id] = { k: a.k, old, o: shuffle(s, Object.keys(EQUIP).filter(id => EQUIP[id].k === a.k && !EQUIP[id].own && id !== old)).slice(0, 2 + (nd.more[p.id] ? NODES.candy.way.more : 0)) }; return true; }
+  if (k === 'candy' && a.op === 'take') {
+    const id = two && two.o[a.i]; if (!id) return false; if (p[two.k] !== two.old) { delete nd.two[p.id]; return true; } // 等候期間那一格換了東西，便由頭再來
+    wear(s, p, two.k, id); log(s, p.name, `「${EQUIP[two.old].n}」換成「${EQUIP[id].n}」`); return done(nodeText(s, k, { 名字: p.name, 舊: EQUIP[two.old].n, 新: EQUIP[id].n }));
+  }
+  if (k === 'rapunzel' && a.op === 'forge') {
+    const c = forgeCost(s, p); if (!Object.hasOwn(SLOTS, a.k) || !forgeable(p, a.k) || inkOf(s, p) < c) return false; payInk(s, p, c); p.fg = [...(p.fg || []), p[a.k]]; const n = EQUIP[p[a.k]].n;
+    if (!s.rl.cut) { s.rl.cut = 1; s.rl.hair = Math.max(0, (s.rl.hair || 0) - 1); } log(s, p.name, `加工「${n}」，用去 ${c} 滴墨`); return done(nodeText(s, k, { 名字: p.name, 新: n }));
+  }
+  return false;
+}
+const nodeOut = s => fresh(s, 'nodel-' + s.node.nk, NODES[s.node.nk].leave);
+function endNode(s, now) {
+  const nd = s.node, x = s.players.map(p => nd.did[p.id]).filter(Boolean), fx = s.players.filter(p => nd.did[p.id]).map(p => (nd.nk === 'candy' ? `${p.name}的「${EQUIP[nd.two[p.id].old].n}」換成「${EQUIP[p[nd.two[p.id].k]]?.n}」` : `${p.name}的一件裝備加成提高了`));
+  s.next = { go: 'after' }; s.extra = 0; showResult(s, { type: 'result', n: nd.n, x: x.length ? x.join('\n\n') : nodeOut(s), fx, from: 'node' }, now);
+}
+// 全隊一起決定的交換：先決定交出哪一件，再揀走一件。上限只減不補，也不會令人倒下
+function resolveDeal(s, i, how, now) {
+  const nd = s.node, o = nd.o[i], end = (x, fx) => { log(s, nd.n, o.t, null, fx); s.next = { go: 'after' }; s.extra = 0; showResult(s, { type: 'result', n: nd.n, chose: o.t, how, x, fx, from: 'node' }, now); };
+  if (nd.step === 1) {
+    if (!o.id) return end(nodeOut(s), []); const more = Object.keys(nd.more).length ? NODES.raksha.way.more : 0, st = (actsOf(s).acts[Math.max(0, s.act - 1)] || {}).st;
+    const can = shuffle(s, Object.keys(RELICS).filter(id => !RELICS[id].own && !s.relics.includes(id))), hit = can.find(id => RELICS[id].st && RELICS[id].st[st]), two = shuffle(s, [...(hit ? [hit] : []), ...can.filter(id => id !== hit)].slice(0, 2 + more));
+    if (!two.length) return end(nodeOut(s), []); return openVote(s, { type: 'node', nk: nd.nk, step: 2, n: nd.n, x: `「${RELICS[o.id].n}」放在布上了。鮫人把燈移過來，照着另外${two.length > 2 ? '三' : two.length > 1 ? '兩' : '一'}件，叫你們揀一件帶走。`, old: o.id, way: {}, more: {}, o: two.map(id => ({ t: `拿走「${RELICS[id].n}」`, d: RELICS[id].d, id })) }, now);
+  }
+  s.relics = [...s.relics.filter(id => id !== nd.old), o.id]; clampAll(s); const p = cast(s)[0] || s.players[0];
+  end(nodeText(s, 'raksha', { 名字: p.name, 舊: RELICS[nd.old].n, 新: RELICS[o.id].n }), [`「${RELICS[nd.old].n}」換成「${RELICS[o.id].n}」：${RELICS[o.id].d}`]);
 }
 const nameLine = (s, p) => fresh(s, 'hgname', HG_NAME).replaceAll('{名字}', () => p.name);
 function openRest(s, now) {
@@ -852,16 +961,17 @@ function openRest(s, now) {
   else if (hg && s.plot && s.plot.d) { const duo = mate(s) && rnd(s) < 0.6; x += '\n\n' + tell(s, fresh(s, duo ? 'duo' : 'hgrest2', duo ? P.DUO : P.REST)); }
   else if (alone(s)) { const zt = comp(s) === 'zt'; if (!zt || mate(s)) x += '\n\n' + tell(s, fresh(s, zt ? 'restzt' : 'restal', zt ? P.REST_ZT : P.REST_ALONE)); }
   else if (hg) { x += '\n\n' + fresh(s, 'hgrest', isSolo(s) && knows(s, NOTE_KEY) ? [...HG_REST, ...HG_REST_SOLO, ...P.REST_SOLO] : HG_REST); }
-  const o = [{ t: '包紮傷口', d: '全隊生命 +5', r: 'hp' }, { t: '輪流說自己的事', d: '全隊自我 +5', r: 'self' }, { t: '翻找四周', d: '墨滴 +6', r: 'ink' }];
+  const o = [{ t: '包紮傷口', d: '全隊生命 +5', r: 'hp' }, { t: '輪流說自己的事', d: '全隊自我 +5', r: 'self' }, { t: '翻找四周', d: `墨滴 +${storyInk(s, 6)}${evenly(s)}`, r: 'ink' }];
   if (s.players.some(p => p.down)) o.unshift({ t: '修補殘頁', d: '一位倒下的隊友歸隊，恢復一半生命與自我', r: 'mend' });
   const node = { type: 'rest', n: '空行', x, o }; if (s.layer >= 2 && !s.spR) { s.spR = 1; Object.assign(node, seep(s)); }
   pause(s, node); openVote(s, node.seep ? node : seen(s, node, 'any'), now);
 }
 // fair：市集送行，貨架全部換成裝備，每件便宜一滴墨。有異物的話，走到尾會比跨頁好得多（模擬調校）
+export const SHOP_OURS = '各人用自己的墨；全隊用得着的，可以一起湊。';
 function openShop(s, now, fair) {
   const first = gearOffer(s), e = [...first, ...(fair ? gearOffer(s, first) : [])].map(id => ({ k: 'equip', id, cost: 7 }));
   const r = shuffle(s, Object.keys(RELICS).filter(id => !s.relics.includes(id) && !RELICS[id].own)).slice(0, fair ? 0 : 2).map(id => ({ k: 'relic', id, cost: 11 }));
-  s.node = { type: 'shop', n: '頁邊的攤檔', x: (fair ? fresh(s, 'fair', RULE.raksha.fair) : fresh(s, 'shop', NARR.shop)) + '\n\n墨滴由全隊共用，誰都可以買，先商量好。', goods: [...e, ...r, { k: 'heal', cost: 4 }] };
+  s.node = { type: 'shop', n: '頁邊的攤檔', x: (fair ? fresh(s, 'fair', RULE.raksha.fair) : fresh(s, 'shop', NARR.shop)) + (s.purse ? '\n\n' + SHOP_OURS : ''), goods: [...e, ...r, { k: 'heal', cost: 4 }] };
   const w = shuffle(s, WORDS.filter(x => !(s.words || []).includes(x)))[0]; if (w) s.node.goods.push({ k: 'word', id: w, cost: WORD_COST });
   if (canShard(s)) s.node.goods.push({ k: 'shard', id: motifFor(s), cost: SHARD_COST });
   if (cast(s).some(p => p.trait === 'noble')) for (const g of s.node.goods) g.cost = Math.max(1, g.cost - 2);
@@ -961,7 +1071,7 @@ function useSkill(s, p, id) {
       if (k.mark) { const q = markOf(s, p); if (q) { (nd.seal = nd.seal || []).push(q.id); const d = heal(s, q, 'self', k.mark); out.push(`${q.name}受到的下一次攻擊無效${d ? `，自我 +${d}` : ''}`); tale = fresh(s, 'mark', P.ZT.skill.ok).replaceAll('{名字}', () => q.name); } }
       if (id === MATE_MOVE && !nd.moved) { nd.moved = 1; tale = fresh(s, 'move', P.ZT.weapon.move.ok); }
       if (k.dodge) { nd.dodge.push(p.id); out.push('會躲開下一次攻擊'); }
-      if (k.ink) out.push(`墨滴 +${gainInk(s, k.ink)}`);
+      if (k.ink) out.push(`${s.purse && !p.ai ? p.name + ' ' : ''}墨滴 +${p.ai ? gainInk(s, k.ink) : gainOwn(s, p, k.ink)}`);
       if (k.heal) { const q = standing(s).reduce((b, x) => (x.hp / maxHp(s, x) < b.hp / maxHp(s, b) ? x : b)); out.push(`${q.name} 生命 +${heal(s, q, 'hp', k.heal)}`); }
       if (k.calm) { for (const q of standing(s)) heal(s, q, 'self', k.calm); out.push(`全隊 自我 +${k.calm}`); }
     } else if (k.cost) { const d = hurt(s, p, 'hp', k.cost, out); if (d) out.push(`${p.name} 生命 −${d}`); }
@@ -1044,22 +1154,30 @@ export function winner(s) {
   const n = s.node.o.length, cnt = Array(n).fill(0);
   for (const id in s.votes) if (s.votes[id] >= 0 && s.votes[id] < n) cnt[s.votes[id]]++;
   // 改字和跨頁要過半數同意；不足便當作沒有這一項，由其餘的票決定
-  const ed = s.node.o.findIndex((o, i) => (o.word ? canEdit(s, o.word) : o.leap) && editVotes(s, i) >= editNeed(s)); if (ed >= 0) return { i: ed, cnt };
-  const plain = s.node.o.filter(o => !o.word && !o.leap).length, lost = cnt.slice(plain).some(x => x); cnt.length = plain;
+  const ed = s.node.o.findIndex((o, i) => (o.word ? goodEdit(s, o) : o.leap || o.maj) && editVotes(s, i) >= editNeed(s)); if (ed >= 0) return { i: ed, cnt };
+  const plain = s.node.o.filter(o => !o.word && !o.leap && !o.maj).length, lost = cnt.slice(plain).some(x => x); cnt.length = plain;
   const some = cnt.filter(x => x > 0);
-  if (!some.length) return { i: s.node.type === 'cross' ? 0 : int(s, s.node.o.filter(o => !o.quit && !o.word && !o.leap).length), cnt, none: true, lost };
+  if (!some.length) return { i: s.node.type === 'cross' ? 0 : int(s, s.node.o.filter(o => !o.quit && !o.word && !o.leap && !o.maj).length), cnt, none: true, lost };
   const m = hasCor(s, 'minority') && s.node.type !== 'slip' ? Math.min(...some) : Math.max(...some);
   const tied = cnt.map((x, i) => (x === m ? i : -1)).filter(i => i >= 0);
   return { i: pick(s, tied), cnt, tie: tied.length > 1, lost };
 }
+// 過半數同意的改字，提出的人卻已付不起或離了線：刪去那一項，重新投票。不可由別人代付
+const VOID = '提出改字的人已經付不起墨，或者離了線。那一項作廢，請重新投票。';
+function voidEdit(s) {
+  if (!s.purse || !s.node.edit) return false; const bad = s.node.o.filter((o, i) => o.word && editVotes(s, i) >= editNeed(s) && !goodEdit(s, o)); if (!bad.length) return false;
+  s.node.o = s.node.o.filter(o => !bad.includes(o)); s.node.void = VOID; setPhase(s, 'vote', s.now); return true;
+}
 function resolveVote(s, now) {
+  if (voidEdit(s)) return;
   const w = winner(s), nd = s.node, o = nd.o[w.i], ids = Object.keys(s.votes).filter(id => s.votes[id] === w.i);
-  const how = (w.lost ? nd.type === 'path' ? '同意走進縫裡的人不過半，碎片仍在你們手上。' : '同意改字的人不過半，字和墨都沒有用去。' : '') + (w.none ? w.lost ? '由故事自行決定。' : '沒有人投票，由故事自行決定。' : w.tie ? '票數相同，由故事自行決定。' : (hasCor(s, 'minority') && nd.type !== 'slip' && w.cnt.filter(x => x).length > 1 ? '少數服從：得票最少的一方勝出。' : ''));
+  const how = (w.lost ? nd.type === 'node' ? '同意交換的人不過半，東西仍在你們手上。' : nd.type === 'path' ? '同意走進縫裡的人不過半，碎片仍在你們手上。' : '同意改字的人不過半，字和墨都沒有用去。' : '') + (w.none ? w.lost ? '由故事自行決定。' : '沒有人投票，由故事自行決定。' : w.tie ? '票數相同，由故事自行決定。' : (hasCor(s, 'minority') && nd.type !== 'slip' && w.cnt.filter(x => x).length > 1 ? '少數服從：得票最少的一方勝出。' : ''));
   if (nd.type === 'slip') return resolveSlip(s, w.i, how, now);
   if (nd.type === 'door') return o.quit ? finish(s, true, now) : enterLayer(s, o, now);
   if (nd.type === 'cross') { if (!o.on) return finish(s, true, now); s.endless = true; log(s, '翻到書外的下一頁'); s.next = null; return openDoor(s, now); }
   if (nd.type === 'path' && o.leap) return gap(s, now, { go: 'leap' }) || leap(s, now);
-  if (nd.type === 'path') { s.next = null; s.pace = o.pace; if (o.to !== 'event') { s.det = 1; s.dn = (s.dn || 0) + 1; if (o.to === 'rest' && s.rl) s.rl.fire = 1; } log(s, '分岔的句子', o.t); if (o.to === 'event') return openEvent(s, now); if (o.to === 'rest') { for (const p of s.players) if (p.mis) p.mis = null; return openSlip(s, { go: 'rest' }, now) || openRest(s, now); } if (o.to === 'shop') return openShop(s, now); return openCombat(s, STORIES[s.story].enemy, now); }
+  if (nd.type === 'path') { s.next = null; s.pace = o.pace; if (o.to !== 'event') { s.det = 1; s.dn = (s.dn || 0) + 1; if (o.to === 'rest' && s.rl) s.rl.fire = 1; } log(s, '分岔的句子', o.t); if (o.to === 'event') return openEvent(s, now); if (o.to === 'rest') { for (const p of s.players) if (p.mis) p.mis = null; return openSlip(s, { go: 'rest' }, now) || openRest(s, now); } if (o.to === 'shop') return openShop(s, now); if (o.to === 'node') return openNode(s, now); return openCombat(s, STORIES[s.story].enemy, now); }
+  if (nd.type === 'node') return resolveDeal(s, w.i, how, now);
   if (nd.type === 'duel') return answerDuel(s, w.i, now);
   if (nd.type === 'rest') return resolveRest(s, o, how, now);
   // 事件、序章、終章
@@ -1081,9 +1199,9 @@ function resolveVote(s, now) {
     actor = (o.who && s.players.find(p => p.id === o.who && !p.down)) || s.players.find(p => ids.includes(p.id) && !p.down) || standing(s)[0]; text = o.ok; if (o.tend) s.tend[o.tend]++;
     let okf = o.okf;
     if (o.word) {
-      const own = o.word === BLANK; if (own) { const e = blankEnd(s, o.tx, o.by); text = e.ok; okf = e.fx; s.blank = 0; s.bw = o.tx; } else s.words = s.words.filter(x => x !== o.word);
-      s.ink -= EDIT_INK; s.edL = (s.edL || 0) + 1; s.edT = (s.edT || 0) + 1; s.lastW = o.word; if (s.did && s.rl) s.rl.hair = (s.rl.hair || 0) + 1;
-      s.done = { ...s.done, [nd.id]: { w: o.word, ...(own ? { x: o.tx } : {}), n: o.by, t: now } }; out.push(own ? `用去空白的字和 ${EDIT_INK} 滴墨` : `用去「${o.word}」和 ${EDIT_INK} 滴墨`);
+      const own = o.word === BLANK, by = payer(s, o); if (own) { const e = blankEnd(s, o.tx, o.by); text = e.ok; okf = s.bkN ? halve(e.fx) : e.fx; if (s.purse) { by.blank = 0; s.bkL = s.layer; s.bkN = (s.bkN || 0) + 1; } else s.blank = 0; s.bw = o.tx; } else s.words = s.words.filter(x => x !== o.word);
+      payInk(s, by, EDIT_INK); s.edL = (s.edL || 0) + 1; s.edT = (s.edT || 0) + 1; s.lastW = o.word; if (s.did && s.rl) s.rl.hair = (s.rl.hair || 0) + 1;
+      s.done = { ...s.done, [nd.id]: { w: o.word, ...(own ? { x: o.tx } : {}), n: o.by, t: now } }; out.push(`${s.purse ? by.name : ''}用去${own ? '空白的字' : `「${o.word}」`}和 ${EDIT_INK} 滴墨`);
     }
     apply(s, okf, actor, out);
   }
@@ -1117,7 +1235,7 @@ function resolveRest(s, o, how, now) {
   let x = fresh(s, 'fire', NARR.fire);
   if (o.r === 'hp') { for (const p of standing(s)) heal(s, p, 'hp', 5 + x2); out.push(`全隊 生命 +${5 + x2}`); if (x2) { for (const p of standing(s)) heal(s, p, 'self', x2); out.push(`細心的照料：全隊 自我 +${x2}`); } }
   if (o.r === 'self') { for (const p of standing(s)) heal(s, p, 'self', 5 + x2); out.push(`全隊 自我 +${5 + x2}`); if (x2) { for (const p of standing(s)) heal(s, p, 'hp', x2); out.push(`細心的照料：全隊 生命 +${x2}`); } x = '你們輪流說了一件小事。說出來的事，好像就不會那麼容易被刪掉。'; }
-  if (o.r === 'ink') { out.push(`墨滴 +${gainInk(s, 6)}`); x = '你們在空白處的摺縫裡，找到一小瓶沒有乾的墨。'; }
+  if (o.r === 'ink') { out.push(inkNote(s, gainInk(s, 6))); x = '你們在空白處的摺縫裡，找到一小瓶沒有乾的墨。'; }
   if (o.r === 'mend') { const p = s.players.find(q => q.down); if (p) { p.down = false; deed(s, p.id, { k: 'd', s: s.story }); p.hp = Math.ceil(maxHp(s, p) / 2); p.self = Math.ceil(maxSelf(s, p) / 2); out.push(`${p.name}歸隊`); } x = '你們把碎片一片片對好，用火烘乾。紙上的人睜開了眼。'; }
   s.next = { go: 'after' }; s.extra = 0; log(s, '空行', o.t, null, out);
   showResult(s, { type: 'result', n: '空行', chose: o.t, x, fx: out, how, from: 'rest' }, now);
@@ -1126,8 +1244,8 @@ function checkWipe(s) { if (!standing(s).length) s.next = { go: 'lose' }; }
 
 /* ---------- 戰鬥結束 ---------- */
 function winCombat(s, now) {
-  const nd = s.node, fx = [], g = nd.id === 'typo' ? 2 : (nd.boss ? (s.endless ? 15 : 0) : 5 + Math.min(s.layer, 10)) + (standing(s).some(p => p.trait === 'forager') ? 3 : 0);
-  if (g) fx.push(`墨滴 +${gainInk(s, g)}`);
+  const nd = s.node, fx = [], g = nd.id === 'typo' ? 2 : (nd.boss ? (s.endless ? 15 : 0) : 5 + Math.min(s.layer, 10)), fr = standing(s).find(p => p.trait === 'forager'), mine = fr && s.purse && !fr.ai;
+  if (g || fr) { const n = g + (fr && !mine ? 3 : 0); if (n) fx.push(inkNote(s, gainInk(s, n))); if (mine) fx.push(`${fr.name}多找到一些：墨滴 +${ownInk(s, fr, 3)}`); }
   for (const k of [['postHp', 'hp'], ['postSelf', 'self']]) { const v = relicSum(s, k[0]); if (v) { for (const p of standing(s)) heal(s, p, k[1], v); fx.push(`全隊 ${KN[k[1]]} +${v}`); } }
   const top = nd.feed.filter(l => l.id).slice().sort((x, y) => y.dmg - x.dmg).map(l => s.players.find(p => p.id === l.id)).find(p => p && !p.down);
   log(s, nd.n, `戰勝，用了 ${nd.round} 回合`, null, fx); s.extra = 0;
@@ -1142,6 +1260,7 @@ function winCombat(s, now) {
 
 /* ---------- 推進 ---------- */
 function advance(s, now) {
+  if (s.phase === 'shop') { const g = refund(s); if (g.length) tellAll(s, POOL_NO, 'pool0', { 貨: goodName(g[0]) }); }
   const nx = s.next || { go: 'after' };
   if (nx.go !== 'lose' && s.loot) { s.loot = 0; return openPick(s, 'equip', now); }
   s.next = null;
@@ -1234,7 +1353,7 @@ function takePick(s, p, i, drop) {
   const nd = s.node, id = nd.offers[p.id][i]; if (!id) return;
   if (nd.kind === 'grow') { const bh = maxHp(s, p), bs = maxSelf(s, p); grow(p, id, 5); if (!p.down) { p.hp += maxHp(s, p) - bh; p.self += maxSelf(s, p) - bs; } log(s, p.name, `${STATS[id]} +5`); }
   else if (nd.kind === 'skill') { const full = learnFull(p); if (full && !learned(p).includes(drop)) return; if (full) p.learn = p.learn.filter(k => k !== drop); p.learn.push(id); log(s, p.name, `學會「${SKILLS[id].n}」${full ? `，放下「${SKILLS[drop].n}」` : ''}`); }
-  else { equipItem(s, p, id); log(s, p.name, `裝備「${EQUIP[id].n}」`); }
+  else { newGear(s, p, id); log(s, p.name, `裝備「${EQUIP[id].n}」`); }
 }
 function aiPick(s, p) {
   const nd = s.node, of = nd.offers[p.id];
@@ -1243,7 +1362,7 @@ function aiPick(s, p) {
   const i = of.findIndex(id => !p[EQUIP[id].k]); return i < 0 ? 9 : i;
 }
 function endPick(s, now) {
-  if (s.node.kind === 'choice') return endChoice(s, now);
+  if (s.node.kind === 'choice') return endChoice(s, now); if (s.node.kind === 'node') return endNode(s, now);
   for (const p of s.players) if (p.ai) takePick(s, p, aiPick(s, p));
   if (s.next && s.next.go === 'bossIntro') {
     const left = shardsOf(s).length, e = errandNow(s), more = comeBack(s); s.shards = []; s.errand = null;
@@ -1282,7 +1401,7 @@ function begin(s, now) {
 }
 function setOut(s, now) {
   for (const c of companions(s)) s.players.push(outfit(s, makePlayer(c.id, c), c));
-  s.blank = 1; useKits(s); for (const p of s.players) { p.hp = maxHp(s, p); p.self = maxSelf(s, p); }
+  if (isSolo(s)) s.blank = 1; else { const n = s.ink; s.purse = 1; s.ink = 0; for (const p of s.players) if (!p.ai) { p.ink = 0; p.blank = 1; } flow(s, n); } useKits(s); for (const p of s.players) { p.hp = maxHp(s, p); p.self = maxSelf(s, p); }
   s.born = now;
   s.next = { go: 'begin' };
   if (s.settings.intro === false) return advance(s, now);
@@ -1294,6 +1413,12 @@ function setOut(s, now) {
 /* ---------- 舊存檔 ---------- */
 // 已經出發的舊冒險補上兩個字；未出發的，走進第一扇門時照常得到
 function startWords(s, layer = s.layer) { s.words = []; if (layer > 0) { giveWord(s); giveWord(s); } }
+// 進行中的多人房：墨和空白的字改為每人一份。提出了的改字，由提出的人付
+function toPurse(s) {
+  split(s); const nd = s.node || {}, who = o => s.players.find(p => p.id === o.pid) || s.players.find(p => !p.ai && p.name === o.by) || s.players.find(p => !p.ai);
+  for (const o of nd.o || []) if (o.word && !o.pid) o.pid = who(o).id;
+  if (nd.type === 'shop' && nd.x) nd.x = nd.x.replace(/墨滴由全隊共用，[^。]*。/, SHOP_OURS);
+}
 // 第一版（沒有 ver）轉為第二版。角色、裝備、異物、墨滴和層數保留，從當層開頭的門重新出發；已打敗首領的，直接回到最後一行。
 export function upgrade(old, now) {
   if (!old || !Array.isArray(old.players)) return null;
@@ -1305,6 +1430,7 @@ export function upgrade(old, now) {
     if (old.ver < 12) { for (const p of s.players) if (p.id === HG.id) outfit(s, p); clampAll(s); } // v0.23 或以前的迴觀：換上專屬特質和裝備
     if (old.ver < VER_ACTS) { startActs(s); s.oldL = s.layer; } // 走到一半的一稿照舊規則走完
     if (old.ver < VER_GAP) { s.oldA = s.layer; if (s.phase !== 'lobby' && s.phase !== 'end') s.blank = 1; delete s.side; } // 走到一半的一稿照舊走三幕；空白的字補一個
+    if (old.ver < VER_PURSE && s.code !== SOLO && s.phase !== 'lobby') toPurse(s);
     for (const p of s.players) if (p.look && !p.ai) p.look = fitLook(p.look); // 髮長和髮型轉為新的分類；已轉換的不會再變，所以不看版本號
     return s;
   }
@@ -1326,7 +1452,7 @@ export function upgrade(old, now) {
   now = now || o.now || 0; s.v++;
   if (o.phase === 'lobby') return s;
   startWords(s, o.layer);
-  if (o.phase === 'end') { s.layer = o.layer; s.node = { ...o.node, fell: false, deep: 0 }; setPhase(s, 'end', now); return s; }
+  if (o.phase === 'end') { s.layer = o.layer; s.node = { ...o.node, fell: false, deep: 0 }; setPhase(s, 'end', now); if (s.code !== SOLO) toPurse(s); return s; }
   const nx = o.next || {}, nd = o.node || {};
   s.layer = o.layer; s.story = o.story; s.mut = o.mut;
   if (o.ending && nx.go === 'win') { s.next = { go: 'cross' }; advance(s, now); }
@@ -1334,11 +1460,21 @@ export function upgrade(old, now) {
   else if (nx.go === 'lose' || !standing(s).length) finish(s, false, now);
   else if (!o.layer) { if (s.settings.tutorial) openPrologue(s, 0, now); else openDoor(s, now); }
   else { s.layer = o.layer - 1; s.seen = s.seen.filter(k => k !== o.story); if (nx.go !== 'door') s.used = s.used.filter(id => !EVENTS.some(e => e.id === id && e.s === o.story)); else s.layer = Math.min(LAYERS - 1, o.layer); openDoor(s, now); }
+  if (s.code !== SOLO && !s.purse) toPurse(s);
   log(s, '舊冊新裝', '這段冒險由舊版帶過來，從翻頁之處繼續');
   return s;
 }
 
 /* ---------- 入口 ---------- */
+// 同一次按鍵只算一次：每次打開對話框都有新的記號
+const again2 = (p, a) => { const k = typeof a.key === 'string' ? a.key.slice(0, 16) : ''; if (!k) return false; if (p.gk === k) return true; p.gk = k; return false; };
+const canSell = (s, g) => !(g.k === 'shard' && !canShard(s)) && !(g.k === 'word' && (s.words.length >= BAG_MAX || s.words.includes(g.id)));
+const goodName = g => (g.k === 'heal' ? '熱湯' : g.k === 'shard' ? `「${MOTIFS[g.id].n}」的碎片` : g.k === 'word' ? `「${g.id}」字` : `「${(g.k === 'equip' ? EQUIP : RELICS)[g.id].n}」`);
+function sell(s, me, g) {
+  const many = Object.keys(g.pool || {}).length > 1; g.sold = many ? '大家' : me.name; delete g.pool;
+  if (g.k === 'shard') gainShard(s, g.id, []); else if (g.k === 'word') s.words.push(g.id); else if (g.k === 'equip') newGear(s, me, g.id); else if (g.k === 'relic') { s.relics.push(g.id); const r = RELICS[g.id]; if (r.mhp) for (const p of standing(s)) { p.hp += r.mhp; p.self += r.mself; } } else for (const p of standing(s)) { heal(s, p, 'hp', 3); heal(s, p, 'self', 3); }
+  if (many) tellAll(s, POOL_OK, 'pool', { 貨: goodName(g) }); log(s, many ? '一起湊墨' : me.name, `買下${g.k === 'shard' ? '一塊' : g.k === 'word' ? '一個' : ''}${goodName(g)}`);
+}
 const allIn = (s, map, list) => list.length > 0 && list.every(p => map[p.id] !== undefined);
 function maybeResolve(s, now) {
   if (s.phase === 'vote' && allIn(s, s.votes, voters(s))) resolveVote(s, now);
@@ -1363,13 +1499,13 @@ export function reduce(old, a) {
     }
     case 'leave': {
       if (!me) return null;
-      if (s.phase === 'lobby') s.players = s.players.filter(p => p !== me); else me.away = true;
+      if (s.phase === 'lobby') s.players = s.players.filter(p => p !== me); else { letGo(s, me); me.away = true; const rest = humans(s); if (s.purse && rest.length) { const n = me.ink || 0; me.ink = 0; share(s, n, rest); } }
       if (s.host === a.id) { const h = s.players.find(p => !p.ai && !p.away && p.id !== a.id); if (h) s.host = h.id; }
       maybeResolve(s, now); break;
     }
     case 'away': { // 由在線的人回報誰斷線、誰回來
       const t = s.players.find(p => p.id === a.who); if (!t || t.ai || t.away === a.val || s.phase === 'lobby') return null;
-      t.away = a.val;
+      if (a.val) letGo(s, t); t.away = a.val;
       if (a.val && s.host === t.id) { const h = humans(s)[0]; if (h) s.host = h.id; }
       if (a.val) { if (humans(s).length < 2) s.deadline = 0; maybeResolve(s, now); } else if (!s.deadline) armTimer(s);
       break;
@@ -1382,12 +1518,12 @@ export function reduce(old, a) {
     case 'start': if (a.id !== s.host || s.phase !== 'lobby' || !s.players.length) return null; begin(s, now); break;
     case 'vote': if (s.phase !== 'vote' || !me || !(a.i >= 0 && a.i < s.node.o.length) || (s.node.type === 'slip' && !voters(s).includes(me)) || s.votes[a.id] === a.i) return null; s.votes[a.id] = a.i; for (const [i, o] of s.node.o.entries()) if (o.rem && o.rem.id === a.id && i !== a.i) delete o.rem; maybeResolve(s, now); break;
     case 'word': { // 提出改字：加一個選項，同時投自己一票。已有人提出同一個字，便當作附議
-      const nd = s.node, own = a.w === BLANK, tx = own ? okBlank(a.tx) : ''; if (s.phase !== 'vote' || !me || !nd.edit || !(own ? tx && blankAt(nd) : Object.hasOwn(EDITS[nd.id].to, a.w)) || !canEdit(s, a.w)) return null;
-      let i = nd.o.findIndex(o => o.word === a.w && (!own || o.tx === tx));
+      const nd = s.node, own = a.w === BLANK, tx = own ? okBlank(a.tx) : ''; if (s.phase !== 'vote' || !me || !nd.edit || !(own ? tx && blankAt(nd) : Object.hasOwn(EDITS[nd.id].to, a.w)) || (own && nd.o.some(o => o.word === BLANK && o.tx === tx) ? false : !own && nd.o.some(o => o.word === a.w) ? false : !canEdit(s, a.w, me))) return null;
+      let i = nd.o.findIndex(o => o.word === a.w && (!own || o.tx === tx)); if (i >= 0 && !goodEdit(s, nd.o[i])) { if (!canEdit(s, a.w, me)) return null; Object.assign(nd.o[i], { by: me.name, pid: me.id }); } // 原本提出的人付不起，便由附議的人接手
       if (i < 0 && own) { // 每人只可提出一個寫法；改了主意便換掉，之前同意舊寫法的票作廢
         const o = { t: `把「${nd.edit}」改成「${tx}」`, tend: 'r', word: BLANK, tx, by: me.name, pid: me.id }; i = nd.o.findIndex(o => o.word === BLANK && o.pid === me.id);
         if (i < 0) i = nd.o.push(o) - 1; else { nd.o[i] = o; for (const id in s.votes) if (s.votes[id] === i) delete s.votes[id]; }
-      } else if (i < 0) { const o = editOption(nd.id, a.w, me.name); if (nd.type === 'tempt') o.ok = temptFill(s.players.filter(p => nd.t.includes(p.id)), o.ok); i = nd.o.push(o) - 1; }
+      } else if (i < 0) { const o = { ...editOption(nd.id, a.w, me.name), pid: me.id }; if (nd.type === 'tempt') o.ok = temptFill(s.players.filter(p => nd.t.includes(p.id)), o.ok); i = nd.o.push(o) - 1; }
       if (s.votes[a.id] === i) return null; s.votes[a.id] = i; maybeResolve(s, now); break;
     }
     case 'eat': { // 只影響自己，不算投票
@@ -1410,12 +1546,24 @@ export function reduce(old, a) {
     }
     case 'tell': { if (!me || !canTell(s)) return null; const q = s.plot, i = doing(s); if (i < CH_N) { q.c = q.e = i + 1; bit(s, s.node, 'end', CH[i].end); } else { q.r.tl = s.pid; step(s, 'tell', s.node); } break; }
     case 'pick': if (s.phase !== 'pick' || !me || s.ready[a.id] !== undefined || (s.node.kind === 'choice' && a.i !== 0 && a.i !== 1)) return null; if (s.node.kind === 'skill' && s.node.offers[me.id][a.i] && learnFull(me) && !learned(me).includes(a.drop)) return null; if (s.node.kind !== 'choice') takePick(s, me, a.i, a.drop); s.ready[a.id] = a.i; maybeResolve(s, now); break;
-    case 'buy': {
-      if (s.phase !== 'shop' || !me) return null; const g = s.node.goods[a.i]; if (!g || g.sold || s.ink < g.cost || (g.k === 'shard' && !canShard(s)) || (g.k === 'word' && (s.words.length >= BAG_MAX || s.words.includes(g.id)))) return null;
-      s.ink -= g.cost; g.sold = me.name;
-      if (g.k === 'shard') gainShard(s, g.id, []); else if (g.k === 'word') s.words.push(g.id); else if (g.k === 'equip') equipItem(s, me, g.id); else if (g.k === 'relic') { s.relics.push(g.id); const r = RELICS[g.id]; if (r.mhp) for (const p of standing(s)) { p.hp += r.mhp; p.self += r.mself; } } else for (const p of standing(s)) { heal(s, p, 'hp', 3); heal(s, p, 'self', 3); }
-      log(s, me.name, `買下${g.k === 'heal' ? '熱湯' : g.k === 'shard' ? `一塊「${MOTIFS[g.id].n}」的碎片` : g.k === 'word' ? `一個「${g.id}」字` : `「${(g.k === 'equip' ? EQUIP : RELICS)[g.id].n}」`}`); break;
+    case 'buy': { // 多人時，裝備用自己的墨；全隊用得着的，買的人付清碟子裡還欠的數目
+      if (s.phase !== 'shop' || !me) return null; const g = s.node.goods[a.i]; if (!g || g.sold || !canSell(s, g) || inkOf(s, me) < lacks(g)) return null;
+      if (s.purse && g.k !== 'equip') { putIn(s, me, g, lacks(g)); sell(s, me, g); } else { payInk(s, me, g.cost); sell(s, me, g); } break;
     }
+    case 'pool': { // 湊墨。夠數便自動買下；n 是 0 即是取回自己那一份
+      if (s.phase !== 'shop' || !me || !s.purse || again2(me, a)) return null; const g = s.node.goods[a.i]; if (!g || g.sold || g.k === 'equip' || !Number.isInteger(a.n) || a.n < 0) return null;
+      if (!a.n) { const n = (g.pool || {})[me.id]; if (!n) return null; me.ink += n; delete g.pool[me.id]; if (!Object.keys(g.pool).length) delete g.pool; break; }
+      if (!canSell(s, g) || a.n > lacks(g) || a.n > inkOf(s, me)) return null; putIn(s, me, g, a.n); if (!lacks(g)) sell(s, me, g); break;
+    }
+    case 'give': { // 送墨：隨時可以，立即收到
+      const t = s.players.find(p => p.id === a.to); if (!canGive(s, me, t, a.n) || again2(me, a)) return null; me.ink -= a.n; t.ink = (t.ink || 0) + a.n;
+      tellAll(s, GIVE_INK, 'ink', { 甲: me.name, 乙: t.name, 數: a.n }); log(s, me.name, `分了 ${a.n} 滴墨給${t.name}`); break;
+    }
+    case 'offer': { const t = s.players.find(p => p.id === a.to); if (!canOffer(s, me, t, a.k, a.old)) return null; const k = a.old ? me.old.k : a.k; s.offer = { from: me.id, to: t.id, k, g: a.old ? me.old.id : me[k], h: t[k] || null, pid: s.pid, ...(a.old ? { old: 1 } : {}) }; break; }
+    case 'take': if (!me || !s.offer || s.offer.to !== a.id || s.offer.g !== a.g || !offerOk(s)) return null; takeOffer(s, !!a.yes); break;
+    case 'unoffer': if (!me || !s.offer || s.offer.from !== a.id) return null; dropOffer(s); break;
+    case 'melt': if (!me || !me.old) return null; melt(s, me); break;
+    case 'node': if (!me || !nodeAct(s, me, a, now)) return null; break;
     case 'ready': {
       if (!['result', 'shop'].includes(s.phase) || !me || s.ready[a.id]) return null; s.ready[a.id] = 1;
       if (!s.deadline && s.settings.timer && humans(s).length > 1) s.deadline = now + (['open', 'choice', 'layer'].includes(s.node.type) ? 60000 : 35000);
@@ -1430,6 +1578,7 @@ export function reduce(old, a) {
       n.players = s.players.filter(p => !p.ai && !p.away).map(p => makePlayer(p.id, { ...p, known: [...(p.known || []), ...s.notes], ed: { ...p.ed, ...s.done }, nx: cleanEnd(s.node), pl: mainPlot(s), re: reOf(s), stats: (a.chars && a.chars[p.id]) || s.base[p.id] })); for (const p of n.players) { const w = s.players.find(q => q.id === p.id); if (w.tab) p.tab = w.tab; } n.base = s.base; n.v = s.v; n.pid = s.pid + 1; n.v++; return n; }
     default: return null;
   }
+  if (s.offer && !offerOk(s)) dropOffer(s);
   if (s.phase === 'lobby') { s.base = {}; for (const p of s.players) s.base[p.id] = { ...p.stats }; }
   s.v++;
   return s;

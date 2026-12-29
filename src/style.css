@@ -254,3 +254,6 @@ header.top{border-bottom-width:4px}
 .mem1>.bio{flex:1 0 100%;margin:0}
 .fig.blank.c1,.fig.blank.c2{color:#fff}.rdy .chat{height:auto;max-height:200px}
 @media(max-width:340px){.rdy .leaf .fig.blank{font-size:11px}}
+.amt{display:flex;gap:0;margin:12px 0;align-items:stretch}.amt button{min-width:52px;min-height:48px}.amt input{width:72px;min-height:48px;text-align:center;font-size:18px;border:2px solid var(--ink);border-inline:0;margin:0;padding:4px;background:var(--bg);color:var(--ink);appearance:textfield;-moz-appearance:textfield}.amt input::-webkit-inner-spin-button{appearance:none;margin:0}
+#modal h2+.sm{margin-top:10px}#modal .chips{margin-top:12px}.ask>b,.ask>small{display:block}.ask .row{margin-top:10px}.pooled{grid-column:1/-1}.opts button[data-a=node]>small{grid-column:1/-1}.opts .last{order:9}.stage .rule{margin:12px 0}
+.stage .rule~p{margin-top:12px}
