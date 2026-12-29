@@ -1,6 +1,6 @@
 import * as C from './content.js';
 import * as E from './engine.js';
-import { art } from './art.js';
+import { art, foe } from './art.js';
 import { portrait, onMissing } from './portrait.js';
 import * as S from './stand.js';
 import * as Up from './update.js';
@@ -56,7 +56,7 @@ function cast(hgMood, now) {
   const list = st.players.filter(p => p.id !== C.HG.id || !p.down), sets = new Map(list.filter(p => !p.ai).map(p => [p.id, p === own ? mine : S.listOf(net.stands && net.stands[p.id])]));
   if (![...sets.values()].some(Boolean)) return '';
   if (net.solo && !st.layer && st.node.type !== 'open' && !list.some(p => p.id === C.HG.id)) list.push({ ...C.HG });
-  const at = SPOTS[Math.min(5, list.length)] || SPOTS[5], many = list.length > 2;
+  const at = now && list.length < 3 ? [21, 45] : SPOTS[Math.min(5, list.length)] || SPOTS[5], many = list.length > 2;
   return list.slice(0, 5).map((p, i) => {
     const talk = now ? now === p.id : say === p.id, x = at[i]; if (p.id === C.HG.id) { const f = portrait(p.id, hgMood || 'calm'); return f ? `<div class="fig${talk ? ' talk' : ''}" style="left:${x}%">${f}</div>` : card(x, p.name, talk, 'hg', many); }
     const set = sets.get(p.id), mood = moodOf(p); if (!set) return card(x, p.name, talk, 'c' + (p.color | 0) + (p.down ? ' as-down' : ''), many);
@@ -76,6 +76,7 @@ function standBox() {
 /* ---------- 首頁 ---------- */
 const TITLE = `<b class="brand">AI-slop-trpg<small>${VERSION}</small></b>`;
 // 首頁的 AI 聲明以「角色資料只存在瀏覽器和 Firebase，從不送往 AI 服務」為前提。日後若有改動，必須一併修正那一句
+let typed = new URLSearchParams(location.search).get('room') || ''; // 首頁重畫時保留已輸入的房號
 let news = false; // 更新紀錄有沒有打開
 function home() {
   const c = curChar(), save = soloSave();
@@ -83,7 +84,7 @@ function home() {
   <div class="folio hm"><div class="leaf"><div class="hold"><div class="pic">${art('home')}</div><div class="who"><h1>有一行空白，剛好放得下你。</h1><p>帶着你的角色，走進被寫壞了的童話與神話。</p></div></div></div>${SPINE}<main class="page">
   <div class="row me">${c ? `${av(c)}<div><b>${esc(c.name)}</b><small>${C.TRAITS[c.trait].n}　${C.PERSONAS[c.persona].n}</small></div>` : '<p>還沒有角色。先捏一個，才可以出發。</p>'}<button data-a="chars">${c ? '更換或編輯' : '捏一個角色'}</button></div>
   <div class="boxes"><section><h2>單人冒險</h2><p>你和迴觀兩個人上路，沒有時限，進度會自動保存。</p>${save ? '<button class="go" data-a="resume">繼續上次冒險</button>' : ''}<button class="${save ? '' : 'go'}" data-a="solo">開始新冒險</button><small class="dim">關於這個地方來歷的內容，只會在單人出現。完整的主線故事仍在編寫，尚未推出。</small></section>
-  <section><h2>多人冒險</h2><p>最多 4 位玩家，由一人開房，把房號告訴朋友。迴觀可以作為第五位同行，不佔名額。</p>${cfg ? `<button class="nx" data-a="host">開房</button><form class="row" data-f="join"><input class="grow" type="text" id="roomcode" aria-label="五位房號" placeholder="五位房號" maxlength="5" autocapitalize="characters" autocomplete="off" value="${esc(new URLSearchParams(location.search).get('room') || '')}"><button>加入</button></form><small class="dim">${!me || me.guest ? '未登入便是訪客，系統會給你一個臨時帳號，並在建立 30 日後自動刪除。訪客的角色和收藏只存在這部裝置；想長期保存或換裝置遊玩，請以 Google 登入。' : '角色設定和收藏會跟着帳號走。頭像圖片不會，換裝置時要重新選一次。'}</small>` : '<p class="dim">這是試玩版，未接上連線服務，暫時只能單人遊玩。</p>'}</section></div>
+  <section><h2>多人冒險</h2><p>最多 4 位玩家，由一人開房，把房號告訴朋友。迴觀可以作為第五位同行，不佔名額。</p>${cfg ? `<button class="nx" data-a="host">開房</button><form class="row" data-f="join"><input class="grow" type="text" id="roomcode" aria-label="五位房號" placeholder="五位房號" maxlength="5" autocapitalize="characters" autocomplete="off" value="${esc(typed)}"><button>加入</button></form><small class="dim">${!me || me.guest ? '未登入便是訪客，系統會給你一個臨時帳號，並在建立 30 日後自動刪除。訪客的角色和收藏只存在這部裝置；想長期保存或換裝置遊玩，請以 Google 登入。' : '角色設定和收藏會跟着帳號走。頭像圖片不會，換裝置時要重新選一次。'}</small>` : '<p class="dim">這是試玩版，未接上連線服務，暫時只能單人遊玩。</p>'}</section></div>
   <div class="links"><button class="q" data-a="book">收藏</button><button class="q" data-a="news" aria-expanded="${news}">更新紀錄</button><button class="q" data-a="io">備份與還原</button></div>
   ${news ? `<div class="note" id="news"><h3>${VERSION}</h3><ul class="fx sm">${CHANGES[0].l.map(x => `<li>${x}</li>`).join('')}</ul>${CHANGES.length > 1 ? `<details><summary>以前的更新</summary>${CHANGES.slice(1).map(v => `<b class="sm">${v.v}</b><ul class="fx sm">${v.l.map(x => `<li>${x}</li>`).join('')}</ul>`).join('')}</details>` : ''}</div>` : ''}
   <p class="made sm">這裡大部分的文字和系統，都由 AI 生成。只有你親手創造的角色不是，也不會被送進 AI。</p></main></div></div>`;
@@ -311,12 +312,13 @@ function game() {
   // 迴觀在場的場面放立繪：序章、營火、口供不一、離別。沒有圖檔時不受影響
   const with_ = st.players.some(p => p.id === C.HG.id && !p.down), intro = !st.layer && !out && nd.type !== 'open', mood = intro ? (nd.type === 'prologue' && nd.k === 0 ? 'calm' : 'smile') : !with_ ? '' : nd.type === 'rest' ? 'smile' : (nd.view && nd.shown[C.HG.id]) || (nd.type === 'end' && nd.win && !nd.fell) ? 'odd' : '';
   const fight = st.phase === 'combat', stage = f(), cs = cast(mood, fight && (onStage()[0] || {}).id), oc = cs || (mood ? portrait(C.HG.id, mood) : '');
-  return { cast: !!cs, fight, pic: art(out ? 'void' : oc && intro ? 'sky' : pic, bossy || out ? null : st.mut, st.cors), over: oc + (fight ? plate() : ''), stage, side: side() };
+  return { cast: !!cs, fight, pic: art(out ? 'void' : oc && intro ? 'sky' : pic, bossy || out ? null : st.mut, st.cors), over: (fight ? `<div class="foe-fig${st.players.length < 3 ? ' few' : ''}">${foe(nd.id)}</div>` : '') + oc + (fight ? plate() : ''), stage, side: side() };
 }
 
 /* ---------- 畫面更新 ---------- */
 // 同一帳號在另一處接手了這個座位：這一處停下，隨時可以改回來
 const takenView = () => `<div class="wrap"><header class="top">${TITLE}</header><h1 style="margin-top:32px">已在另一處開啟</h1><p style="margin-top:14px">${net.solo ? '你在另一個分頁打開了單人冒險，所以這一頁停下來了。進度沒有遺失。' : '同一個帳號在另一個分頁或另一部裝置進入了這個房間，所以這一頁停下來了。你仍然在隊伍裡，進度沒有遺失。'}</p><div class="row"><button class="go" data-a="here">改回在這裡玩</button><button class="q" data-a="aside">回到首頁</button></div></div>`;
+let lastHome = '';
 function render() {
   if (view === 'room' && net && net.taken) { app.innerHTML = takenView(); return; }
   if (view === 'room' && st && st.phase !== 'lobby') {
@@ -328,7 +330,11 @@ function render() {
     clock(); netLine(); return;
   }
   const was = document.activeElement, act = was?.id, say = $('#say')?.value, key = !act && app.contains(was) && was.dataset.a ? `[data-a="${CSS.escape(was.dataset.a)}"]${was.dataset.v ? `[data-v="${CSS.escape(was.dataset.v)}"]` : ''}` : '', list = $('#look-o')?.scrollTop, box = $('#pick')?.scrollTop;
-  app.innerHTML = view === 'room' ? (st ? lobby() : '<div class="wrap"><p style="padding-top:40px">正在連接房間……</p></div>') : { home, chars, edit: editor, book }[view]();
+  const at = document.activeElement?.id === 'roomcode' ? document.activeElement.selectionStart : -1;
+  const html = view === 'room' ? (st ? lobby() : '<div class="wrap"><p style="padding-top:40px">正在連接房間……</p></div>') : { home, chars, edit: editor, book }[view]();
+  if (view === 'home' && html === lastHome && $('.home')) return; // 內容一樣便不重畫，以免打斷輸入
+  app.innerHTML = html; lastHome = view === 'home' ? html : '';
+  if (at >= 0 && $('#roomcode')) { $('#roomcode').focus(); $('#roomcode').setSelectionRange(at, at); }
   if (say) $('#say') && ($('#say').value = say); if (act) document.getElementById(act)?.focus({ preventScroll: true }); else if (key) $(key)?.focus({ preventScroll: true }); filterLooks(); if ($('#pick')) { $('#look-o').scrollTop = list || 0; $('#pick').scrollTop = box || 0; } scrollChat();
 }
 // 墨跡由濃變淡：只在翻到這一頁或換字時播一次，別人投票時不重播
@@ -438,7 +444,7 @@ const act = {
 function keep() { const y = scrollY; render(); scrollTo(0, y); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) act[b.dataset.a]?.(b.dataset.v, b.dataset); });
 document.addEventListener('toggle', e => { const d = e.target; if (d.dataset?.p) { if (d.open) openPl = d.dataset.p; else if (openPl === d.dataset.p) openPl = null; } }, true);
-document.addEventListener('input', e => { const d = e.target.dataset, v = e.target.value;
+document.addEventListener('input', e => { const d = e.target.dataset, v = e.target.value; if (e.target.id === 'roomcode') { typed = v; return; }
   if (e.target.id === 'g-at' && ds) { const c = draft, at = +v; ds = { ...ds, at }; dsNew = true; S.head(ds.pics.calm, at).then(x => { if (draft === c && ds && ds.at === at) { c.img = x; $('#headav').innerHTML = av({ ...c, name: c.name || '？' }); } }).catch(() => {}); }
   if (d.q) { pick.q[d.q] = v; filterLooks(); }
   if (d.d === 'name') $('#who-n').textContent = v.trim() || '未取名';

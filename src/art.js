@@ -1,14 +1,9 @@
 // 插圖：只用三角形和方形砌成。異變會真的改動畫面，侵蝕愈重，畫面碎得愈厲害。
-import { NEW } from './stories/index.js';
 import { SCENES as S } from './scenes.js';
 export { foe } from './foes.js';
-const Y = '#ffd34d', R = '#ff5148', B = '#0039a6', N = '#002868', K = '#15171c', W = '#ffffff', P = '#f4f1ea';
+const Y = '#ffd34d', R = '#ff5148', K = '#15171c', W = '#ffffff';
 const g = (pts, f) => `<path d="M${pts}z" fill="${f}"/>`;
-const tri = (x, y, w, h, f, s) => g(`${x} ${y}l${w / 2} ${-h}l${w / 2} ${h}`, f) + (s ? g(`${x + w / 2} ${y - h}l${w / 2} ${h}h${-w * .38}`, s) : '');
 const box = (x, y, w, h, f) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`;
-const dia = (x, y, r, f, s) => g(`${x} ${y - r}l${r} ${r}l${-r} ${r}l${-r} ${-r}`, f) + (s ? g(`${x} ${y - r}l${r} ${r}l${-r} ${r}`, s) : '');
-// 沒有剪紙新圖的故事，才用故事檔案自己的 ART
-for (const m of NEW) { const k = Object.keys(m.STORY)[0]; if (!S[k] && m.ART) S[k] = m.ART(K, Y, R, B, N, W, P, tri, box, dia); }
 const waves = (y, f, o) => `<path d="M0 ${y}${'l50 -26l50 26'.repeat(8)}V400H0z" fill="${f}" opacity="${o}"/>`;
 const wrap = (x, m) => ({
   swap: `<g transform="translate(800 0) scale(-1 1)" style="filter:invert(1)">${x}</g>`, mute: `<g style="filter:grayscale(1)">${x}</g>`, back: `<g transform="rotate(180 400 180)">${x}</g>`, giant: `<g transform="translate(-440 -270) scale(2.1)">${x}</g>`,
