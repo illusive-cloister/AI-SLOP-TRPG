@@ -1,4 +1,5 @@
 // 途中重提：角色原本的世界偶爾滲進故事裡，只作背景，不影響判定。鍵名與 src/tales.js 的 WORLDS 相同，每種世界十句
+import { MORE_WORLDS } from './worlds.js';
 export const SEEP = {
   city: [
     '前面有一部亮着燈的自動販賣機。{名字}湊近看，每種飲料的名稱都差了一筆。',
@@ -109,3 +110,4 @@ export const SEEP = {
     '有人在前面擺了一件很普通的東西，是{名字}原本的地方才會有的。它擺得太端正了。'
   ]
 };
+for (const [k, w] of Object.entries(MORE_WORLDS)) SEEP[k] = w.seep;

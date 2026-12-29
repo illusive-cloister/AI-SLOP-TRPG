@@ -1,4 +1,4 @@
-// 出身：句子和選項屬於同一位真人；由那個人執行；迴觀不使用；重連不變；並量度出現的次數
+// 特質：句子和選項屬於同一位真人；由那個人執行；迴觀不使用；重連不變；並量度出現的次數
 import * as E from '../src/engine.js'; import { SEE, WAY, GLANCE } from '../src/origins.js'; import { WAYS } from '../src/ways.js'; import { EVENTS, HG, TRAITS, PLAYABLE } from '../src/content.js';
 const ok = (n, x) => { console.log(x ? '✓' : '✗', n); if (!x) process.exitCode = 1; }, copy = x => JSON.parse(JSON.stringify(x)), T = PLAYABLE, st = { str: 40, dex: 40, int: 40, wil: 40, cha: 40 };
 const start = (n, seed, tr) => { let s = E.newRoom({ code: n === 1 ? E.SOLO : 'ABCDE', seed, host: 'p0', settings: { intro: false, tutorial: false } }); for (let i = 0; i < n; i++) s = E.reduce(s, { type: 'join', id: 'p' + i, char: { name: '名' + i, stats: st, trait: tr[i], persona: 'hot', skill: 'heavy', look: i % 2 ? { hair: '銀白色', height: '高挑', feat: ['貓尾巴'] } : {} }, now: 1 }); return E.reduce(s, { type: 'start', id: 'p0', now: 2 }); };
@@ -16,6 +16,6 @@ for (let g = 0; g < 900; g++) { const n = g % 3 ? 1 : 2 + g % 9 / 3, tr = Array.
   if (n === 1) { solo[tr[0]] = (solo[tr[0]] || 0) + mine; soloN[tr[0]] = (soloN[tr[0]] || 0) + 1; if (mine) twice.push(1); } }
 ok(`${games} 局：句子、選項、執行者全部正確`, !bad.length); if (bad.length) console.log([...new Set(bad)]);
 ok(`代價落在執行者身上（${hurt} 次），離線再回來後不變（${again} 次）`, hurt > 50 && again > 10);
-console.log(`每局 ${(ev / games).toFixed(1)} 個事件，其中試做的 ${(six / games).toFixed(1)} 個；留意到的事 ${(sees / games).toFixed(1)} 句（通用 ${(gl / games).toFixed(1)}）；出身選項 ${(ways / games).toFixed(2)} 個`);
-console.log('單人每局見到自己出身的選項：', Object.fromEntries(T.map(k => [TRAITS[k].n, +(solo[k] / soloN[k]).toFixed(2)])), `最少一次的局 ${(twice.length / Object.values(soloN).reduce((a, b) => a + b) * 100).toFixed(0)}%`);
+console.log(`每局 ${(ev / games).toFixed(1)} 個事件，其中試做的 ${(six / games).toFixed(1)} 個；留意到的事 ${(sees / games).toFixed(1)} 句（通用 ${(gl / games).toFixed(1)}）；特質選項 ${(ways / games).toFixed(2)} 個`);
+console.log('單人每局見到自己特質的選項：', Object.fromEntries(T.map(k => [TRAITS[k].n, +(solo[k] / soloN[k]).toFixed(2)])), `最少一次的局 ${(twice.length / Object.values(soloN).reduce((a, b) => a + b) * 100).toFixed(0)}%`);
 const only = start(1, 5, ['liar']); only.players[0].away = true; ok('墨不足時不出現要付墨的選項', Object.values(WAY).flatMap(w => Object.values(w)).filter(w => w.okf.ink < 0).length === 3);
