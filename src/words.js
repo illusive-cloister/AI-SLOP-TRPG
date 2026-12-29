@@ -1,6 +1,8 @@
 // 改字：把事件原文裡墨色未乾的詞換掉，故事便走向另一邊。想改文字，只需要改這個檔案。
 import { ALL_ACTS } from './acts/index.js';
 import { BLANK } from './blank.js';
+import { EDITS2, SAME } from './edits2.js';
+export { EDITS2 };
 export const WORDS = ['睡', '忘', '笑', '空', '歸', '光'];
 export const BAG_MAX = 5, EDIT_INK = 2, WORD_COST = 3; // 字囊最多放幾個字、每次改字用多少墨、攤檔的價錢
 
@@ -8,22 +10,14 @@ export const BAG_MAX = 5, EDIT_INK = 2, WORD_COST = 3; // 字囊最多放幾個�
 // 正文在 src/acts/
 export const EDITS = Object.fromEntries(ALL_ACTS.map(a => [a.id, a.edit]));
 
-// 一次改字的結果：{ a 改後的詞, ok, fx }。親手寫的字只有 a，結果由 engine.js 另外抽
-export const toOf = (id, e) => (e.w === BLANK ? { a: e.x } : EDITS[id] && EDITS[id].to[e.w]);
+// 一次改字：{ a 改後的詞, ok, fx }。親手寫的字只有 a
+export const toOf = (id, e) => { if (e.w === BLANK) return { a: e.x }; const o = EDITS[id] && EDITS[id].to[e.w], g = goodOf(id, e.w); return o && g && g.a ? { ...o, a: g.a } : o; };
+// 每一幕有一至兩個字會多出一條路（good），其餘的只換掉那個詞（plain）。只有前者寫進行記。沒有列在 EDITS2 的是單人劇情：接受的三個字全部算數
+export const goodOf = (id, w) => (Object.hasOwn(EDITS2, id) && Object.hasOwn(EDITS2[id].good, w) ? EDITS2[id].good[w] : null);
+const strip = x => x.replace(/[\p{P}\p{S}\s]/gu, '');
+// 親手寫的字，意思是不是和某個字一樣
+export const sameAs = (id, x) => { const t = strip(x); return (t && Object.keys((EDITS2[id] || {}).good || {}).find(w => SAME[w].includes(t) || strip(toOf(id, { w }).a) === t)) || ''; };
 
-// 改字的一刻：先顯示一句，再顯示結果
-export const MOMENT = [
-  '舊的字縮成一點，新的字慢慢站穩。沒有人提起原來那一句。',
-  '墨往旁邊讓了一讓，剛好讓出一個位置。',
-  '你放下那個字。四周靜了一下，像有人把一句話重新唸過。',
-  '換掉的字掉在地上，滾了兩圈，便不見了。',
-  '句子搖了一搖，很快習慣了。',
-  '新的字比旁邊的黑一點。過了一會，看上去便一直都在那裡。',
-  '有甚麼東西翻了個身，又繼續睡。',
-  '你聽見一聲很輕的「咦」，不知道是誰說的。',
-  '字放進去時有點緊。你按了按，它便服貼了。',
-  '風停了半拍，然後往另一個方向吹。'
-];
 // 得到一個字
 export const GOT = [
   '衣袖上沾了一個字，擦不掉，但可以摘下來：「{字}」。',

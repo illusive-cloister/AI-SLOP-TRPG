@@ -12,7 +12,7 @@
 - `src/scrub.js`：清理從網絡收到的房間資料。
 - `test/store.mjs`、`test/rooms.mjs`（要先啟動模擬器）：壞資料、兩個分頁、新舊版本同房與惡意內容。
 - `test/weapon.mjs`：武器與赤手空拳。
-- `src/words.js`：改字。可以改的詞、接受的字、結果和效果。每個事件都要有三個字的改法。`node test/words.mjs` 和 `node test/words-net.mjs`（要先啟動模擬器）驗證平手、逾時、斷線都不會自動用去字和墨。
+- `src/words.js`：改字。可以改的詞、接受的字、結果和效果。`src/edits2.js` 是每一幕六個字各自的句子；改完之後留在同一幕，由 `engine.js` 的 `doEdit` 處理。日後加新字：在 `WORDS` 加字，並在 `edits2.js` 的 `ANY` 寫通用句，不用逐幕補寫。新的一幕要寫齊六個字。`node test/words.mjs` 和 `node test/words-net.mjs`（要先啟動模擬器）驗證平手、逾時、斷線都不會自動用去字和墨。
 - `src/purse.js`：墨滴的分配、付款和湊墨（多人各人一份，單人一份）。`src/gift.js`、`src/share.js`：轉贈的畫面和文字。`src/nodes.js`：三個故事專屬地點的文字。`src/alone.js`：把多人說法換成單人說法，`node test/alone.mjs` 會檢查有沒有漏網。
 - `node test/v44.mjs`、`node test/v44-net.mjs`（要先啟動模擬器）驗證每次動作前後墨滴總數一致，以及斷線、離房和同時付款。
 - `test/tabs.mjs`（要先啟動模擬器，並建置單人版）：同一帳號雙開、兩部裝置同時存檔。
@@ -42,7 +42,7 @@
 - `test/v45.mjs`：碎片提問、岔路、按兩次確認、缺字、封面和翻頁的檢查（先建置單人版）。
 - `src/annals.js`：走過的故事、看過的結尾和改寫（`meta.tl`，只會變多）。`src/feats.js`：成就，新增一項只要在 `FEATS` 加一行；與單人故事有關的要加 `solo`，未達成時不顯示名稱。
 - `src/fx.js`：翻開封面和文字逐段浮現。每頁只播一次，不影響遊戲狀態。`node test/v43.mjs`（先建置單人版）和 `node test/v43-net.mjs`（要先啟動模擬器並建置）檢查以上各項。
-- `src/book.js`：局外成長（行記、經歷、想起、行囊）的規則與存檔合併；`src/book-text.js` 是文字，`src/diary.js` 是畫面。成長的是經歷和選擇，不加能力值。新增一種行囊：在 `KITS` 加一行，再在 `engine.js` 寫效果。迴觀和單人連續故事的事件不可成為經歷。`node test/book.mjs` 檢查規則、舊存檔、兩部裝置合併與斷線；`node test/book-net.mjs`（要先啟動模擬器並建置）檢查多人。
+- `src/book.js`：局外成長（行記、經歷、舊頁、帶出門和帶回來的東西）的規則與存檔合併；`src/book-text.js` 和 `src/growth.js` 是文字，`src/diary.js` 是畫面。成長的是經歷和選擇，不加能力值。新增一種常備的東西：在 `KITS` 加一行，再在 `engine.js` 的 `useKits` 寫效果；新的紀念品在 `KEEP` 會自動分到一種用處。`node test/v46.mjs` 和 `node test/v46-net.mjs`（要模擬器）檢查改字、用上經歷、帶出門的東西和舊存檔。迴觀和單人連續故事的事件不可成為經歷。`node test/book.mjs` 檢查規則、舊存檔、兩部裝置合併與斷線；`node test/book-net.mjs`（要先啟動模擬器並建置）檢查多人。
 - `src/replay.js`：重看單人故事的規則與存檔合併（另一份進度，原有進度不變）；`src/replay-data.js` 是介面用字，已打亂，用 `tools/plot-pack.mjs` 產生。測試：`test/replay.mjs`。
 - `src/trace-text.js`：故事認得你。帶着某個故事的經歷再走進去時的句子，每個故事十句以上，寫留下來的東西，不可和正文矛盾；規則在 `engine.js` 的 `knownDoor`、`traceOf`。加故事時在這裡加一組。`node test/knows.mjs` 檢查。
 - `src/main.js`、`src/art.js`、`src/style.css`：畫面與插圖。

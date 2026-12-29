@@ -1,6 +1,7 @@
 // 分墨、送裝備、換下來的舊裝備、攤檔湊墨、特殊節點的畫面。x 是 main.js 給的工具：{ E, C, esc, av, st, me, solo, shIcon, H, W }
 import { SHARE_UI as U } from './share.js';
 import { NODES } from './nodes.js';
+import { UI as GU } from './growth.js';
 import { icon } from './icons.js';
 const put = (t, m) => t.replace(/\{(甲|乙|物二|物|數|貨)\}/g, (_, k) => m[k] ?? '');
 const mates = x => x.st.players.filter(p => !p.ai && p !== x.me);
@@ -12,7 +13,7 @@ export function offerBar(x) {
   const { st, me, esc, C } = x, o = st.offer, out = [], name = id => esc((st.players.find(p => p.id === id) || {}).name || ''); if (!me) return '';
   if (o && o.to === me.id) { const e = x.E.isForged(st.players.find(p => p.id === o.from) || {}, o.g) ? x.E.forgedOf(o.g) : C.EQUIP[o.g], m = { 甲: name(o.from), 物: e.n, 物二: o.h ? C.EQUIP[o.h].n : '' }; out.push(`<div class="note ask"><b>${put(o.h ? U.gear.swap : U.gear.offer, m)}</b><small>${C.SLOTS[o.k]}　${e.n}：${e.d}${o.h ? `<br>你現在的「${m.物二}」：${x.E.gearIn(me, o.k).d}` : ''}<br>轉手不會回復生命或自我。</small><div class="row">${btn('take', o.g, o.h ? U.gear.yes2 : U.gear.yes, 'go', false, o.h ? `交出「${m.物二}」` : '')}${btn('refuse', o.g, U.gear.no)}</div></div>`); }
   if (o && o.from === me.id) out.push(`<div class="note ask"><b>「${C.EQUIP[o.g].n}」：${put(U.gear.wait, { 乙: name(o.to) })}</b><div class="row">${btn('unoffer', '', o.old ? put(U.old.ink, {}) : '收回')}</div></div>`);
-  if (me.old && !(o && o.old && o.from === me.id)) { const ms = o ? [] : x.E.matesFor(st, me).filter(p => x.E.canOffer(st, me, p, me.old.k, true)); out.push(`<div class="note ask"><b>${put(U.old.ask, { 物: C.EQUIP[me.old.id].n })}</b><small>不選的話，走多一頁便會化成墨。</small><div class="row">${btn('melt', '', U.old.ink, 'go', false, `「${C.EQUIP[me.old.id].n}」會消失`)}${ms.map(p => btn('giveold2', esc(p.id), put(U.old.give, { 乙: esc(p.name) }), '', false, `送出「${C.EQUIP[me.old.id].n}」`)).join('')}</div></div>`); }
+  if (me.old && !(o && o.old && o.from === me.id)) { const ms = o ? [] : x.E.matesFor(st, me).filter(p => x.E.canOffer(st, me, p, me.old.k, true)); out.push(`<div class="note ask"><b>${put(U.old.ask, { 物: C.EQUIP[me.old.id].n })}</b><small>${me.old.b ? GU.backInk : '不選的話，走多一頁便會化成墨。'}</small><div class="row">${btn('melt', '', me.old.b ? '留在這裡' : U.old.ink, 'go', false, `「${C.EQUIP[me.old.id].n}」會消失`)}${ms.map(p => btn('giveold2', esc(p.id), put(U.old.give, { 乙: esc(p.name) }), '', false, `送出「${C.EQUIP[me.old.id].n}」`)).join('')}</div></div>`); }
   return out.join('');
 }
 

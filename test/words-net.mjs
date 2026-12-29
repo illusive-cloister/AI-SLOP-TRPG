@@ -23,6 +23,7 @@ const url = P[1].url(); await P[1].goto('about:blank'); await P[0].click('.stage
 s = await until(s => s.players[1].away); ok('提議的人斷線：字和墨都沒有用去', s.words.length === 2 && s.players.filter(p => !p.ai).every(p => p.ink >= 2) && s.phase === 'vote' && s.node.o.some(o => o.word));
 await P[1].goto(url); if (!await P[1].locator('.stage h2').count()) { await P[1].fill('#roomcode', code); await P[1].click('form[data-f=join] button'); }
 await until(s => !s.players[1].away); await P[1].locator('.stage .wet').waitFor(); ok('重連後仍在同一個事件，看得見提議', await P[1].getByText('把「' + s.node.edit).count() === 1);
-await P[2].locator('.stage [data-a=vote]').last().click(); s = await until(s => s.phase === 'result'); ok('過半數同意後改字成立，只用去一個字', !!s.node.edited && s.words.length === 1);
-await P[2].locator('.story s').waitFor(); await P[2].screenshot({ path: '/tmp/w-net-result.png', fullPage: true });
+await P[2].locator('.stage [data-a=vote]').last().click(); s = await until(s => s.node.ed); ok('過半數同意後改字成立，留在同一幕，只用去一個字', s.phase === 'vote' && !!s.node.ed.x && s.words.length === 1 && !Object.keys(s.votes).length);
+for (const p of P) await p.locator('.edx').waitFor(); ok('三個人都看見新的句子，選項仍在', (await Promise.all(P.map(p => p.locator('.stage [data-a=vote]').count()))).every(n => n >= 2)); await P[1].goto('about:blank'); await until(s => s.players[1].away); await P[1].goto(url); if (!await P[1].locator('.stage h2').count()) { await P[1].fill('#roomcode', code); await P[1].click('form[data-f=join] button'); } await P[1].locator('.edx').waitFor(); ok('改字之後斷線，回來仍看見新的句子', (await P[1].locator('.wet').innerText()).includes(s.node.ed.a.replace(/^[，。]+|[，。]+$/g, '')));
+await P[2].screenshot({ path: '/tmp/w-net-result.png', fullPage: true });
 ok('沒有頁面錯誤', !errs.length); console.log(errs); await b.close(); srv.close();

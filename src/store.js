@@ -9,9 +9,9 @@ import { fitCoda } from './acts.js';
 import { clean, fitTale, WORLDS, REASONS } from './tales.js';
 import { fitTl, joinTl, oldTl } from './annals.js';
 import { fitFt, joinFt, fitFl } from './feats.js';
-import { fitBooks, fitTodo, fitPacks, oldPages, joinBooks } from './book.js';
+import { fitBooks, fitTodo, fitPacks, oldPages, joinBooks, fitPast, fitBack, fitTake, fitTook, convert, firstTime } from './book.js';
 const KEY = 'slop.meta';
-const blank = () => ({ chars: [], cur: null, notes: [], ends: [], runs: 0, wins: 0, hg: 0, best: 0, items: [], keeps: [], opened: [], ops: [], edits: {}, gone: [], plot: {}, nx: 0, coda: {}, books: {}, todo: [], kit: {}, old: 0, oldT: 0, oldTo: '', team: 3, mt: {}, po: {}, pz: 0, tl: {}, ft: {}, fl: [], pre: {} }); // pz 是上一次重置單人劇情的時間，po 是重置之前讀過的進度，只供收藏顯示。tl 走過的故事、ft 成就、fl 成就用的記號、pre 上次出發的選擇
+const blank = () => ({ chars: [], cur: null, notes: [], ends: [], runs: 0, wins: 0, hg: 0, best: 0, items: [], keeps: [], opened: [], ops: [], edits: {}, gone: [], plot: {}, nx: 0, coda: {}, books: {}, todo: [], kit: {}, old: 0, oldT: 0, oldTo: '', team: 3, mt: {}, po: {}, pz: 0, tl: {}, ft: {}, fl: [], pre: {}, past: {}, back: { v: '', t: 0, r: '' }, take: [], took: [], armOk: 0, armT: 0, pn: 0 }); // pz 是上一次重置單人劇情的時間，po 是重置之前讀過的進度，只供收藏顯示。tl 走過的故事、ft 成就、fl 成就用的記號、pre 上次出發的選擇
 const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}), own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
 // 這個版本不認識的選項（由較新版本的頁面存下）：暫時用預設值顯示，原值收在 later，等認識的版本讀到時還原
 const PICKS = { trait: [k => PLAYABLE.includes(k), 'scribe'], persona: [k => own(PERSONAS, k), 'calm'], skill: [k => STARTERS.includes(k), 'read'], w: [k => own(WORLDS, k), 'own'], y: [k => own(REASONS, k), 'stray'] };
@@ -32,7 +32,7 @@ export function fixChar(c) {
 // 整理整份資料：格式不對的欄位用預設值，不認識的欄位原樣保留
 function tidy(x) { const o = { ...blank(), ...obj(x) }, first = !Object.hasOwn(obj(x), 'books'); for (const [k, v] of Object.entries(blank())) if (Array.isArray(v) ? !Array.isArray(o[k]) : typeof v === 'number' && !Number.isFinite(o[k])) o[k] = v; o.chars = o.chars.map(fixChar).filter(Boolean); o.edits = { ...obj(o.edits), ...fitEdits(o.edits) }; o.plot = { ...obj(o.plot), ...fitPlot(o.plot), ...(obj(o.plot).re ? { re: fitRe(o.plot.re) } : {}) }; o.coda = { ...obj(o.coda), ...fitCoda(o.coda) }; o.mt = { ...obj(o.mt), ...fitMt(o.mt) }; o.po = fitPlot(o.po); const old = !Object.hasOwn(obj(x), 'tl'); o.ft = fitFt(o.ft); o.fl = fitFl(o.fl); o.pre = fitPre(o.pre);
   // 行記：第一次讀到舊資料時，把以前的冒險折成篇數，等玩家選一位角色收下
-  o.books = fitBooks(o.books); o.todo = fitTodo(o.todo); o.kit = fitPacks(o.kit); if (typeof o.oldTo !== 'string') o.oldTo = ''; if (first) { o.old = oldPages(o); o.oldT = o.runs ? Date.now() : 0; } o.tl = old ? oldTl(o) : fitTl(o.tl); return o; }
+  o.books = fitBooks(o.books); o.todo = fitTodo(o.todo); o.kit = fitPacks(o.kit, o.keeps); o.past = fitPast(o.past); o.back = fitBack(o.back); o.take = fitTake(o.take); o.took = fitTook(o.took); if (typeof o.oldTo !== 'string') o.oldTo = ''; if (first) { o.old = oldPages(o); o.oldT = o.runs ? Date.now() : 0; } o.tl = old ? oldTl(o) : fitTl(o.tl); convert(o); if (!Object.hasOwn(obj(x), 'past')) firstTime(o); return o; }
 // 上次出發時的選擇：教學、開場、難度、時限、迴觀同行。沒有選過的項目不存
 export function fitPre(p) { p = obj(p); const o = {}; for (const k of ['tutorial', 'intro', 'guide']) if (typeof p[k] === 'boolean') o[k] = p[k]; if ([1, 2, 3].includes(p.diff)) o.diff = p.diff; if ([0, 30, 60, 90].includes(p.timer)) o.timer = p.timer; if (Number.isFinite(p.t)) o.t = p.t; return o; }
 export let meta = blank();

@@ -9,7 +9,7 @@ import { BLANK } from './blank.js';
 import { fitMt, count } from './multi.js';
 import { bookOf, pages } from './book.js';
 const keeps = (m, list) => m.keeps.filter(k => list.some(x => x.id === k)).length, thick = m => Math.max(0, ...Object.keys(m.books).map(k => pages(bookOf(m, k)))), plot = m => maxPlot(m.plot, m.po), words = m => Object.values(m.tl).reduce((n, t) => n + t.w.length, 0);
-const recs = m => Object.values(m.books).flatMap(b => Object.values(b.x));
+const recs = m => [...Object.values(m.books).map(b => b.x), ...Object.values(m.past || {})].flatMap(x => Object.values(x));
 const flag = k => m => m.fl.includes(k);
 export const FEATS = [
   { id: 'step', n: '頁角的鞋印', x: '第一頁的角落多了一個鞋印。量過了，是你的尺碼。', how: '走完一局，好壞都可以。', ok: m => m.runs >= 1 },
