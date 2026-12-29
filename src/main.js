@@ -179,9 +179,9 @@ const edNow = () => (ed.pid === st.pid ? ed : (ed = { pid: st.pid, open: false, 
 const tile = w => `<b class="tile">${esc(w)}</b>`, bag = () => (st.words || []).map(tile).join('');
 const gaps = t => esc(t).replace(/\n\n/g, '<span class="gap"></span>'); // 段落之間留半行
 function storyView(nd) {
-  const e = W.EDITS[nd.id], v = edNow(), to = v.w && e.to[v.w], at = nd.x.indexOf(nd.edit), a = nd.x.slice(0, at), b = nd.x.slice(at + nd.edit.length), dot = (b.match(/^[，。」]+/) || [''])[0]; // 標點跟着詞走，不會獨自掉到下一行
+  const e = W.EDITS[nd.id], v = edNow(), to = v.w && e.to[v.w], at = nd.x.indexOf(nd.edit), pre = (nd.x.slice(0, at).match(/[「『（〈《]+$/) || [''])[0], a = nd.x.slice(0, at - pre.length), b = nd.x.slice(at + nd.edit.length), dot = (b.match(/^[，。！？；：、」』）〉》…]+/) || [''])[0]; // 標點跟着詞走，不會獨自掉到下一行
   const past = nd.past ? `<p class="past">${esc(nd.past)}</p>` : '';
-  return `<p class="story">${gaps(a)}<span class="keep"><button class="wet${to ? ' new' : ''}" data-a="wet" aria-expanded="${v.open}">${esc(to ? to.a : nd.edit)}</button>${esc(dot)}</span>${gaps(b.slice(dot.length))}</p>${v.open ? editBox(nd, e, v) : `<small class="wetnote">紅線上的字可以改，點一下看看。${inkLine()}</small>`}${past}`;
+  return `<p class="story">${gaps(a)}<span class="keep">${esc(pre)}<button class="wet${to ? ' new' : ''}" data-a="wet" aria-expanded="${v.open}">${esc(to ? to.a : nd.edit)}</button>${esc(dot)}</span>${gaps(b.slice(dot.length))}</p>${v.open ? editBox(nd, e, v) : `<small class="wetnote">紅線上的字可以改，點一下看看。${inkLine()}</small>`}${past}`;
 }
 function editBox(nd, e, v) {
   const ws = st.words || [], poor = st.ink < W.EDIT_INK, need = E.editNeed(st), done = v.w && nd.o.some(o => o.word === v.w);
