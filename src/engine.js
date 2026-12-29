@@ -15,9 +15,10 @@ import { HG_DOOR, HG_PHASE, HG_DRIP, HG_GONE, HG_BACK, HG_DRIP_TEAM, HG_NAME, HG
 import { REASONS, ENTER, clean, fitTale, taleOf, temptNode, temptFill, factsOf, homeOf } from './tales.js';
 import { deed, fitKit, fitCarry, fitRec, fillRec, recTitle, recStory, RECALL, RECALL_TEAM } from './book.js';
 import { RECALL as RECALL_X, HG_READ } from './book-text.js';
+import { KNOWS, KNOWS_MORE, KNOWN_DOOR } from './trace-text.js';
 import { P, CH, chId, fitPlot, maxPlot, MATE, SEE_ID } from './plot.js';
 
-export const VER = 18; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
+export const VER = 20; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
 const VER_ACTS = 17; // 由這一版起，改好的故事三幕依次出現
 export const LAYERS = 5, GOAL = 5; // GOAL：走完一稿需要的探索步數
 export const STAT_MIN = 15, STAT_MAX = 60, STAT_SUM = 200, STAT_CAP = 90;
@@ -497,12 +498,29 @@ function rollCors(s, layer) {
   for (const k of pool) { if (out.length >= n) break; if (!out.some(o => (CORS[o].no || []).includes(k) || (CORS[k].no || []).includes(o))) out.push(k); }
   return out;
 }
+// 故事認得你：誰帶着這些故事的經歷。回傳 [角色, 經歷]
+const carried = (s, f) => humans(s).flatMap(p => ((p.bk || {}).x || []).filter(r => f(recStory(r))).map(r => [p, r]));
+const KNOWN_BY = 3; // 第四稿之前必定有一扇門通往其中一段經歷，每局一次
+// 在哪一稿出現由抽籤決定，最遲第三稿。全隊先抽人，再抽那人的經歷，不會被經歷較多的人佔去
+function knownDoor(s) {
+  if (s.endless || s.kd || s.layer >= KNOWN_BY) return null;
+  const all = carried(s, k => STORIES[k] && k !== s.story && !s.seen.includes(k)); if (!all.length || rnd(s) >= 1 / (KNOWN_BY - s.layer)) return null; // 沒有經歷便不抽籤，和以前完全一樣
+  const p = pick(s, [...new Set(all.map(a => a[0]))]); s.kd = 1; return pick(s, all.filter(a => a[0] === p));
+}
+// 走進那個故事時，留下來的痕跡。髮色那一句只給填了髮色的人；改過的字和專屬做法再多一句
+function traceOf(s) {
+  const all = carried(s, k => k === s.story); if (!all.length || !KNOWS[s.story]) return null;
+  const p = pick(s, [...new Set(all.map(a => a[0]))]), r = pick(s, all.filter(a => a[0] === p))[1], w = lookWords(p), can = KNOWS[s.story].filter(t => !t.includes('{髮色}') || w.hair);
+  const x = fillLook(fresh(s, 'knows-' + s.story + (w.hair ? '1' : ''), can), p.name, w), more = KNOWS_MORE[r.k];
+  return { id: p.id, x: x + (more ? '\n\n' + fillRec(fresh(s, 'knows-' + r.k, more), r, p.name) : '') };
+}
 function doorOptions(s) {
   let st = shuffle(s, Object.keys(STORIES).filter(k => !s.seen.includes(k)));
   if (st.length < 2) st = shuffle(s, Object.keys(STORIES).filter(k => k !== s.story));
   const been = k => s.players.reduce((n, p) => n + ((p.co || {})[k] || []).length, 0); st = st.map(k => [k, been(k)]).sort((x, y) => x[1] - y[1]).map(x => x[0]); // 以前走完次數較少的故事先出現
+  const kn = knownDoor(s), at = kn ? int(s, 2) : -1; if (kn) { const k = recStory(kn[1]), other = st.find(x => x !== k); st = at ? [other, k] : [k, other]; } // 另一扇是全隊走完次數最少的故事
   const mu = shuffle(s, Object.keys(MUTS).filter(k => k !== s.mut));
-  const o = [0, 1].map(i => ({ t: STORIES[st[i]].door, d: MUTS[mu[i]].door + '。', story: st[i], mut: mu[i] }));
+  const o = [0, 1].map(i => ({ t: STORIES[st[i]].door, d: MUTS[mu[i]].door + '。' + (i === at ? fillLook(fresh(s, 'kdoor', KNOWN_DOOR), kn[0].name, {}) : ''), story: st[i], mut: mu[i] }));
   if (s.endless) o.push({ t: '合上書，就此離開', d: '帶着目前的一切結算。', quit: true });
   return o;
 }
@@ -537,14 +555,14 @@ const TITLE_MUT = { paper: '紙造' }, TITLE_STORY = { bird: '填海記', perseu
 export const titleFor = (mut, story) => `${TITLE_MUT[mut] || MUTS[mut].n}的${TITLE_STORY[story] || STORIES[story].n}`;
 export const titleOf = s => (MUTS[s.mut] && STORIES[s.story] ? titleFor(s.mut, s.story) : '');
 function showLayer(s, out, now, words = [], more = {}) {
-  const st = STORIES[s.story], note = nextNote(s);
+  const st = STORIES[s.story], note = nextNote(s), mem = traceOf(s);
   if (note != null) s.notes.push(note);
   s.next = { go: 'event' };
   log(s, titleOf(s), `異變「${MUTS[s.mut].n}」${s.cors.length ? '，侵蝕「' + s.cors.map(c => CORS[c].n).join('」「') + '」' : ''}`);
   // 第一層的線索：編號放在狀態裡，畫面只讓本人看見自己的一段
   let clue = null;
   if (s.layer === 1) for (const p of s.players) if (!p.ai && !(p.q && p.q.c !== undefined)) { p.q = { ...p.q, c: int(s, REASONS[taleOf(p).y].clue.length) }; (clue = clue || {})[p.id] = p.q.c; }
-  showResult(s, { type: 'layer', n: st.n, src: st.src, x: st.intro, x2: (actsOf(s) && actsOf(s).mut[s.mut]) || fill(s, MUTS[s.mut].x), fx: out, note, ...more, ...(words.length ? { words } : {}), ...(clue ? { clue } : {}) }, now);
+  showResult(s, { type: 'layer', n: st.n, src: st.src, x: st.intro, x2: (actsOf(s) && actsOf(s).mut[s.mut]) || fill(s, MUTS[s.mut].x), fx: out, note, ...(mem ? { mem } : {}), ...more, ...(words.length ? { words } : {}), ...(clue ? { clue } : {}) }, now);
 }
 // 個人任務的誘惑：第 2 至 4 層，每稿最多一段，原因相同的人共用。剩下的層數剛好夠時必定出現
 function temptsLeft(s) { return s.layer > 4 || s.endless ? [] : [...new Set(s.players.filter(p => !p.ai).map(p => taleOf(p).y))].filter(y => !(s.tempted || []).includes(y)); }
