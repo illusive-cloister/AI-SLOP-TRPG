@@ -11,6 +11,7 @@ import * as W from './words.js';
 import * as H from './shards.js';
 import { M, MT_KEEPS, joinMt, fitMt, sheetText } from './multi.js';
 import { P, CH, CH_N, MATE, fitPlot, PLOT_KEYS, REP_KEEP } from './plot.js';
+import { T as RT, joinRe } from './replay.js';
 import * as B from './book.js';
 import * as D from './diary.js';
 import { ACT_N } from './acts.js';
@@ -133,6 +134,13 @@ function book() {
 /* ---------- 房間 ---------- */
 // 這個座位正在用的角色，資料在這部裝置裡
 const myChar = () => { const p = me_(), c = curChar(); return p && c && p.cid === c.id ? c : null; };
+// 重看單人故事：手上有那張紙、或者看到一半，才會出現
+function replayBox(s) {
+  const r = E.reState(s), U = RT.UI, pj = `<label class="ck"><input type="checkbox" id="o-pj" data-set="pj" ${s.settings.pj !== false ? 'checked' : ''}>${U.pj}</label><p class="sm dim">${U.pjD}</p>`; if (!r.can) return '';
+  if (r.active) return `<div class="note" id="re"><b>${U.on}</b><div class="chips" style="margin:10px 0">${[[1, U.cont], [0, U.now]].map(([v, n]) => `<button class="${+r.on === v ? 'on' : ''}" aria-pressed="${+r.on === v}" data-a="replay" data-v="${v}">${n}</button>`).join('')}</div>${r.on ? pj : `<p class="sm">${U.nowD}</p>`}</div>`;
+  return `<div class="note" id="re"><b>${U.n}</b>${r.on ? `<p>${U.ready}</p>${pj}<button data-a="replay" data-v="0">${U.undo}</button>` : `<p>${U.d}</p><button data-a="askreplay">${U.use}</button>`}</div>`;
+}
+const replayAsk = () => { const U = RT.UI, ul = (t, a) => `<h3 style="margin-top:14px">${t}</h3><ul class="fx sm">${a.map(x => `<li>${x}</li>`).join('')}</ul>`; return `<div class="scroll"><h2>${U.ask}</h2><p style="margin-top:12px">${U.lead}</p>${ul(U.loseT, U.lose)}${ul(U.keepT, U.keep)}<p class="sm">${U.safe}</p></div><div class="row"><button class="go" data-a="close">${U.no}</button><button data-a="replay" data-v="1">${U.go}</button></div>`; };
 function lobby() {
   const s = st, isHost = s.host === net.uid, mine = myChar(), S = s.settings, dis = isHost ? '' : 'disabled';
   return `<div class="wrap"><header class="top"><b>${net.solo ? '單人冒險' : '房間'}</b><button class="q" data-a="leave">離開</button></header><div class="cols">
@@ -140,7 +148,7 @@ function lobby() {
   ${s.players.map(p => `<div class="row pl">${av(p)}<div><b>${esc(p.name)}</b>${p.id === s.host && !net.solo ? '（房主）' : ''}${p.bk && p.bk.ti ? `　《${esc(p.bk.ti)}》` : ''}<br><small class="dim">${C.TRAITS[p.trait].n}：${C.TRAITS[p.trait].d}</small>${lookText(p) ? `<div class="sm">${esc(lookText(p))}</div>` : ''}${p.bio ? `<div class="sm bio">${esc(p.bio)}</div>` : ''}</div></div>`).join('')}
   ${E.companions(s).map(c => `<div class="row pl">${av(c)}<div><b>${c.name}</b>${net.solo ? '' : '（同行，不佔名額）'}<br><small class="dim">${c.intro}</small></div></div>`).join('')}${E.canPick(s) ? (fitPlot(meta.plot).cz ? '' : P.CHOOSE.split('\n\n').map(x => para(x)).join('')) + `<label class="ck"><input type="checkbox" id="o-h" data-set="hg" ${E.guideOn(s) ? 'checked' : ''}>${C.HG.name}同行</label><label class="ck"><input type="checkbox" id="o-m" data-set="mate" ${E.mateOn(s) ? 'checked' : ''}>${MATE.name}同行</label>` : ''}
   ${net.solo ? '' : `<small class="dim">${s.players.length}/${E.PARTY_MAX} 人。人齊後由房主開始。</small>${isHost ? `<br><small class="${net.oldRules ? 'red' : 'dim'}">${net.oldRules ? '資料庫規則仍是舊版：隊友看不到立繪，房間也沒有保護。' : '資料庫規則已生效：隊友看得到立繪，外人不能改寫這個房間。'}</small>` : ''}`}</section>
-  <section>${mine ? D.packView(meta, mine, s.players.filter(p => p.id !== net.uid), openPl === 'pack', DX) : ''}<h3>難度</h3><div class="chips">${Object.entries(E.DIFFS).map(([k, d]) => `<button ${dis} class="${S.diff == k ? 'on' : ''}" data-a="set" data-k="diff" data-v="${k}">${d.n}</button>`).join('')}</div><p style="margin-top:10px">${E.DIFFS[S.diff].d}</p>
+  <section>${mine ? D.packView(meta, mine, s.players.filter(p => p.id !== net.uid), openPl === 'pack', DX) : ''}${net.solo ? replayBox(s) : ''}<h3>難度</h3><div class="chips">${Object.entries(E.DIFFS).map(([k, d]) => `<button ${dis} class="${S.diff == k ? 'on' : ''}" data-a="set" data-k="diff" data-v="${k}">${d.n}</button>`).join('')}</div><p style="margin-top:10px">${E.DIFFS[S.diff].d}</p>
   ${net.solo ? '' : `<label class="ck"><input type="checkbox" id="o-g" ${dis} data-set="guide" ${S.guide ? 'checked' : ''}>迴觀同行（不佔 4 人名額）</label>`}<label class="ck"><input type="checkbox" id="o-t" ${dis} data-set="tutorial" ${S.tutorial ? 'checked' : ''}>先走一遍教學</label><label class="ck"><input type="checkbox" id="o-i" ${dis} data-set="intro" ${S.intro !== false ? 'checked' : ''}>播放各人走進故事前的開場</label>
   ${net.solo ? '' : `<h3 style="margin-top:12px">每次選擇的時限</h3><div class="chips">${[30, 60, 90, 0].map(t => `<button ${dis} class="${S.timer === t ? 'on' : ''}" data-a="set" data-k="timer" data-v="${t}">${t ? t + ' 秒' : '不限時'}</button>`).join('')}</div>`}</section></div>
   <div class="row" style="margin-top:24px">${isHost ? '<button class="go" data-a="start">翻開第一頁</button>' : '<p>等待房主開始。</p>'}</div>${net.solo ? '' : `<div style="max-width:560px;margin-top:20px">${chatBox()}</div>`}</div>`;
@@ -159,7 +167,7 @@ const mutLine = () => st.mut && st.layer ? `<span>異變「${C.MUTS[st.mut].n}�
 const steps = (n, all, x, w) => `<span class="prog" role="img" aria-label="${x}"><small class="wide">${w}</small> ${Array.from({ length: all }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')} ${n}/${all}</span>`;
 const progBar = () => st.layer && !['door', 'cross', 'boss'].includes(st.node.type) ? E.acting(st) ? steps(E.actNow(st), ACT_N, `這一稿共 ${ACT_N} 幕，現在是第 ${Math.max(1, E.actNow(st))} 幕`, '幕') : steps(st.prog, E.GOAL, `這一稿走了 ${st.prog} 步，共 ${E.GOAL} 步`, '探索') : '';
 // 頂欄：第幾稿、哪個故事、走了幾步
-const where = () => st.node && st.node.type === 'duel' ? TITLE : st.layer ? `<span class="at"><b>${E.draftName(st.layer)}</b><small class="wide">${st.endless ? '無限冒險' : '共五稿'}</small><span>${E.titleOf(st)}</span>${st.cors.length ? '<small class="red">侵蝕</small>' : ''}</span>${progBar()}` : TITLE;
+const where = () => st.node && st.node.type === 'duel' ? TITLE : st.layer ? `<span class="at"><b>${E.draftName(st.layer)}</b><small class="wide">${st.endless ? '無限冒險' : '共五稿'}</small><span>${E.titleOf(st)}</span>${st.cors.length ? '<small class="red">侵蝕</small>' : ''}</span>${E.replaying(st) ? `<small class="dim">${RT.UI.tag}</small>` : ''}${progBar()}` : TITLE;
 const head = (nd, extra = '') => `<div class="meta sm dim">${st.layer ? shardBar() : ''}${mutLine()}<span class="clock" id="clock"></span></div><h2>${esc(nd.n)}</h2>${extra}`;
 const para = (x, seed) => `<p style="margin-top:14px">${esc(x)}</p>`;
 function waiting(map, list) { const w = list.filter(p => map[p.id] === undefined); return net.solo || !w.length ? '' : `<small class="dim">等待：${w.map(p => esc(p.name)).join('、')}</small>`; }
@@ -434,7 +442,11 @@ function onState(s) {
   if (s.phase !== 'lobby') { const n = s.notes.filter(i => !meta.notes.includes(i)); if (n.length) { meta.notes.push(...n); saveMeta(); } }
   const mp = s.players.find(p => net && p.id === net.uid), got = [...s.relics, ...(mp ? Object.keys(C.SLOTS).map(k => mp[k]).filter(Boolean) : [])].filter(i => !meta.items.includes(i)); if (got.length) { meta.items.push(...got); saveMeta(); }
   if (s.phase !== 'lobby' && meta.nx && meta.last !== s.born) { meta.nx = 0; saveMeta(); } // 只交代一次
-  if (net && net.solo && s.plot && PLOT_KEYS.some(k => s.plot[k] > (meta.plot[k] || 0))) { for (const k of PLOT_KEYS) meta.plot[k] = Math.max(meta.plot[k] || 0, s.plot[k]); saveMeta(); }
+  if (net && net.solo && s.plot) { // 重看時，原有進度在 mainPlot，重看的進度在 reOf，兩邊分開存
+    const q = E.mainPlot(s), r = E.reOf(s), re = r && joinRe(meta.plot.re, r); let up = false;
+    if (PLOT_KEYS.some(k => q[k] > (meta.plot[k] || 0))) { for (const k of PLOT_KEYS) meta.plot[k] = Math.max(meta.plot[k] || 0, q[k]); up = true; }
+    if (re && re.n && JSON.stringify(re) !== JSON.stringify(joinRe(meta.plot.re))) { meta.plot.re = re; up = true; } if (up) saveMeta();
+  }
   if (net && !net.solo && mp && mp.mt) { const m = joinMt(meta.mt, mp.mt); if (JSON.stringify(m) !== JSON.stringify(fitMt(meta.mt))) { meta.mt = { ...meta.mt, ...m }; saveMeta(); } }
   if (mp && mp.dr && !meta.items.includes('~drip')) { meta.items.push('~drip'); saveMeta(); } // 看過一次知覺滴漏，下次便用別的句子
   const kp = (s.keeps || []).filter(k => !meta.keeps.includes(k) && (k === LAST_KEEP.id || H.ERRAND_KEEPS.some(x => x.id === k) || MT_KEEPS.some(x => x.id === k))); if (mp && kp.length) { meta.keeps.push(...new Set(kp)); saveMeta(); }
@@ -516,6 +528,7 @@ const act = {
   host: () => needChar('開房', () => act.host()) && guard(async () => enter(await Fire.createRoom(!meta.runs, unseen()))),
   in: () => guard(async () => { const u = await Fire.googleIn(); await signedIn(u); toast('已登入。角色與收藏會跟着帳號走。'); }),
   out: () => guard(async () => { await Fire.cloudSave(me.uid, meta, join); await Fire.googleOut(); wipe(); render(); toast('已登出。'); }),
+  askreplay: () => modal(replayAsk()), replay: v => { modal(''); send({ type: 'settings', set: { re: v === '1' } }); },
   set: (v, d) => send({ type: 'settings', set: { [d.k]: +v } }), start: () => send({ type: 'start' }),
   copy: async () => { const u = `${location.origin}${location.pathname}?room=${st.code}`; try { await navigator.clipboard.writeText(u); toast('邀請連結已複製。'); } catch { toast(`房號：${st.code}`); } },
   ask: () => modal(`<h2>離開冒險？</h2><p style="margin-top:12px">${net.solo ? '進度已經保存，可以在首頁繼續。' : '你離開後，角色會由系統代行。用同一部裝置再輸入房號，便可以回來。'}</p><div class="row"><button class="go" data-a="leave">離開</button><button data-a="close">留下</button></div>`), leave: () => { modal(''); quit().catch(() => {}); },

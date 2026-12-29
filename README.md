@@ -33,6 +33,7 @@
 - `src/net-solo.js`、`src/net-fire.js`：單人存檔、多人連線與帳號。沒有伺服器程式，靠資料庫交易避免衝突。
 - `src/store.js`：角色與收藏的儲存與合併。
 - `src/book.js`：局外成長（行記、經歷、想起、行囊）的規則與存檔合併；`src/book-text.js` 是文字，`src/diary.js` 是畫面。成長的是經歷和選擇，不加能力值。新增一種行囊：在 `KITS` 加一行，再在 `engine.js` 寫效果。迴觀和單人連續故事的事件不可成為經歷。`node test/book.mjs` 檢查規則、舊存檔、兩部裝置合併與斷線；`node test/book-net.mjs`（要先啟動模擬器並建置）檢查多人。
+- `src/replay.js`：重看單人故事的規則與存檔合併（另一份進度，原有進度不變）；`src/replay-data.js` 是介面用字，已打亂，用 `tools/plot-pack.mjs` 產生。測試：`test/replay.mjs`。
 - `src/trace-text.js`：故事認得你。帶着某個故事的經歷再走進去時的句子，每個故事十句以上，寫留下來的東西，不可和三幕矛盾；規則在 `engine.js` 的 `knownDoor`、`traceOf`。加故事時在這裡加一組。`node test/knows.mjs` 檢查。
 - `src/main.js`、`src/art.js`、`src/style.css`：畫面與插圖。
 - `src/config.js`：Firebase 設定。頭像小圖只在房間內、主人連線期間存在，斷線由資料庫自動刪除。
