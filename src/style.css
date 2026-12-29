@@ -148,7 +148,7 @@ header.top{border-bottom-width:4px}
 @media(min-width:821px){.folio{display:grid;grid-template-columns:minmax(0,36%) 34px minmax(0,1fr);outline:1px solid var(--ink);outline-offset:-7px}.leaf{outline:0;padding:6px 0 6px 6px}.hold{position:sticky;top:6px}.leaf .pic{height:min(62vh,600px)}.leaf .fig.blank{width:56%;font-size:20px;padding-top:18px;border-width:5px}.who{padding:18px 24px}.who .row b{font-size:26px}
 .spine{display:flex;flex-direction:column;background:var(--ink);margin-block:6px}.spine::before,.spine::after{content:'';flex:1}.spine svg{display:block;width:34px;background:var(--bg);fill:var(--ink)}.spine .w{fill:var(--bg)}.spine u{flex:1.1;background:linear-gradient(var(--ink),var(--ink)) 50%/2px 100% no-repeat var(--bg)}
 .page{padding:16px clamp(16px,2.6vw,36px) 8px;min-height:min(82vh,820px);display:flex;flex-direction:column;align-items:stretch}.page>.foot{margin-top:auto}.page>:not(.foot){flex:none}.pick .chips{max-height:min(38vh,340px)}}
-@media(min-width:560px){.cells{grid-template-columns:repeat(5,minmax(0,1fr))}.cells button{padding-inline:10px}}@media(max-width:559px){.cells button:last-child{grid-column:1/-1;min-height:46px}}
+@media(min-width:560px){.cells{grid-template-columns:repeat(5,minmax(0,1fr))}.cells button{padding-inline:10px}.cells button:last-child{grid-column:span 3}}
 .feed li.note{padding:10px 14px;margin:6px 0}
 
 /* ---------- 首頁 ---------- */

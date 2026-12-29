@@ -21,7 +21,7 @@ export function fixChar(c) {
     now[k] = knows(v) ? v : base;
     if (k in later) { if (now[k] !== base) delete later[k]; else if (knows(later[k])) { now[k] = later[k]; delete later[k]; } }
   }
-  const o = { ...c, name: typeof c.name === 'string' && c.name ? c.name : '無名氏', bio: clean(c.bio, BIO_MAX), facts: fitFacts(c.facts), look: { ...Object.fromEntries(Object.entries(obj(c.look)).filter(([k]) => !LOOK_KEYS.includes(k))), ...fitLook(c.look) }, stats: validStats(c.stats) ? c.stats : fitStats(obj(c.stats)), trait: now.trait, persona: now.persona, skill: now.skill, lines: fitLines(c.lines), tale: { ...old, ...fitTale({ ...old, w: now.w, y: now.y }) } };
+  const o = { ...c, name: typeof c.name === 'string' && c.name ? c.name : '無名氏', bio: clean(c.bio, BIO_MAX), facts: fitFacts(c.facts), look: { ...Object.fromEntries(Object.entries(obj(c.look)).filter(([k]) => !LOOK_KEYS.includes(k) && k !== 'len' && k !== 'style')), ...fitLook(c.look) }, stats: validStats(c.stats) ? c.stats : fitStats(obj(c.stats)), trait: now.trait, persona: now.persona, skill: now.skill, lines: fitLines(c.lines), tale: { ...old, ...fitTale({ ...old, w: now.w, y: now.y }) } };
   if (Object.keys(later).length) o.later = later; else delete o.later;
   return o;
 }
