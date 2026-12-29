@@ -9,6 +9,7 @@ import * as Up from './update.js';
 import * as Q from './tales.js';
 import * as W from './words.js';
 import * as H from './shards.js';
+import { M, MT_KEEPS, joinMt, fitMt, sheetText } from './multi.js';
 import { P, CH, CH_N, MATE, fitPlot, PLOT_KEYS, REP_KEEP } from './plot.js';
 import * as B from './book.js';
 import * as D from './diary.js';
@@ -40,7 +41,7 @@ const newChar = () => ({ id: 'c' + Date.now().toString(36) + Math.random().toStr
 const edit = c => { const id = c.id; ds = null; dsNew = false; dsMood = 'calm'; ds = S.standOf(id, () => { if (view === 'edit' && draft.id === id && !dsNew) { ds = S.standOf(id); keep(); } }); draft = structuredClone(c); draft.look = fitLook(draft.look); draft.lines = E.fitLines(draft.lines); draft.facts = [...(draft.facts || [])]; draft.tale = Q.fitTale(draft.tale); begin(draft, meta.chars.some(x => x.id === id)); go('edit'); };
 const curChar = () => meta.chars.find(c => c.id === meta.cur) || castOf(meta.cur) || meta.chars[0];
 const me_ = () => st && net && st.players.find(p => p.id === net.uid);
-const charFor = c => ({ cid: c.id, name: c.name, bio: c.bio, facts: c.facts, look: c.look, color: c.color, stats: c.stats, trait: c.trait, persona: c.persona, skill: c.skill, lines: c.lines, known: meta.notes, ed: meta.edits, tale: c.tale, op: meta.ops, co: meta.coda, dr: meta.items.includes('~drip'), nx: meta.nx, kn: fitPlot(meta.plot).d, ...B.carryOf(meta, c.id) });
+const charFor = c => ({ cid: c.id, name: c.name, bio: c.bio, facts: c.facts, look: c.look, color: c.color, stats: c.stats, trait: c.trait, persona: c.persona, skill: c.skill, lines: c.lines, known: meta.notes, ed: meta.edits, tale: c.tale, op: meta.ops, co: meta.coda, dr: meta.items.includes('~drip'), nx: meta.nx, mt: fitMt(meta.mt), kn: fitPlot(meta.plot).d, ...B.carryOf(meta, c.id) });
 const DX = { esc, av: c => av(c), cast: castOf };
 // 同一位角色、同一套來歷看過開場之後，預設略過
 const openKey = c => `${c.id}:${c.tale.w}:${c.tale.y}`, unseen = () => !meta.opened.includes(openKey(curChar()));
@@ -118,10 +119,12 @@ function sheet(id) {
   if (id[0] === 'p') { const p = P.PAGES[i]; return `<details><summary><b>${p.n}</b></summary><p>${n(p.t)}</p><p>${n(p.h)}</p>${p.a ? `<p class="marg">${n(p.a)}</p>` : ''}</details>`; }
   const x = CH[i], m = fitPlot(meta.plot); return `<details><summary><b>${x.n}</b></summary><p>${n(x.x)}</p>${m.e > i ? `<p>${n(x.end)}</p>` : `<p class="dim">約好的事「${x.task.n}」還未做完。${x.task.d}</p>`}${m.nt > i ? `<p class="marg">${n(x.note)}</p>` : ''}</details>`;
 }
+// 多人房的頁邊單據，讀過才會列出
+const bills = () => { const m = fitMt(meta.mt); return [['s', M.SHEETS], ['a', M.AFTER]].flatMap(([k, a]) => a.map((_, i) => [k, i]).filter(([, i]) => (m[k] >> i) & 1)); };
 function book() {
   const E1 = { 無結局: '一路把故事修好的人，會走到同一扇門前。', 圓滿: '一路把故事修好的人，會走到同一扇門前。', 此處無誤: '一路改寫故事的人，遲早會被發現。', 紅筆易主: '一路改寫故事的人，遲早會被發現。', [P.DUEL.end.n]: '單人冒險中，做完約好的事，再走到第五稿的盡頭。' }, has = id => meta.items.includes(id);
   const item = (id, x, how) => `<li>${has(id) ? `<b>${x.n}</b>　<span class="dim">${x.d}</span><br><em>${x.x}</em>` : `<span class="dim">▢▢▢▢　${how}</span>`}</li>`;
-  const T = { ends: ['結局', Object.keys(E1), e => meta.ends.includes(e), e => `<li>${meta.ends.includes(e) ? `<b>${e}</b>` : `<span class="dim">▢▢▢▢　${E1[e]}</span>`}</li>`], keeps: ['紀念品', [...Q.KEEPS, ...H.ERRAND_KEEPS, LAST_KEEP, ...(meta.keeps.includes(REP_KEEP) ? [REP_LAST] : [])], k => meta.keeps.includes(k.id), k => `<li>${meta.keeps.includes(k.id) ? `<b>${k.n}</b><br><em>${k.d}</em>` : `<span class="dim">▢▢▢▢　${k.how}</span>`}</li>`], notes: ['頁邊註', C.NOTES.map((_, i) => i), i => meta.notes.includes(i), i => `<li>${meta.notes.includes(i) ? C.NOTES[i] : '<span class="dim">▢▢▢▢　翻到新的一稿時，依次出現。'+(C.NOTES_SOLO.includes(i)?'只在單人冒險中出現。':'')+'</span>'}</li>`],
+  const T = { ends: ['結局', Object.keys(E1), e => meta.ends.includes(e), e => `<li>${meta.ends.includes(e) ? `<b>${e}</b>` : `<span class="dim">▢▢▢▢　${E1[e]}</span>`}</li>`], keeps: ['紀念品', [...Q.KEEPS, ...H.ERRAND_KEEPS, LAST_KEEP, ...(meta.keeps.includes(REP_KEEP) ? [REP_LAST] : []), ...MT_KEEPS.filter(k => meta.keeps.includes(k.id))], k => meta.keeps.includes(k.id), k => `<li>${meta.keeps.includes(k.id) ? `<b>${k.n}</b><br><em>${k.d}</em>` : `<span class="dim">▢▢▢▢　${k.how}</span>`}</li>`], notes: ['頁邊註', [...C.NOTES.map((_, i) => i), ...bills()], i => Array.isArray(i) || meta.notes.includes(i), i => Array.isArray(i) ? `<li>${sheetText(i)}</li>` : `<li>${meta.notes.includes(i) ? C.NOTES[i] : '<span class="dim">▢▢▢▢　翻到新的一稿時，依次出現。'+(C.NOTES_SOLO.includes(i)?'只在單人冒險中出現。':'')+'</span>'}</li>`],
     sheets: ['散頁', [...CH.map((_, i) => 'c' + i).filter((k, i) => i < CH_N || sheetHas(k)), ...P.PAGES.map((_, i) => 'p' + i), 's', 'f', ...(sheetHas('r') ? ['r'] : [])], sheetHas, id => `<li>${sheetHas(id) ? sheet(id) : `<span class="dim">▢▢▢▢　${id === 's' || id === 'f' ? '讀完全部散頁之後。' : id[0] === 'c' ? '單人冒險中，與迴觀同行便會遇到。' : '單人冒險中，在路上拾到。'}</span>`}</li>`],
     relics: ['異物', Object.keys(C.RELICS).filter(id => !C.RELICS[id].own), has, id => item(id, C.RELICS[id], '事件、攤檔或裂縫中取得。')], ...Object.fromEntries(Object.entries(C.SLOTS).map(([k, n]) => [k, [n, Object.keys(C.EQUIP).filter(id => C.EQUIP[id].k === k && !C.EQUIP[id].own), has, id => item(id, C.EQUIP[id].sk ? { ...C.EQUIP[id], d: `${C.EQUIP[id].d}。技能「${C.SKILLS[C.EQUIP[id].sk].n}」：${C.SKILLS[C.EQUIP[id].sk].d}` } : C.EQUIP[id], '戰勝敵人、事件或攤檔中取得，使用過便會記下。')]])) };
   const c = T[tab];
@@ -319,7 +322,7 @@ function resultView() {
   const nd = st.node, r = nd.roll, isLayer = nd.type === 'layer', act = r && st.players.find(p => p.id === nd.actor);
   return head(isLayer ? { ...nd, n: E.titleOf(st) || nd.n } : nd, nd.src ? `<small class="dim">${nd.src}</small>` : '') + (nd.chose ? `<p class="dim" style="margin:10px 0 0">${nd.how ? esc(nd.how) : ''}你們選了：${esc(nd.chose)}</p>` : '') +
     (nd.rec ? `<div class="see">${act ? av(act, true) : ''}<p><small class="dim">想起：${esc(nd.rec.n)}</small><br>${esc(nd.rec.x)}</p></div>` : '') + (r ? `<div class="die ${r.k}"><i id="die">${r.r}</i><div class="grow"><b>${E.ROLL_NAMES[r.k]}</b><br><small class="dim">${esc(act ? act.name : '')}的${C.STATS[nd.st]}判定：擲出 ${r.r}，需要 ${r.target} 或以下${r.k === 'crit' ? `。擲出 ${act && act.trait === 'gambler' ? `10 或以下便是大成功（${C.TRAITS.gambler.n}）` : '5 或以下便是大成功'}` : r.k === 'fumble' ? (r.r > 90 ? `。${act && act.trait === 'gambler' ? '91 或以上' : '96 或以上'}便是大失敗` : '。骰子餓了，重複數字當作大失敗') : ''}${r.re ? `。第一次擲出 ${r.re}，${r.by === 'clock' ? '「分秒不差」把時間撥了回去，' : '已由明日的貝殼'}重擲` : ''}</small>${scale(r.r, r.target, r.k, act && act.trait === 'gambler' ? 10 : 5)}</div></div>` : '') + (nd.feed ? feedView(nd.feed) : '') + (nd.edited ? editedView(nd.edited) : '') + (nd.slip ? slipDone(nd.slip) : '') + (nd.pass ? para(nd.pass) : '') + para(nd.x) + (nd.back ? para(nd.back) : '') + (nd.carry ? para(nd.carry) : '') + (nd.toting ? para(nd.toting) : '') + bitsView(nd) + seepView(nd) + (nd.x2 ? `<p class="${isLayer ? 'red' : ''}">${esc(nd.x2)}</p>` : '') + (nd.mem ? memView(nd.mem) : '') + (isLayer ? corBox() + gotView(nd) : '') + (nd.clue && nd.clue[net.uid] !== undefined ? `<div class="note"><b class="sm">只有你看見</b><br>${esc(Q.clueText(me_(), nd.clue[net.uid]))}</div>` : '') + (nd.end ? `<div class="note"><b>${esc(nd.end.n)}</b><br>${esc(nd.end.x)}</div>` : '') + (nd.keep ? `<div class="note"><b>紀念品：${esc(nd.keep.n)}</b><br>${esc(nd.keep.d)}</div>` : '') + (nd.say ? sayBox(nd.say) : '') +
-    (nd.fx && nd.fx.length ? `<ul class="fx">${nd.fx.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : '') + (nd.shard && E.shardsOf(st).length >= H.SHARD_MAX ? fullNote() : '') + (nd.note != null ? `<div class="note sm"><b>頁邊註</b><br>${C.NOTES[nd.note]}</div>` : '') + readyBtn('繼續');
+    (nd.fx && nd.fx.length ? `<ul class="fx">${nd.fx.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : '') + (nd.shard && E.shardsOf(st).length >= H.SHARD_MAX ? fullNote() : '') + (nd.note != null ? `<div class="note sm"><b>頁邊註</b><br>${C.NOTES[nd.note]}</div>` : '') + (nd.sheet ? `<div class="note sm"><b>頁邊註</b><br>${sheetText(nd.sheet)}</div>` : '') + readyBtn('繼續');
 }
 // 故事認得帶着經歷的角色
 const memView = m => { const p = st.players.find(p => p.id === m.id); return `<div class="see">${p ? av(p, true) : ''}<div>${para(m.x)}</div></div>`; };
@@ -432,8 +435,9 @@ function onState(s) {
   const mp = s.players.find(p => net && p.id === net.uid), got = [...s.relics, ...(mp ? Object.keys(C.SLOTS).map(k => mp[k]).filter(Boolean) : [])].filter(i => !meta.items.includes(i)); if (got.length) { meta.items.push(...got); saveMeta(); }
   if (s.phase !== 'lobby' && meta.nx && meta.last !== s.born) { meta.nx = 0; saveMeta(); } // 只交代一次
   if (net && net.solo && s.plot && PLOT_KEYS.some(k => s.plot[k] > (meta.plot[k] || 0))) { for (const k of PLOT_KEYS) meta.plot[k] = Math.max(meta.plot[k] || 0, s.plot[k]); saveMeta(); }
+  if (net && !net.solo && mp && mp.mt) { const m = joinMt(meta.mt, mp.mt); if (JSON.stringify(m) !== JSON.stringify(fitMt(meta.mt))) { meta.mt = { ...meta.mt, ...m }; saveMeta(); } }
   if (mp && mp.dr && !meta.items.includes('~drip')) { meta.items.push('~drip'); saveMeta(); } // 看過一次知覺滴漏，下次便用別的句子
-  const kp = (s.keeps || []).filter(k => !meta.keeps.includes(k) && (k === LAST_KEEP.id || H.ERRAND_KEEPS.some(x => x.id === k))); if (mp && kp.length) { meta.keeps.push(...new Set(kp)); saveMeta(); }
+  const kp = (s.keeps || []).filter(k => !meta.keeps.includes(k) && (k === LAST_KEEP.id || H.ERRAND_KEEPS.some(x => x.id === k) || MT_KEEPS.some(x => x.id === k))); if (mp && kp.length) { meta.keeps.push(...new Set(kp)); saveMeta(); }
   if (mp && mp.q && s.phase !== 'lobby') {
     const k = mp.q.e !== undefined ? Q.taleOf(mp).y + mp.q.e : null, c = curChar(); if (k && !meta.keeps.includes(k)) { meta.keeps.push(k); saveMeta(); }
     if (s.node && s.node.type === 'open' && c && c.id === mp.cid && openedAt !== s.born) { openedAt = s.born; if (unseen()) meta.opened.push(openKey(c)); meta.ops = [...meta.ops, mp.q.o].slice(-5); saveMeta(); }
