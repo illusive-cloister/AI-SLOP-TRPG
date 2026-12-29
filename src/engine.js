@@ -11,7 +11,7 @@ import { SEEP } from './seep.js';
 import { HG_DOOR, HG_PHASE, HG_DRIP, HG_GONE, HG_BACK, HG_DRIP_TEAM, HG_NAME, HG_FOE } from './huiguan.js';
 import { REASONS, ENTER, clean, fitTale, taleOf, temptNode, factsOf } from './tales.js';
 
-export const VER = 12; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
+export const VER = 13; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
 export const LAYERS = 5, GOAL = 5; // GOAL：走完一稿需要的探索步數
 export const STAT_MIN = 15, STAT_MAX = 60, STAT_SUM = 200, STAT_CAP = 90;
 export const DIFFS = {
@@ -183,7 +183,7 @@ const seen = (s, node, at, odds = 1) => { if (odds < 1 && rnd(s) >= odds) return
 export const canEdit = (s, w) => (s.words || []).includes(w) && s.ink >= EDIT_INK;
 export const editNeed = s => Math.floor(voters(s).length / 2) + 1;
 const editVotes = (s, i) => voters(s).filter(p => s.votes[p.id] === i).length;
-const editOption = (id, w, by) => { const e = EDITS[id].to[w]; return { t: `把「${EDITS[id].at}」改成「${e.a}」`, tend: 'r', ok: e.ok, okf: e.fx, word: w, by }; };
+const editOption = (id, w, by) => { const e = EDITS[id].to[w]; return { t: `把「${EDITS[id].at}」改成「${e.a.replace(/^，|，$/g, '')}」`, tend: 'r', ok: e.ok, okf: e.fx, word: w, by }; };
 
 /* ---------- 碎片與跨頁 ---------- */
 // 手上的碎片。不認識的種類（例如來自較新的版本）當作沒有
@@ -437,11 +437,13 @@ function showLayer(s, out, now, words = [], more = {}) {
 // 個人任務的誘惑：第 2 至 4 層，每稿最多一段，原因相同的人共用。剩下的層數剛好夠時必定出現
 function temptsLeft(s) { return s.layer > 4 || s.endless ? [] : [...new Set(s.players.filter(p => !p.ai).map(p => taleOf(p).y))].filter(y => !(s.tempted || []).includes(y)); }
 function openTempt(s, now) {
-  if (s.layer < 2 || s.layer > 4 || s.endless || s.temptL === s.layer) return false;
+  if (s.layer < 2 || s.layer > 4 || s.endless || (s.temptL === s.layer && temptsLeft(s).length <= 4 - s.layer)) return false; // 四人四種原因時，剩下的稿數不夠分，同一稿可以有兩段
   s.temptL = s.layer; const left = temptsLeft(s), room = 5 - s.layer;
   if (!left.length || (left.length < room && rnd(s) >= left.length / room)) return false;
   const y = pick(s, left); s.tempted = [...(s.tempted || []), y];
-  openVote(s, temptNode(y, s.players.filter(p => !p.ai && taleOf(p).y === y), humans(s).length < 2), now); return true;
+  const node = temptNode(y, s.players.filter(p => !p.ai && taleOf(p).y === y), humans(s).length < 2);
+  if (waysOf(s, node.id).length) personView(s, node); // 只有某些角色才看得見的做法
+  openVote(s, node, now); return true;
 }
 function openEvent(s, now) {
   if (openTempt(s, now)) return;

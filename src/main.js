@@ -10,7 +10,7 @@ import * as H from './shards.js';
 import { watchText } from './wrap.js';
 import { LOOKS, lookText, fitLook } from './looks.js';
 import { lookAct, pick, filterLooks } from './lookbox.js';
-import { U, begin, snap, fillRest, editorView, left as left_, same, presetText, stName, SPINE } from './editor.js';
+import { U, begin, snap, fillRest, editorView, left as left_, same, presetText, stName, SPINE, setReason } from './editor.js';
 import { meta, saveMeta, merge, join, follow, keepEdits, fixChar, useCloud, wipe, imgs, setImg } from './store.js';
 import { soloNet, soloSave } from './net-solo.js';
 import { firebaseConfig } from './config.js';
@@ -162,7 +162,7 @@ const inkLine = () => `<span class="inkline">墨滴 ${st.ink}　字囊 ${bag() |
 const edNow = () => (ed.pid === st.pid ? ed : (ed = { pid: st.pid, open: false, w: null }));
 const tile = w => `<b class="tile">${esc(w)}</b>`, bag = () => (st.words || []).map(tile).join('');
 function storyView(nd) {
-  const e = W.EDITS[nd.id], v = edNow(), to = v.w && e.to[v.w], [a, b] = nd.x.split(nd.edit), dot = (b.match(/^[，。」]+/) || [''])[0]; // 標點跟着詞走，不會獨自掉到下一行
+  const e = W.EDITS[nd.id], v = edNow(), to = v.w && e.to[v.w], at = nd.x.indexOf(nd.edit), a = nd.x.slice(0, at), b = nd.x.slice(at + nd.edit.length), dot = (b.match(/^[，。」]+/) || [''])[0]; // 標點跟着詞走，不會獨自掉到下一行
   const past = nd.past ? `<p class="past">${esc(nd.past)}</p>` : '';
   return `<p class="story">${esc(a)}<span class="keep"><button class="wet${to ? ' new' : ''}" data-a="wet" aria-expanded="${v.open}">${esc(to ? to.a : nd.edit)}</button>${esc(dot)}</span>${esc(b.slice(dot.length))}</p>${v.open ? editBox(nd, e, v) : `<small class="wetnote">紅線上的字可以改，點一下看看。${inkLine()}</small>`}${past}`;
 }
@@ -421,7 +421,7 @@ const act = {
   lookfill: () => { settle(); looks(lookAct.fill(draft.look)); keep(); }, looknone: () => { draft.look = {}; pick.q = {}; for (const k in LOOKS) U.touched.delete(k); keep(); },
   etab: v => { modal(''); settle(); pick.open = ''; if (v === 'stand') { U.back = U.tab; dsMood = 'calm'; } U.tab = v; keep(); const n = $('.tabs'), y = n.getBoundingClientRect().top; if (y < 0) scrollTo(0, scrollY + y - 8); if (document.activeElement === document.body) $('#ed-t').focus({ preventScroll: true }); },
   occ: v => { U.occ = v; keep(); }, fillrest: () => { settle(); const ok = fillRest(draft); keep(); toast(ok ? '捏好了，可以逐頁看看。名字、簡介和重要的人，留給你自己寫。' : '每一項都已經由你選好，沒有改動。'); },
-  world: v => { draft.tale.w = v; chose('w'); keep(); }, reason: v => { draft.tale.y = v; chose('y'); keep(); }, small: v => { chose('s'); draft.tale.s = v !== 'off'; if (v !== 'off') U.own = v === 'own'; keep(); if (v === 'own') $('#t-m')?.focus(); }, kind: v => { draft.tale.k = draft.tale.k === v ? '' : v; keep(); }, dear: () => { U.dear = true; keep(); $('#t-i')?.focus(); },
+  world: v => { draft.tale.w = v; chose('w'); keep(); }, reason: v => { setReason(draft, v); chose('y'); keep(); }, small: v => { chose('s'); draft.tale.s = v !== 'off'; if (v !== 'off') U.own = v === 'own'; keep(); if (v === 'own') $('#t-m')?.focus(); }, kind: v => { draft.tale.k = draft.tale.k === v ? '' : v; keep(); }, dear: () => { U.dear = true; keep(); $('#t-i')?.focus(); },
   preset: v => { chose('stats'); draft.stats = { ...E.PRESETS[+v].st }; keep(); }, zero: () => { chose('stats'); for (const k of K) draft.stats[k] = E.STAT_MIN; keep(); },
   addline: v => { const a = draft.lines[v] && draft.lines[v].length ? draft.lines[v] : ['']; if (a.length < E.LINE_MAX) a.push(''); draft.lines[v] = a; keep(); $(`#l-${v}-${a.length - 1}`)?.focus(); },
   update: () => { const u = new URL(location.href); u.searchParams.set('u', Date.now().toString(36)); location.replace(u); }, later: () => { Up.snooze(); notice(); },

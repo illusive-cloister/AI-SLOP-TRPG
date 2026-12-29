@@ -1,5 +1,8 @@
+import { MORE_CLUES, MORE_REASONS, MORE_EDITS } from './reasons.js';
+import { EDITS } from './words.js';
+import { WAYS } from './ways.js';
 // 角色的世界、入頁的原因與個人任務的文字。只在這裡改字。
-// 代入詞：{名字}、{那個人}、{小事}、{錯的小事}。玩家填的字一律經 fill() 一次過代入，不會再被當成代入詞。
+// 代入詞：{名字}、{那個人}、{那件東西}、{小事}、{錯的小事}。玩家填的字一律經 fill() 一次過代入，不會再被當成代入詞。
 export const WORLDS = {
   city: { n: '現代都市', x: '便利店最後一排貨架後面，今晚多了一排。汽水、電池、雨傘，每樣都有，每樣的名稱都差了一個字。貨架盡頭沒有牆。', s: '家裡的微波爐停在最後七秒，你一直沒有回去按掉。', w: '家裡的微波爐停在最後八秒。' },
   school: { n: '校園', x: '圖書館角落有一本沒有編號的書。你抽出借閱卡，上面由第一行到最後一行，全部是你的筆跡。最後一行的日期是今天。', s: '你的椅子還斜斜地放着，像是只離開一會。', w: '你的椅子放得很端正。' },
@@ -45,6 +48,14 @@ export const REASONS = {
       o: [{ t: '推開自己家的門', x: '你坐下來，吃了飯，睡了很好的一覺。第二天早上，你發現窗外的雲有一邊是直的。你想，原來真的那一扇還在別處，便起身再走了一次。{小事}', k: '直邊的雲', d: '住過一晚的地方，也算住過。' },
         { t: '走進風聲裡', x: '外面很冷，路也不平，你走了很久。最後你伸手一推，門卡住了，要往上提一提。{小事}你從來沒有這樣喜歡過這扇難開的門。', k: '門上的凹痕', d: '剛好是一隻手的大小，剛好是你的手。' }] } }
 };
+for (const [y, a] of Object.entries(MORE_CLUES)) REASONS[y].clue.push(...a); // 只可接在後面，編號會存進冒險
+for (const [y, e] of Object.entries(MORE_EDITS)) REASONS[y].t.edit = e;
+Object.assign(REASONS, MORE_REASONS);
+// 誘惑的改字和專屬做法，與事件共用同一套規則。設為不可列舉，所以不會當作事件計算，也不會存進收藏留到下一局
+export const temptId = y => 't:' + y;
+const hide = (o, k, value) => Object.defineProperty(o, k, { value, enumerable: false });
+for (const [y, { t }] of Object.entries(REASONS)) { if (t.edit) hide(EDITS, temptId(y), t.edit); if (t.way) hide(WAYS, temptId(y), [t.way]); }
+export const HAS_O = ['seek', 'want']; // 這兩種原因可以填「要找誰」或「要找甚麼東西」
 export const KEEPS = Object.entries(REASONS).flatMap(([y, r]) => r.end.o.map((o, i) => ({ id: y + i, n: o.k, d: o.d, how: `走進去的原因是「${r.n}」的角色，走完第五稿便有機會得到。` })));
 // 重要的人或東西。who 人（或動物）、thing 東西、any 未說明類別的舊角色；a 開場、b 誘惑、c 抉擇之後。只給本人看
 const DEAR = {
@@ -66,7 +77,7 @@ const SAME = '一切都和你記得的一樣。太一樣了。';
 
 export const SMALL_MAX = 40;
 export const clean = (x, n) => [...String(x == null ? '' : x).replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, ' ').trim()].slice(0, n).join('');
-// 角色的來歷。w 世界、x 自訂裂口、s 要不要小事、m 自己寫的小事（空白即跟隨世界）、y 原因、o 尋找的對象、i 重要的人或東西、k 它是人（who）、東西（thing）還是沒有說明（空白）。舊角色沒有這些，當作自訂世界、誤入
+// 角色的來歷。w 世界、x 自訂裂口、s 要不要小事、m 自己寫的小事（空白即跟隨世界）、y 原因、o 尋找的人或東西、i 重要的人或東西、k 它是人（who）、東西（thing）還是沒有說明（空白）。舊角色沒有這些，當作自訂世界、誤入
 export function fitTale(t) { t = t && typeof t === 'object' ? t : {}; return { w: Object.hasOwn(WORLDS, t.w) ? t.w : 'own', x: clean(t.x, 60), s: t.s !== false, y: Object.hasOwn(REASONS, t.y) ? t.y : 'stray', o: clean(t.o, 8), i: clean(t.i, 20), m: clean(t.m, SMALL_MAX), k: t.k === 'who' || t.k === 'thing' ? t.k : '' }; }
 // 角色本人的描述不夠兩件時，用來歷補上
 export const factsOf = p => { const t = taleOf(p), a = []; if (t.w !== 'own') a.push(`來自${WORLDS[t.w].n}`); if (t.s && (t.m || t.w !== 'own')) a.push(`記得出門前的事：${(t.m ? own(t) : WORLDS[t.w].s).replace(/。$/, '').replace(/你/g, '自己')}`); return a; };
@@ -75,7 +86,7 @@ const fill = (t, m) => t.replace(/\{([^{}]+)\}/g, (a, k) => (k in m ? m[k] : a))
 const uniq = a => [...new Set(a)];
 // 自己寫的小事：裡面的引號改成『』，結尾沒有標點便補上句號
 const own = t => { const m = t.m.replace(/「/g, '『').replace(/」/g, '』'); return m && !/[。！？!?…～~』）)]$/.test(m) ? m + '。' : m; };
-const mapOf = p => { const t = taleOf(p); return { 名字: p.name, 那個人: t.o || '那個人', 重要: t.i, 小事: !t.s ? '' : t.m ? `你又想起出門前的那件事：${own(t)}` : WORLDS[t.w].s }; };
+const mapOf = p => { const t = taleOf(p); return { 名字: p.name, 那個人: t.o || '那個人', 那件東西: t.o || '那件東西', 重要: t.i, 小事: !t.s ? '' : t.m ? `你又想起出門前的那件事：${own(t)}` : WORLDS[t.w].s }; };
 // 各組句子都有十句，由入頁一句的編號推算，所以同樣會避開最近幾次冒險用過的
 const nth = (p, a, d) => a[((p.q && p.q.o || 0) + d) % a.length];
 const dear = (p, k, d) => { const t = taleOf(p); return t.i ? fill(nth(p, DEAR[t.k || 'any'][k], d), mapOf(p)) : ''; };
@@ -83,7 +94,7 @@ const dear = (p, k, d) => { const t = taleOf(p); return t.i ? fill(nth(p, DEAR[t
 // 以下是只給本人看的文字
 export function openText(p, i) { const t = taleOf(p), w = WORLDS[t.w], r = REASONS[t.y]; return [(t.w === 'own' && t.x) || w.x, (!t.s ? '' : t.m ? `你記得出門前的最後一件事：${own(t)}` : w.s) + dear(p, 'a', 0), fill(r.open, mapOf(p)), ENTER[i] || ENTER[0]].filter(Boolean).join('\n\n'); }
 export const clueText = (p, i) => fill(REASONS[taleOf(p).y].clue[i], mapOf(p));
-export const temptLine = p => { const t = taleOf(p); return t.y === 'seek' && t.i === t.o ? '' : dear(p, 'b', 3); };
+export const temptLine = p => { const t = taleOf(p); return HAS_O.includes(t.y) && t.i === t.o ? '' : dear(p, 'b', 3); };
 export function endText(p, i) { const d = dear(p, 'c', 7); return fill(REASONS[taleOf(p).y].end.o[i].x, mapOf(p)) + (d ? '\n\n' + d : ''); }
 // 全隊看見的誘惑。原因相同的人共用一段
 export function temptNode(y, ps, solo) {
@@ -91,6 +102,6 @@ export function temptNode(y, ps, solo) {
   const wrong = uniq(small.filter(p => page || !taleOf(p).m).map(p => (taleOf(p).m ? `${own(taleOf(p))}（完）` : WORLDS[taleOf(p).w].w)));
   // 自己寫的小事各自成段，每人用不同的一句
   const echo = page ? [] : mine.map(p => { let i = ((p.q && p.q.o || 0) + 5) % ECHO.length; while (used.includes(i)) i = (i + 1) % ECHO.length; used.push(i); return fill(ECHO[i], { 名字: p.name, 小事: own(taleOf(p)) }); });
-  const m = { 名字: ps.map(p => p.name).join('、'), 那個人: uniq(ps.map(p => taleOf(p).o || '那個人')).join('，又是'), 錯的小事: wrong.join('') || (echo.length ? '' : SAME) }, f = x => fill(x, m);
-  return { type: 'tempt', y, t: ps.map(p => p.id), n: t.n, x: [f(!wrong.length && t.off ? t.off : t.x), ...echo].join('\n\n'), o: t.o.map(({ solo: alt, ...o }) => ({ ...o, t: solo && alt ? alt : o.t, ok: f(o.ok), ...(o.no ? { no: f(o.no) } : {}) })) };
+  const m = { 名字: ps.map(p => p.name).join('、'), 那個人: uniq(ps.map(p => taleOf(p).o || '那個人')).join('，又是'), 那件東西: uniq(ps.map(p => taleOf(p).o || '那件東西')).join('和'), 錯的小事: wrong.join('') || (echo.length ? '' : SAME) }, f = x => fill(x, m);
+  return { type: 'tempt', id: temptId(y), ...(t.edit ? { edit: t.edit.at } : {}), y, t: ps.map(p => p.id), n: t.n, x: [f(!wrong.length && t.off ? t.off : t.x), ...echo].join('\n\n'), o: t.o.map(({ solo: alt, ...o }) => ({ ...o, t: solo && alt ? alt : o.t, ok: f(o.ok), ...(o.no ? { no: f(o.no) } : {}) })) };
 }

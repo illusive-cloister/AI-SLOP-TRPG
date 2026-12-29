@@ -12,7 +12,7 @@ const K = Object.keys(C.STATS), rnd = a => a[Math.floor(Math.random() * a.length
 export const U = { tab: 'id', back: 'id', occ: 'ok', dear: false, own: false, touched: new Set(), was: '' };
 export const snap = d => JSON.stringify(d);
 export function begin(d, old) {
-  Object.assign(U, { tab: 'id', back: 'id', occ: 'ok', dear: !!d.tale.i, own: !!d.tale.m, was: snap(d) }); pick.open = ''; pick.q = {};
+  Object.assign(U, { tab: 'id', back: 'id', occ: 'ok', dear: !!d.tale.i, own: !!d.tale.m, o: {}, was: snap(d) }); pick.open = ''; pick.q = {};
   U.touched = new Set(old ? ['color', 'stats', 'trait', 'skill', 'persona', 'w', 's', 'y', ...LOOK_KEYS.filter(k => d.look[k] && d.look[k].length)] : []);
 }
 // 名字、簡介、三件事、重要的人和台詞一律留給玩家自己寫。回傳有沒有改動
@@ -21,7 +21,7 @@ export function fillRest(d) {
   if (free('color')) d.color = rnd([0, 1, 2, 3, 4, 5]);
   if (free('stats')) d.stats = { ...rnd(E.PRESETS).st };
   if (free('trait')) d.trait = rnd(C.PLAYABLE); if (free('skill')) d.skill = rnd(C.STARTERS); if (free('persona')) d.persona = rnd(Object.keys(C.PERSONAS));
-  if (free('w')) d.tale.w = rnd(Object.keys(Q.WORLDS).filter(k => k !== 'own')); if (free('y')) d.tale.y = rnd(Object.keys(Q.REASONS));
+  if (free('w')) d.tale.w = rnd(Object.keys(Q.WORLDS).filter(k => k !== 'own')); if (free('y')) setReason(d, rnd(Object.keys(Q.REASONS)));
   const l = { ...d.look }; for (const k of keys) delete l[k]; d.look = lookAct.fill(l, keys).look;
   return snap(d) !== was;
 }
@@ -48,12 +48,14 @@ const PAGE = {
   tale: (d, { esc }) => { const t = d.tale, w = Q.WORLDS[t.w], r = Q.REASONS[t.y]; return ['決定角色在冒險中遇上的個人故事，不影響強弱。多人時，隊友可能會看到你在這裡填的字。', `<h3>角色的世界</h3>${chips(names(Q.WORLDS), 'world', t.w, '角色的世界')}
     ${t.w === 'own' ? `<label class="sm gap">在角色的世界裡，通往故事的缺口是甚麼樣子？<input type="text" id="t-x" data-t="x" maxlength="60" value="${esc(t.x)}" placeholder="${esc(w.x)}"></label>` : `<p class="gap">${w.x}</p>`}
     <h3>來時的小事</h3><p class="sm dim">離開原本的地方之前，留下了一件很小的事。</p>${chips([['world', '跟隨世界'], ['own', '自己寫'], ['off', '不要']], 'small', !t.s ? 'off' : U.own ? 'own' : 'world', '來時的小事')}${!t.s ? '<p class="sm dim gap">故事不會提到這件事。</p>' : U.own ? `<label class="sm gap">用一句話寫下來，最多 ${Q.SMALL_MAX} 個字<input type="text" id="t-m" data-t="m" maxlength="${Q.SMALL_MAX}" value="${esc(t.m)}" placeholder="${esc(w.s)}"></label><small class="dim">留空便跟隨世界的預設。</small>` : `<p class="sm gap">${w.s}</p>`}
-    <h3>走進去的原因</h3>${chips(names(Q.REASONS), 'reason', t.y, '走進去的原因')}<p class="gap">「${r.q}」</p>${t.y === 'seek' ? `<label class="sm">要找誰？可以留空<input type="text" id="t-o" data-t="o" maxlength="8" value="${esc(t.o)}" placeholder="那個人（最多 8 個字）"></label>` : ''}
+    <h3>走進去的原因</h3>${chips(names(Q.REASONS), 'reason', t.y, '走進去的原因')}<p class="gap">「${r.q}」</p>${Q.HAS_O.includes(t.y) ? `<label class="sm">${t.y === 'seek' ? '要找誰？' : '要找甚麼東西？'}可以留空<input type="text" id="t-o" data-t="o" maxlength="8" value="${esc(t.o)}" placeholder="${t.y === 'seek' ? '那個人' : '那件東西'}（最多 8 個字）"></label>` : ''}
     <h3>重要的人或東西</h3>${U.dear ? `<label class="sm">在原本的地方，有沒有重要的人或東西？可以留空<input type="text" id="t-i" data-t="i" maxlength="20" value="${esc(t.i)}" placeholder="最多 20 個字"></label><div class="gap">${chips([['who', '人（或動物）'], ['thing', '東西']], 'kind', t.k, '是人還是東西')}</div><small class="dim">選好之後，故事會用合適的字句來寫。再按一次可以取消。</small>` : '<button data-a="dear">寫下來（可不填）</button>'}`]; },
   persona: (d, { esc }) => { const P = C.PERSONAS[d.persona], k = U.occ, n = C.OCCASIONS[k], a = d.lines[k] && d.lines[k].length ? d.lines[k] : ['']; return ['決定角色在不同場合說的話。', `${chips(names(C.PERSONAS), 'persona', d.persona, '性格')}<p class="note">「${P.l.crit[0]}」</p>
     <h3>自訂台詞（可不填）</h3><p class="sm dim">先選場合，再寫角色會說的話。每個場合最多 ${E.LINE_MAX} 句，遊戲會隨機抽一句，並避免連續重複。留空的場合，便使用性格的預設台詞。</p>${chips(Object.entries(C.OCCASIONS).map(([k, n]) => { const c = (d.lines[k] || []).filter(x => x.trim()).length; return [k, c ? `${n}（${c}）` : n]; }), 'occ', k, '場合')}
     <div class="ln" role="group" aria-label="${n}">${a.map((t, i) => `<input type="text" id="l-${k}-${i}" data-l="${k}" data-i="${i}" maxlength="40" aria-label="${n}，第 ${i + 1} 句" value="${esc(t)}" placeholder="${esc(P.l[k][i])}">`).join('')}${a.length < E.LINE_MAX ? `<button class="q sm" data-a="addline" data-v="${k}">多寫一句（${a.length}/${E.LINE_MAX}）</button>` : ''}</div>`]; }
 };
+// 換原因。人名和東西分開記住，換來換去也不會把人名當作東西
+export function setReason(d, v) { const t = d.tale, o = U.o || (U.o = {}); if (Q.HAS_O.includes(t.y)) o[t.y] = t.o; t.y = v; t.o = o[v] || ''; }
 export const SPINE = '<i class="spine" aria-hidden="true"><svg viewBox="0 0 34 82"><path d="M0 0H34V53L17 82L0 53z"/><path class="w" d="M0 0H34L17 29z"/></svg><u></u><svg viewBox="0 0 34 82" transform="scale(1 -1)"><path d="M0 0H34V53L17 82L0 53z"/><path class="w" d="M0 0H34L17 29z"/></svg></i>';
 // h：{ esc, av, ds, want, pic 左頁插圖, stand 立繪一頁的內容 }
 export function editorView(d, h) {

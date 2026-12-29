@@ -121,7 +121,7 @@ export const GOT = [
 
 /* ---------- 改寫會留下來 ---------- */
 // 改後的那一句：由上一個句號之後，到下一個標點為止
-export function version(x, was, a) { const [p, q] = x.split(was), from = Math.max(p.lastIndexOf('。'), p.lastIndexOf('：'), p.lastIndexOf('」'), p.lastIndexOf('「')) + 1; return `${p.slice(from).replace(/^「/, '')}${a}${q.slice(0, q.search(/[，。」]/))}。`; }
+export function version(x, was, a) { const i = x.indexOf(was), p = x.slice(0, i), q = x.slice(i + was.length), from = Math.max(p.lastIndexOf('。'), p.lastIndexOf('：'), p.lastIndexOf('」'), p.lastIndexOf('「')) + 1; return `${p.slice(from).replace(/^「/, '')}${a}${q.slice(0, q.search(/[，。」]/))}。`; }
 // 走進以前改過的版本：效果減半，向下取整，最少 1；異物和裝備改為墨滴 +3
 export function halve(fx) { const o = {}; for (const [k, v] of Object.entries(fx)) if (k === 'relic' || k === 'equip') o.ink = (o.ink || 0) + 3; else o[k] = (o[k] || 0) + Math.sign(v) * Math.max(1, Math.floor(Math.abs(v) / 2)); return o; }
 // 遇到另一個版本
