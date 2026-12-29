@@ -10,7 +10,7 @@ import * as H from './shards.js';
 import { watchText } from './wrap.js';
 import { LOOKS, lookText, fitLook } from './looks.js';
 import { lookAct, pick, filterLooks } from './lookbox.js';
-import { U, begin, snap, fillRest, editorView, left as left_, same, presetText, stName } from './editor.js';
+import { U, begin, snap, fillRest, editorView, left as left_, same, presetText, stName, SPINE } from './editor.js';
 import { meta, saveMeta, merge, join, follow, keepEdits, fixChar, useCloud, wipe, imgs, setImg } from './store.js';
 import { soloNet, soloSave } from './net-solo.js';
 import { firebaseConfig } from './config.js';
@@ -76,14 +76,17 @@ function standBox() {
 /* ---------- 首頁 ---------- */
 const TITLE = `<b class="brand">AI-slop-trpg<small>${VERSION}</small></b>`;
 // 首頁的 AI 聲明以「角色資料只存在瀏覽器和 Firebase，從不送往 AI 服務」為前提。日後若有改動，必須一併修正那一句
+let news = false; // 更新紀錄有沒有打開
 function home() {
   const c = curChar(), save = soloSave();
   return `<div class="wrap home"><header class="top">${TITLE}${cfg ? (me && !me.guest ? `<span class="sm">${esc(me.name || '已登入')}</span><button class="q" data-a="out">登出</button>` : `<button class="q" data-a="in">以 Google 登入</button>`) : ''}</header>
-  ${art('home')}<h1>有一行空白，剛好放得下你。</h1><p style="margin-top:12px">1 至 4 人的文字冒險。帶着你的角色走進被寫壞了的童話與神話，投票、擲骰，走到第五稿的最後一頁。</p><p class="made">這裡大部分的文字和系統，都由 AI 生成。只有你親手創造的角色不是，也不會被送進 AI。</p>
-  <div class="cols"><section><h3>角色</h3>${c ? `<div class="row" style="margin:12px 0">${av(c)}<div><b>${esc(c.name)}</b><br><small class="dim">${C.TRAITS[c.trait].n}，${C.PERSONAS[c.persona].n}</small></div></div>` : '<p class="dim">還沒有角色。先捏一個，才可以出發。</p>'}<div class="row"><button data-a="chars">${c ? '更換或編輯' : '捏一個角色'}</button><button class="q" data-a="book">收藏</button></div></section>
-  <section><h3>單人冒險</h3><p>你和迴觀兩個人上路。她是一位白髮的少女，每次都會同行。</p><ul class="fx sm"><li>沒有時限，進度會自動保存在這部裝置，隨時可以離開。</li><li>關於這個地方來歷的內容，只會在單人出現。目前是部分頁邊註和營火對話；完整的主線故事仍在編寫，尚未推出。</li></ul><div class="row">${save ? '<button class="go" data-a="resume">繼續上次冒險</button>' : ''}<button class="${save ? '' : 'go'}" data-a="solo">開始新冒險</button></div></section>
-  <section><h3>多人冒險</h3><p>最多 4 位玩家一起走，迴觀可以作為第五位同行，不佔名額。</p><ul class="fx sm"><li>由一人開房，把房號告訴朋友。大家投票決定去向，每次選擇可以設定時限。</li><li>每人都有自己的個人故事，但不會出現單人獨有的內容。</li></ul>${cfg ? `<div class="row"><button class="go" data-a="host">開房</button></div><form class="row" data-f="join" style="margin-top:12px"><input class="grow" type="text" id="roomcode" aria-label="五位房號" placeholder="輸入五位房號" maxlength="5" autocapitalize="characters" autocomplete="off" value="${esc(new URLSearchParams(location.search).get('room') || '')}"><button>加入</button></form>${!me || me.guest ? '<p class="sm dim" style="margin-top:12px">未登入便是訪客，系統會給你一個臨時帳號，並在建立 30 日後自動刪除。訪客的角色和收藏只存在這部裝置；想長期保存或換裝置遊玩，請以 Google 登入。</p>' : '<p class="sm dim" style="margin-top:12px">角色設定和收藏會跟着帳號走。頭像圖片不會，換裝置時要重新選一次。</p>'}` : '<p class="dim">這是試玩版，未接上連線服務，暫時只能單人遊玩。</p>'}</section></div>
-  <section style="margin-top:32px"><h3>更新紀錄　${VERSION}</h3><ul class="fx sm">${CHANGES[0].l.map(x => `<li>${x}</li>`).join('')}</ul>${CHANGES.length > 1 ? `<details><summary>以前的更新</summary>${CHANGES.slice(1).map(v => `<b class="sm">${v.v}</b><ul class="fx sm">${v.l.map(x => `<li>${x}</li>`).join('')}</ul>`).join('')}</details>` : ''}</section></div>`;
+  <div class="folio hm"><div class="leaf"><div class="hold"><div class="pic">${art('home')}</div><div class="who"><h1>有一行空白，剛好放得下你。</h1><p>帶着你的角色，走進被寫壞了的童話與神話。</p></div></div></div>${SPINE}<main class="page">
+  <div class="row me">${c ? `${av(c)}<div><b>${esc(c.name)}</b><small>${C.TRAITS[c.trait].n}　${C.PERSONAS[c.persona].n}</small></div>` : '<p>還沒有角色。先捏一個，才可以出發。</p>'}<button data-a="chars">${c ? '更換或編輯' : '捏一個角色'}</button></div>
+  <div class="boxes"><section><h2>單人冒險</h2><p>你和迴觀兩個人上路，沒有時限，進度會自動保存。</p>${save ? '<button class="go" data-a="resume">繼續上次冒險</button>' : ''}<button class="${save ? '' : 'go'}" data-a="solo">開始新冒險</button><small class="dim">關於這個地方來歷的內容，只會在單人出現。完整的主線故事仍在編寫，尚未推出。</small></section>
+  <section><h2>多人冒險</h2><p>最多 4 位玩家，由一人開房，把房號告訴朋友。迴觀可以作為第五位同行，不佔名額。</p>${cfg ? `<button class="nx" data-a="host">開房</button><form class="row" data-f="join"><input class="grow" type="text" id="roomcode" aria-label="五位房號" placeholder="五位房號" maxlength="5" autocapitalize="characters" autocomplete="off" value="${esc(new URLSearchParams(location.search).get('room') || '')}"><button>加入</button></form><small class="dim">${!me || me.guest ? '未登入便是訪客，系統會給你一個臨時帳號，並在建立 30 日後自動刪除。訪客的角色和收藏只存在這部裝置；想長期保存或換裝置遊玩，請以 Google 登入。' : '角色設定和收藏會跟着帳號走。頭像圖片不會，換裝置時要重新選一次。'}</small>` : '<p class="dim">這是試玩版，未接上連線服務，暫時只能單人遊玩。</p>'}</section></div>
+  <div class="links"><button class="q" data-a="book">收藏</button><button class="q" data-a="news" aria-expanded="${news}">更新紀錄</button><button class="q" data-a="io">備份與還原</button></div>
+  ${news ? `<div class="note" id="news"><h3>${VERSION}</h3><ul class="fx sm">${CHANGES[0].l.map(x => `<li>${x}</li>`).join('')}</ul>${CHANGES.length > 1 ? `<details><summary>以前的更新</summary>${CHANGES.slice(1).map(v => `<b class="sm">${v.v}</b><ul class="fx sm">${v.l.map(x => `<li>${x}</li>`).join('')}</ul>`).join('')}</details>` : ''}</div>` : ''}
+  <p class="made sm">這裡大部分的文字和系統，都由 AI 生成。只有你親手創造的角色不是，也不會被送進 AI。</p></main></div></div>`;
 }
 /* ---------- 角色 ---------- */
 function chars() {
@@ -117,7 +120,7 @@ function lobby() {
   ${net.solo ? '' : `<h3 style="margin-top:12px">每次選擇的時限</h3><div class="chips">${[30, 60, 90, 0].map(t => `<button ${dis} class="${S.timer === t ? 'on' : ''}" data-a="set" data-k="timer" data-v="${t}">${t ? t + ' 秒' : '不限時'}</button>`).join('')}</div>`}</section></div>
   <div class="row" style="margin-top:24px">${isHost ? '<button class="go" data-a="start">翻開第一頁</button>' : '<p>等待房主開始。</p>'}</div>${net.solo ? '' : `<div style="max-width:560px;margin-top:20px">${chatBox()}</div>`}</div>`;
 }
-const chatBox = () => net.solo ? '' : `<h3>聊天</h3><div class="chat" id="chat">${chatLines()}</div><form class="row" data-f="chat"><input class="grow" type="text" id="say" maxlength="200" autocomplete="off" aria-label="聊天訊息" placeholder="說點甚麼"><button>送出</button></form>`;
+const chatBox = () => net.solo ? '' : `<h3>聊天　<small class="dim">房號 ${esc(st.code)}</small></h3><div class="chat" id="chat">${chatLines()}</div><form class="row" data-f="chat"><input class="grow" type="text" id="say" maxlength="200" autocomplete="off" aria-label="聊天訊息" placeholder="說點甚麼"><button>送出</button></form>`;
 const chatLines = () => chat.map(c => `<div><b>${esc(c.n)}</b> ${esc(c.x)}</div>`).join('');
 
 function scale(r, target, k, crit = 5) { return `<div class="scale" role="img" aria-label="擲出 ${r}，需要 ${target} 或以下"><i class="z1" style="width:${crit}%"></i><i class="z2" style="width:${Math.max(0, target - crit)}%"></i><i class="z3" style="width:${Math.max(0, 100 - Math.max(target, crit) - crit)}%"></i><i class="z4" style="width:${Math.min(crit, 100 - target)}%"></i><b style="left:${r}%"></b></div><div class="scalet sm"><span>1</span><span style="left:${target}%">${target}</span><span>100</span></div>`; }
@@ -128,8 +131,10 @@ function mask(t, seed) { if (!E.hasCor(st, 'blank')) return t; let h = st.pid * 
 const dots = ids => ids.map(id => st.players.find(p => p.id === id)).filter(Boolean).map(p => av(p, true)).join('');
 const corBox = () => st.cors.length ? `<div class="cor sm"><b class="red">侵蝕異變</b>　${st.cors.map(c => `<b>${C.CORS[c].n}</b>：${C.CORS[c].d}`).join('<br>')}</div>` : '';
 const mutLine = () => st.mut && st.layer ? `<span>異變「${C.MUTS[st.mut].n}」：${C.MUTS[st.mut].d}</span>` : '';
-const progBar = () => st.layer && !['door', 'cross', 'boss'].includes(st.node.type) ? `<span class="prog" role="img" aria-label="這一稿走了 ${st.prog} 步，共 ${E.GOAL} 步">探索 ${Array.from({ length: E.GOAL }, (_, i) => `<i class="${i < st.prog ? 'on' : ''}"></i>`).join('')} ${st.prog}/${E.GOAL}</span>` : '';
-const head = (nd, extra = '') => `<div class="meta sm dim">${st.layer ? `<span><b>${E.draftName(st.layer)}</b>${st.endless ? '（無限冒險）' : '，共五稿'}　${E.layerName(st)}：${C.STORIES[st.story].n}</span>${progBar()}${shardBar()}` : ''}${mutLine()}<span class="clock" id="clock"></span></div><h2>${esc(nd.n)}</h2>${extra}`;
+const progBar = () => st.layer && !['door', 'cross', 'boss'].includes(st.node.type) ? `<span class="prog" role="img" aria-label="這一稿走了 ${st.prog} 步，共 ${E.GOAL} 步"><small class="wide">探索</small> ${Array.from({ length: E.GOAL }, (_, i) => `<i class="${i < st.prog ? 'on' : ''}"></i>`).join('')} ${st.prog}/${E.GOAL}</span>` : '';
+// 頂欄：第幾稿、哪個故事、走了幾步
+const where = () => st.layer ? `<span class="at"><b>${E.draftName(st.layer)}</b><small class="wide">${st.endless ? '無限冒險' : '共五稿'}</small><span>${C.STORIES[st.story].n}</span></span>${progBar()}` : TITLE;
+const head = (nd, extra = '') => `<div class="meta sm dim">${st.layer ? shardBar() : ''}${mutLine()}<span class="clock" id="clock"></span></div><h2>${esc(nd.n)}</h2>${extra}`;
 const para = (x, seed) => `<p style="margin-top:14px">${esc(x)}</p>`;
 function waiting(map, list) { const w = list.filter(p => map[p.id] === undefined); return net.solo || !w.length ? '' : `<small class="dim">等待：${w.map(p => esc(p.name)).join('、')}</small>`; }
 
@@ -152,16 +157,17 @@ const slipDone = d => `<div class="tells">${d.o.map((t, i) => `<div>${i === d.cu
 /* ---------- 改字 ---------- */
 // 文中墨色未乾的詞可以點。先看改後的句子，確定了才提出（單人時立即改）
 let ed = { pid: -1, open: false, w: null };
+const inkLine = () => `<span class="inkline">墨滴 ${st.ink}　字囊 ${bag() || '空的'}</span>`;
 const edNow = () => (ed.pid === st.pid ? ed : (ed = { pid: st.pid, open: false, w: null }));
 const tile = w => `<b class="tile">${esc(w)}</b>`, bag = () => (st.words || []).map(tile).join('');
 function storyView(nd) {
   const e = W.EDITS[nd.id], v = edNow(), to = v.w && e.to[v.w], [a, b] = nd.x.split(nd.edit), dot = (b.match(/^[，。」]+/) || [''])[0]; // 標點跟着詞走，不會獨自掉到下一行
   const past = nd.past ? `<p class="past">${esc(nd.past)}</p>` : '';
-  return `<p class="story">${esc(a)}<span class="keep"><button class="wet${to ? ' new' : ''}" data-a="wet" aria-expanded="${v.open}">${esc(to ? to.a : nd.edit)}</button>${esc(dot)}</span>${esc(b.slice(dot.length))}</p>${v.open ? editBox(nd, e, v) : `<small class="wetnote">「${esc(nd.edit)}」的墨色還沒有乾。點一下，看看可以換成甚麼。</small>`}${past}`;
+  return `<p class="story">${esc(a)}<span class="keep"><button class="wet${to ? ' new' : ''}" data-a="wet" aria-expanded="${v.open}">${esc(to ? to.a : nd.edit)}</button>${esc(dot)}</span>${esc(b.slice(dot.length))}</p>${v.open ? editBox(nd, e, v) : `<small class="wetnote">紅線上的字可以改，點一下看看。${inkLine()}</small>`}${past}`;
 }
 function editBox(nd, e, v) {
   const ws = st.words || [], poor = st.ink < W.EDIT_INK, need = E.editNeed(st), done = v.w && nd.o.some(o => o.word === v.w);
-  return `<div class="edit"><b>用字囊裡的字，換掉「${esc(nd.edit)}」</b><div class="tiles">${ws.map(w => `<button class="tile ${v.w === w ? 'on' : ''}" data-a="try" data-v="${w}" ${e.to[w] ? '' : 'disabled'} aria-label="${w}${e.to[w] ? '' : '，放不進這一句'}">${w}</button>`).join('') || '<span>字囊是空的。每翻到新的一稿，便會得到一個字。</span>'}</div>
+  return `<div class="edit"><b>用字囊裡的字，換掉「${esc(nd.edit)}」</b><small>現在有墨滴 ${st.ink} 滴，改一次要用 ${W.EDIT_INK} 滴。</small><div class="tiles">${ws.map(w => `<button class="tile ${v.w === w ? 'on' : ''}" data-a="try" data-v="${w}" ${e.to[w] ? '' : 'disabled'} aria-label="${w}${e.to[w] ? '' : '，放不進這一句'}">${w}</button>`).join('') || '<span>字囊是空的。每翻到新的一稿，便會得到一個字。</span>'}</div>
   <small class="dim">${!ws.length ? '' : ws.some(w => e.to[w]) ? v.w ? '上面的句子已經換成新的寫法。再選別的字，可以比較。' : '選一個字，先看看句子會變成怎樣。灰色的字放不進這一句。' : '字囊裡的字，都放不進這一句。'}</small>
   ${v.w ? `<button class="go" data-a="${done ? 'agree' : 'rewrite'}" ${poor ? 'disabled' : ''}>${poor ? `墨滴不足，需要 ${W.EDIT_INK} 滴` : `${net.solo ? '就這樣改' : done ? '同意這樣改' : '提議這樣改'}　用去「${v.w}」和 ${W.EDIT_INK} 滴墨`}</button>` : ''}
   ${v.w && !net.solo && E.voters(st).length > 1 ? `<small class="dim">最少 ${need} 人同意才會改字。不夠人同意，或者時間到了，字和墨都不會用去。</small>` : ''}<button class="q" data-a="unwet">${v.w ? '還原句子' : '收起'}</button></div>`;
@@ -314,10 +320,10 @@ const takenView = () => `<div class="wrap"><header class="top">${TITLE}</header>
 function render() {
   if (view === 'room' && net && net.taken) { app.innerHTML = takenView(); return; }
   if (view === 'room' && st && st.phase !== 'lobby') {
-    if (!$('.game')) app.innerHTML = `<div class="wrap"><header class="top">${TITLE}<span class="sm" id="net"></span>${net.solo ? '' : `<span class="sm">房號 ${esc(st.code)}</span>`}<button class="q" data-a="ask">離開</button></header><div class="game"><div class="pic"><div class="bg"></div><div class="over"></div></div><main class="stage"></main><aside class="side"><div id="side"></div>${chatBox()}</aside></div></div>`;
+    if (!$('.game')) app.innerHTML = `<div class="wrap"><header class="top"><div id="where"></div><span class="sm" id="net"></span><button class="q" data-a="ask">離開</button></header><div class="game"><div class="pic"><div class="bg"></div><div class="over"></div></div>${SPINE}<main class="stage"></main><aside class="side"><div id="side"></div>${chatBox()}</aside></div></div>`;
     const g = game(), sg = $('.stage'), pic = $('.pic'); for (const [e, x] of [[pic.children[0], g.pic], [pic.children[1], g.over]]) if (e.was !== x) { e.innerHTML = x; e.was = x; } pic.classList.toggle('cast', g.cast); $('.game').classList.toggle('fight', g.fight); $('.game').style.setProperty('--n', st.players.length); $('.game').classList.toggle('crowd', st.players.length > 2);
     const fid = document.activeElement && sg.contains(document.activeElement) ? document.activeElement.dataset : null, fk = fid && fid.a && `[data-a="${fid.a}"]${fid.v ? `[data-v="${fid.v}"]` : ''}`;
-    sg.innerHTML = g.stage; $('#side').innerHTML = g.side;
+    sg.innerHTML = g.stage; $('#where').innerHTML = where(); $('#side').innerHTML = g.side;
     if (st.pid !== lastPid) { sg.classList.remove('new'); void sg.offsetWidth; sg.classList.add('new'); if (scrollY > 120) scrollTo(0, 0); lastPid = st.pid; dice(); ink(); } else if (fk) $(`.stage ${fk}`)?.focus();
     clock(); netLine(); return;
   }
@@ -400,7 +406,7 @@ const act = {
   new: () => edit(newChar()), edit: v => edit({ ...meta.chars.find(c => c.id === v), img: imgs[v] || '' }), use: v => { meta.cur = v; saveMeta(); render(); },
   del: v => { const c = meta.chars.find(x => x.id === v); modal(`<h2>刪除${esc(c.name)}？</h2><p style="margin-top:12px">刪除後無法復原。</p><div class="row"><button class="go" data-a="delyes" data-v="${esc(v)}">刪除</button><button data-a="close">取消</button></div>`); },
   delyes: v => { meta.chars = meta.chars.filter(c => c.id !== v); meta.gone.push(v); setImg(v, ''); S.setStand(v, null); if (meta.cur === v) meta.cur = null; saveMeta(); modal(''); render(); }, close: () => modal(''),
-  skill: v => { draft.skill = v; chose('skill'); keep(); }, how: () => modal(HOW), shards: () => modal(SHARDS), tab: v => { tab = v; keep(); },
+  skill: v => { draft.skill = v; chose('skill'); keep(); }, how: () => modal(HOW), shards: () => modal(SHARDS), tab: v => { tab = v; keep(); }, news: () => { news = !news; keep(); if (news) $('#news').scrollIntoView({ block: 'nearest' }); },
   color: v => { draft.color = +v; chose('color'); keep(); }, trait: v => { draft.trait = v; chose('trait'); keep(); }, persona: v => { draft.persona = v; chose('persona'); keep(); }, noimg: () => { draft.img = ''; keep(); },
   gmood: v => { dsMood = v; keep(); }, nog: v => { dsNew = true; if (v === 'calm') ds = null; else { ds = { ...ds, pics: { ...ds.pics } }; delete ds.pics[v]; } keep(); },
   more: v => { chose('stats'); if (left() >= 5 && draft.stats[v] < E.STAT_MAX) draft.stats[v] += 5; keep(); }, less: v => { chose('stats'); if (draft.stats[v] > E.STAT_MIN) draft.stats[v] = Math.max(E.STAT_MIN, draft.stats[v] - 5); keep(); },

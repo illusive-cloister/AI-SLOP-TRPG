@@ -54,7 +54,7 @@ const PAGE = {
     <h3>自訂台詞（可不填）</h3><p class="sm dim">先選場合，再寫角色會說的話。每個場合最多 ${E.LINE_MAX} 句，遊戲會隨機抽一句，並避免連續重複。留空的場合，便使用性格的預設台詞。</p>${chips(Object.entries(C.OCCASIONS).map(([k, n]) => { const c = (d.lines[k] || []).filter(x => x.trim()).length; return [k, c ? `${n}（${c}）` : n]; }), 'occ', k, '場合')}
     <div class="ln" role="group" aria-label="${n}">${a.map((t, i) => `<input type="text" id="l-${k}-${i}" data-l="${k}" data-i="${i}" maxlength="40" aria-label="${n}，第 ${i + 1} 句" value="${esc(t)}" placeholder="${esc(P.l[k][i])}">`).join('')}${a.length < E.LINE_MAX ? `<button class="q sm" data-a="addline" data-v="${k}">多寫一句（${a.length}/${E.LINE_MAX}）</button>` : ''}</div>`]; }
 };
-const SPINE = '<i class="spine" aria-hidden="true"><svg viewBox="0 0 34 82"><path d="M0 0H34V53L17 82L0 53z"/><path class="w" d="M0 0H34L17 29z"/></svg><u></u><svg viewBox="0 0 34 82" transform="scale(1 -1)"><path d="M0 0H34V53L17 82L0 53z"/><path class="w" d="M0 0H34L17 29z"/></svg></i>';
+export const SPINE = '<i class="spine" aria-hidden="true"><svg viewBox="0 0 34 82"><path d="M0 0H34V53L17 82L0 53z"/><path class="w" d="M0 0H34L17 29z"/></svg><u></u><svg viewBox="0 0 34 82" transform="scale(1 -1)"><path d="M0 0H34V53L17 82L0 53z"/><path class="w" d="M0 0H34L17 29z"/></svg></i>';
 // h：{ esc, av, ds, want, pic 左頁插圖, stand 立繪一頁的內容 }
 export function editorView(d, h) {
   const st = U.tab === 'stand', ks = Object.keys(TABS), next = ks[ks.indexOf(U.tab) + 1], [sub, body] = st ? ['可以不放。放一張，角色便會站進冒險的插圖裡。', h.stand] : PAGE[U.tab](d, h), w = lookWords(d.look);
