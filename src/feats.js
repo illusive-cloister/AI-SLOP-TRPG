@@ -35,9 +35,9 @@ export const FEATS = [
   { id: 'far', n: '書脊之外', x: '照理說，書到這裡便完了。你翻了翻，後面還有。', how: '在無限冒險走過第五稿。', ok: m => m.best > 5 },
   { id: 'note', n: '頁邊的人', x: '你讀過十二張頁邊註。寫的人似乎知道會有人讀。', how: '讀過十二張頁邊註。', ok: m => m.notes.filter(i => NOTES[i]).length + count(fitMt(m.mt).s) >= 12 },
   { id: 'crew', n: '一行好幾個人', x: '書頁上有好幾種腳印，深淺不一，方向倒是一樣。', how: '和其他玩家走完一局。', ok: m => m.fl.includes('crew') || fitMt(m.mt).s > 0 },
-  { id: 's1', solo: 1, n: '約好的第一件事', x: '一件說好了的小事，你真的做了。有人把這件事記在心裡，沒有說出來。', ok: m => plot(m).c >= 1 },
-  { id: 's2', solo: 1, n: '翻過那一頁', x: '那一頁比別的都重。你翻過去之後，回頭看了很久。', ok: m => plot(m).d >= 1 },
-  { id: 's3', solo: 1, n: '全部讀完', x: '最後一張紙放回原位。你坐了一會，才想起要站起來。', ok: m => plot(m).rp >= 1 }
+  { id: 's1', solo: 1, n: '約好的第一件事', x: '一件說好了的小事，你真的做了。有人把這件事記在心裡，沒有說出來。', did: '在單人冒險，做完一件約好的事。', ok: m => plot(m).c >= 1 },
+  { id: 's2', solo: 1, n: '翻過那一頁', x: '那一頁比別的都重。你翻過去之後，回頭看了很久。', did: '在單人冒險，做完約好的事，再走到最後一頁。', ok: m => plot(m).d >= 1 },
+  { id: 's3', solo: 1, n: '全部讀完', x: '最後一張紙放回原位。你坐了一會，才想起要站起來。', did: '讀完單人冒險的全部連續故事。', ok: m => plot(m).rp >= 1 }
 ];
 export const fitFt = x => { const o = {}; if (x && typeof x === 'object' && !Array.isArray(x)) for (const [k, t] of Object.entries(x).slice(0, 300)) if (/^[a-z0-9]{1,12}$/.test(k) && Number.isFinite(t) && t > 0) o[k] = t; return o; }; // 不認識的（較新版本得到的）照樣保留
 export const joinFt = (a, b) => { const o = fitFt(b); for (const [k, t] of Object.entries(fitFt(a))) o[k] = o[k] ? Math.min(o[k], t) : t; return o; };
@@ -52,4 +52,4 @@ export function flagsOf(s, mp) {
 }
 const SEAL = ['M12 2L22 21H2z', 'M3 3h18v18H3z', 'M12 1L23 12 12 23 1 12z', 'M2 3h20L12 22z'], MARK = ['M12 11l4 7H8z', 'M8 8h8v8H8z', 'M12 7l5 5-5 5-5-5z', 'M7 7h10l-5 9z'];
 const seal = (i, on) => `<svg class="seal${on ? '' : ' no'}" viewBox="0 0 24 24" aria-hidden="true"><path d="${SEAL[i % 4]}"/>${on ? `<path class="in" d="${MARK[(i * 3 + 1) % 4]}"/>` : ''}</svg>`;
-export const featItem = (f, m) => { const on = m.ft[f.id], i = FEATS.indexOf(f); return `<li class="ft">${seal(i, on)}<div>${on ? `<b>${f.n}</b><br><em>${f.x}</em>` : `<span class="dim">▢▢▢▢　${f.solo ? '在單人冒險中，時候到了便會知道。' : f.how}</span>`}</div></li>`; };
+export const featItem = (f, m) => { const on = m.ft[f.id], i = FEATS.indexOf(f); return `<li class="ft">${seal(i, on)}<div>${on ? `<b>${f.n}</b><br><em>${f.x}</em><small class="how">達成條件：${f.how || f.did}</small>` : `<span class="dim">▢▢▢▢　${f.solo ? '在單人冒險中，時候到了便會知道。' : f.how}</span>`}</div></li>`; };

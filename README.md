@@ -37,6 +37,9 @@
 - `src/net-solo.js`、`src/net-fire.js`：單人存檔、多人連線與帳號。沒有伺服器程式，靠資料庫交易避免衝突。
 - `src/store.js`：角色與收藏的儲存與合併。
 - `src/ready.js`：出發之前的一頁（隊伍、行裝、怎樣開始）。上次的選擇存在 `meta.pre`。
+- `src/confirm.js`：付出東西的操作要按兩次。按鈕加上 `data-cost`（寫明會付出甚麼）便會自動生效。
+- `src/icons.js`：裝備、異物和紀念品的圖示。沒有圖示的新物件會用該類別的底加一個小菱形。
+- `test/v45.mjs`：碎片提問、岔路、按兩次確認、缺字、封面和翻頁的檢查（先建置單人版）。
 - `src/annals.js`：走過的故事、看過的結尾和改寫（`meta.tl`，只會變多）。`src/feats.js`：成就，新增一項只要在 `FEATS` 加一行；與單人故事有關的要加 `solo`，未達成時不顯示名稱。
 - `src/fx.js`：翻開封面和文字逐段浮現。每頁只播一次，不影響遊戲狀態。`node test/v43.mjs`（先建置單人版）和 `node test/v43-net.mjs`（要先啟動模擬器並建置）檢查以上各項。
 - `src/book.js`：局外成長（行記、經歷、想起、行囊）的規則與存檔合併；`src/book-text.js` 是文字，`src/diary.js` 是畫面。成長的是經歷和選擇，不加能力值。新增一種行囊：在 `KITS` 加一行，再在 `engine.js` 寫效果。迴觀和單人連續故事的事件不可成為經歷。`node test/book.mjs` 檢查規則、舊存檔、兩部裝置合併與斷線；`node test/book-net.mjs`（要先啟動模擬器並建置）檢查多人。

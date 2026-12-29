@@ -33,12 +33,12 @@ function run(n, g, opt = {}) {
       if (nd.type === 'layer') { cur = ACTS[s.story] ? { dn: 0, k: s.story, ev: [], coda: null, path: [], det: 0, max: 0, L: s.layer, words: (nd.words || []).length, x2: nd.x2, mut: s.mut, side: 0 } : null; if (cur) vis.push(cur); }
       if (cur && nd.type === 'event' && ACTS[cur.k].acts.some(a => a.id === nd.id)) { cur.ev.push(nd.id); cur.at = (cur.at || 0) + (nd.at ? 1 : 0); cur.det = 0; if (cur.ev.length === ACTS[cur.k].acts.length) { cur.go = nd.go; cur.marks = [...s.marks]; } if (/[{}]|undefined/.test(JSON.stringify([nd.x, nd.go, nd.o.map(o => [o.t, o.ok])]).replace(/[{}]/g, m => m))) cur.bad = 1; }
       if (nd.type === 'tempt' || nd.ch !== undefined || nd.mt || nd.see2) { if (cur && !cur.coda && !s.then) cur.side++; gaps[s.layer] = (gaps[s.layer] || 0) + 1; }
-      if (cur && nd.type === 'path') { cur.path.push(nd.o.map(o => o.to)); if (!nd.x) cur.bad = 1; }
+      if (cur && nd.type === 'path' && !nd.to) { cur.path.push(nd.o.map(o => o.to)); if (!nd.x) cur.bad = 1; }
       if (cur && nd.type === 'coda') { cur.coda = nd; cur.end = [...s.marks]; }
     }
     if (opt.hp) for (const p of s.players) { p.hp = 40; p.self = 40; }
     let a;
-    if (s.phase === 'vote') { let i = nd.type === 'cross' ? 0 : R(nd.o.length); if (nd.type === 'path') { const e = nd.o.findIndex(o => o.to === 'event'); i = opt.leap && nd.o.some(o => o.leap) ? nd.o.length - 1 : opt.straight && e >= 0 ? e : R(nd.o.filter(o => !o.leap).length); if (cur && nd.o[i].to && nd.o[i].to !== 'event') { cur.det++; cur.dn++; cur.max = Math.max(cur.max, cur.det); } } const e = nd.type === 'event' && nd.edit && R(2) && s.words.find(w => EDITS[nd.id].to[w]); a = e && s.ink >= 2 ? { type: 'word', w: e } : { type: 'vote', i }; }
+    if (s.phase === 'vote') { let i = nd.type === 'cross' ? 0 : R(nd.o.length); if (nd.type === 'path' && !nd.to) { const e = nd.o.findIndex(o => o.to === 'event'); i = opt.leap && nd.o.some(o => o.leap) ? nd.o.length - 1 : opt.straight && e >= 0 ? e : R(nd.o.filter(o => !o.leap).length); if (cur && nd.o[i].to && nd.o[i].to !== 'event') { cur.det++; cur.dn++; cur.max = Math.max(cur.max, cur.det); } } const e = nd.type === 'event' && nd.edit && R(2) && s.words.find(w => EDITS[nd.id].to[w]); a = e && s.ink >= 2 ? { type: 'word', w: e } : { type: 'vote', i }; }
     else if (s.phase === 'result' || s.phase === 'shop') a = { type: 'ready' };
     else if (s.phase === 'pick') a = { type: 'pick', i: 0, drop: s.players.find(p => !p.ai)?.learn?.[0] };
     else if (s.phase === 'combat') { const boss = s.node; boss.hp = Math.min(boss.hp, 1); a = { type: 'act', act: 'hit' }; }

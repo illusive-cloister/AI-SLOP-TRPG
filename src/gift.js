@@ -1,17 +1,18 @@
 // 分墨、送裝備、換下來的舊裝備、攤檔湊墨、特殊節點的畫面。x 是 main.js 給的工具：{ E, C, esc, av, st, me, solo, shIcon, H, W }
 import { SHARE_UI as U } from './share.js';
 import { NODES } from './nodes.js';
+import { icon } from './icons.js';
 const put = (t, m) => t.replace(/\{(甲|乙|物二|物|數|貨)\}/g, (_, k) => m[k] ?? '');
 const mates = x => x.st.players.filter(p => !p.ai && p !== x.me);
-const btn = (a, v, t, c = '', off = false) => `<button data-a="${a}" data-v="${v}" class="${c}" ${off ? 'disabled' : ''}>${t}</button>`;
+const btn = (a, v, t, c = '', off = false, pay = '') => `<button data-a="${a}" data-v="${v}"${pay ? ` data-cost="${pay}"` : ''} class="${c}" ${off ? 'disabled' : ''}>${t}</button>`;
 export const newKey = () => Math.random().toString(36).slice(2, 12);
 
 /* ---------- 畫面上方：等人收下、等自己收下、換下來的舊裝備 ---------- */
 export function offerBar(x) {
   const { st, me, esc, C } = x, o = st.offer, out = [], name = id => esc((st.players.find(p => p.id === id) || {}).name || ''); if (!me) return '';
-  if (o && o.to === me.id) { const e = x.E.isForged(st.players.find(p => p.id === o.from) || {}, o.g) ? x.E.forgedOf(o.g) : C.EQUIP[o.g], m = { 甲: name(o.from), 物: e.n, 物二: o.h ? C.EQUIP[o.h].n : '' }; out.push(`<div class="note ask"><b>${put(o.h ? U.gear.swap : U.gear.offer, m)}</b><small>${C.SLOTS[o.k]}　${e.n}：${e.d}${o.h ? `<br>你現在的「${m.物二}」：${x.E.gearIn(me, o.k).d}` : ''}<br>轉手不會回復生命或自我。</small><div class="row">${btn('take', o.g, o.h ? U.gear.yes2 : U.gear.yes, 'go')}${btn('refuse', o.g, U.gear.no)}</div></div>`); }
+  if (o && o.to === me.id) { const e = x.E.isForged(st.players.find(p => p.id === o.from) || {}, o.g) ? x.E.forgedOf(o.g) : C.EQUIP[o.g], m = { 甲: name(o.from), 物: e.n, 物二: o.h ? C.EQUIP[o.h].n : '' }; out.push(`<div class="note ask"><b>${put(o.h ? U.gear.swap : U.gear.offer, m)}</b><small>${C.SLOTS[o.k]}　${e.n}：${e.d}${o.h ? `<br>你現在的「${m.物二}」：${x.E.gearIn(me, o.k).d}` : ''}<br>轉手不會回復生命或自我。</small><div class="row">${btn('take', o.g, o.h ? U.gear.yes2 : U.gear.yes, 'go', false, o.h ? `交出「${m.物二}」` : '')}${btn('refuse', o.g, U.gear.no)}</div></div>`); }
   if (o && o.from === me.id) out.push(`<div class="note ask"><b>「${C.EQUIP[o.g].n}」：${put(U.gear.wait, { 乙: name(o.to) })}</b><div class="row">${btn('unoffer', '', o.old ? put(U.old.ink, {}) : '收回')}</div></div>`);
-  if (me.old && !(o && o.old && o.from === me.id)) { const ms = o ? [] : x.E.matesFor(st, me).filter(p => x.E.canOffer(st, me, p, me.old.k, true)); out.push(`<div class="note ask"><b>${put(U.old.ask, { 物: C.EQUIP[me.old.id].n })}</b><small>不選的話，走多一頁便會化成墨。</small><div class="row">${btn('melt', '', U.old.ink, 'go')}${ms.map(p => btn('giveold2', esc(p.id), put(U.old.give, { 乙: esc(p.name) }))).join('')}</div></div>`); }
+  if (me.old && !(o && o.old && o.from === me.id)) { const ms = o ? [] : x.E.matesFor(st, me).filter(p => x.E.canOffer(st, me, p, me.old.k, true)); out.push(`<div class="note ask"><b>${put(U.old.ask, { 物: C.EQUIP[me.old.id].n })}</b><small>不選的話，走多一頁便會化成墨。</small><div class="row">${btn('melt', '', U.old.ink, 'go', false, `「${C.EQUIP[me.old.id].n}」會消失`)}${ms.map(p => btn('giveold2', esc(p.id), put(U.old.give, { 乙: esc(p.name) }), '', false, `送出「${C.EQUIP[me.old.id].n}」`)).join('')}</div></div>`); }
   return out.join('');
 }
 
@@ -20,12 +21,12 @@ const amount = (id, n, max) => `<div class="amt"><button data-a="amt" data-v="-1
 export const canInk = x => x.st.purse && x.me && x.E.inkOf(x.st, x.me) > 0 && mates(x).some(p => !p.away) && x.st.phase !== 'end';
 export function inkBox(x, to, n = 1) {
   const has = x.E.inkOf(x.st, x.me), ms = mates(x), t = ms.find(p => p.id === to && !p.away) || ms.find(p => !p.away); if (!t || !has) return '';
-  n = Math.max(1, Math.min(has, n)); return `<h2 id="ask-t">${put(U.ink.ask, { 數: n, 乙: x.esc(t.name) })}</h2><p class="sm">你有 ${has} 滴墨。送出之後立即到對方手上，不能收回。</p>${ms.length > 1 ? `<div class="chips" role="group" aria-label="送給誰">${ms.map(p => btn('inkto', x.esc(p.id), `${x.esc(p.name)}${p.away ? '（離線）' : `　${p.ink || 0} 滴`}`, p === t ? 'on' : '', !!p.away)).join('')}</div>` : ''}${amount('amt', n, has)}<div class="row"><button class="go" data-a="inkyes">${U.ink.yes}</button><button data-a="close">${U.ink.no}</button></div>`;
+  n = Math.max(1, Math.min(has, n)); return `<h2 id="ask-t">${put(U.ink.ask, { 數: n, 乙: x.esc(t.name) })}</h2><p class="sm">你有 ${has} 滴墨。送出之後立即到對方手上，不能收回。</p>${ms.length > 1 ? `<div class="chips" role="group" aria-label="送給誰">${ms.map(p => btn('inkto', x.esc(p.id), `${x.esc(p.name)}${p.away ? '（離線）' : `　${p.ink || 0} 滴`}`, p === t ? 'on' : '', !!p.away)).join('')}</div>` : ''}${amount('amt', n, has)}<div class="row"><button class="go" data-a="inkyes" data-cost="送出之後不能收回">${U.ink.yes}</button><button data-a="close">${U.ink.no}</button></div>`;
 }
 export const inkAsk = (x, to, n) => put(U.ink.ask, { 數: n, 乙: (x.st.players.find(p => p.id === to) || {}).name || '' });
 export const giftable = (x, k) => x.st.purse && x.me && mates(x).some(p => !p.away && x.me[k] && !x.C.EQUIP[x.me[k]].own) && !['lobby', 'end', 'combat'].includes(x.st.phase);
 export function gearBox(x, k) {
-  const g = x.E.gearIn(x.me, k); if (!g) return ''; const row = p => { const t = x.E.gearIn(p, k), ok = x.E.canOffer(x.st, x.me, p, k); return btn('offerto', `${k}:${x.esc(p.id)}`, `<b>${x.esc(p.name)}</b><small>${p.away ? '離線，暫時不能收' : !t ? '這一格是空的' : x.C.EQUIP[p[k]].own ? `「${t.n}」不能離開主人` : p[k] === x.me[k] ? '已經有一件一樣的' : `用「${t.n}」交換：${t.d}`}</small>`, '', !ok); };
+  const g = x.E.gearIn(x.me, k); if (!g) return ''; const row = p => { const t = x.E.gearIn(p, k), ok = x.E.canOffer(x.st, x.me, p, k); return btn('offerto', `${k}:${x.esc(p.id)}`, `<b>${x.esc(p.name)}</b><small>${p.away ? '離線，暫時不能收' : !t ? '這一格是空的' : x.C.EQUIP[p[k]].own ? `「${t.n}」不能離開主人` : p[k] === x.me[k] ? '已經有一件一樣的' : `用「${t.n}」交換：${t.d}`}</small>`, '', !ok, `對方收下後，「${g.n}」便歸對方`); };
   return `<h2>把「${g.n}」送給誰？</h2><p class="sm">${g.d}。對方收下才算數。對方同一格已有裝備，便會互相交換。轉手不會回復生命或自我。${x.st.offer ? '<br><b>正在等另一件裝備有人收下，請稍後再試。</b>' : ''}</p><div class="opts">${mates(x).map(row).join('')}</div><button data-a="close">${U.ink.no}</button>`;
 }
 
@@ -47,8 +48,8 @@ export const ruleBox = nd => (nd.rule ? `<div class="note rule"><b>${nd.rule}</b
 export function nodeView(x) {
   const { st, me, E, C } = x, nd = st.node, N = NODES[nd.nk], done = st.ready[me?.id] !== undefined, two = me && nd.two[me.id], top = `<p style="margin-top:14px">${x.esc(nd.x)}</p>${ruleBox(nd)}`; if (!me) return top;
   if (done) return top + `<p>${nd.did[me.id] ? x.esc(nd.did[me.id]) : '你甚麼也沒有換。'}</p>`;
-  if (two) return top + wayBox(x, nd) + `<p>「${C.EQUIP[two.old].n}」放進去了。揀一件帶走。${nd.more[me.id] && two.o.length < 3 ? '這一類只做得出兩件。' : ''}</p><div class="opts">${two.o.map((id, i) => { const e = C.EQUIP[id]; return `<button data-a="node" data-op="take" data-v="${i}"><b>「${e.n}」</b><small>${e.d}${e.sk ? `。武器技能「${C.SKILLS[e.sk].n}」：${C.SKILLS[e.sk].d}` : ''}</small><small class="dim"><em>${e.x}</em></small></button>`; }).join('')}</div>`;
+  if (two) return top + wayBox(x, nd) + `<p>「${C.EQUIP[two.old].n}」放進去了。揀一件帶走。${nd.more[me.id] && two.o.length < 3 ? '這一類只做得出兩件。' : ''}</p><div class="opts">${two.o.map((id, i) => { const e = C.EQUIP[id]; return `<button data-a="node" data-op="take" data-v="${i}" data-cost="「${C.EQUIP[two.old].n}」換成「${e.n}」，不能換回"><b>${icon(id, e.k)}「${e.n}」</b><small>${e.d}${e.sk ? `。武器技能「${C.SKILLS[e.sk].n}」：${C.SKILLS[e.sk].d}` : ''}</small><small class="dim"><em>${e.x}</em></small></button>`; }).join('')}</div>`;
   const cost = nd.nk === 'rapunzel' ? E.forgeCost(st, me) : 0, has = E.inkOf(st, me), can = E.nodeSlots(nd.nk, me), fg = nd.nk === 'rapunzel';
-  const rows = Object.keys(C.SLOTS).filter(k => me[k]).map(k => { const e = E.gearIn(me, k), why = can.includes(k) ? (has < cost ? `墨滴不足，需要 ${cost} 滴` : '') : e.own ? '這一件認了主人，不能交出來' : '已經加工過'; return `<button data-a="node" data-op="${fg ? 'forge' : 'put'}" data-k="${k}" ${why ? 'disabled' : ''}><b>${C.SLOTS[k]}「${e.n}」</b>${fg && !why ? `<span class="pc">${cost} 滴</span>` : ''}<small>${why || (fg ? `${e.d}　→　${E.forgedOf(me[k]).d}` : e.d)}</small></button>`; }).join('');
+  const rows = Object.keys(C.SLOTS).filter(k => me[k]).map(k => { const e = E.gearIn(me, k), why = can.includes(k) ? (has < cost ? `墨滴不足，需要 ${cost} 滴` : '') : e.own ? '這一件認了主人，不能交出來' : '已經加工過'; return `<button data-a="node" data-op="${fg ? 'forge' : 'put'}" data-k="${k}" data-cost="${fg ? `付 ${cost} 滴墨` : `交出「${e.n}」，不能取回`}" ${why ? 'disabled' : ''}><b>${icon(me[k], k)}${C.SLOTS[k]}「${e.n}」</b>${fg && !why ? `<span class="pc">${cost} 滴</span>` : ''}<small>${why || (fg ? `${e.d}　→　${E.forgedOf(me[k]).d}` : e.d)}</small></button>`; }).join('');
   return top + wayBox(x, nd) + `${rows ? `<p>${N.t}${fg ? `　<small class="dim">你有 ${has} 滴墨</small>` : ''}</p>` : '<p class="dim">你身上沒有裝備，這裡沒有用得着的東西。</p>'}<div class="opts">${rows}<button data-a="node" data-op="leave"><b>${N.out}</b></button></div>`;
 }
