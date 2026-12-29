@@ -999,7 +999,7 @@ export function upgrade(old, now) {
     if (!s.words) startWords(s);
     if (!Array.isArray(s.shards)) s.shards = []; // v0.20 或以前：手上沒有碎片
     if (old.ver < 12) { for (const p of s.players) if (p.id === HG.id) outfit(s, p); clampAll(s); } // v0.23 或以前的迴觀：換上專屬特質和裝備
-    if (old.ver < 17) for (const p of s.players) if (p.look && !p.ai) p.look = fitLook(p.look); // v0.31 或以前：髮長和髮型轉為新的分類
+    for (const p of s.players) if (p.look && !p.ai) p.look = fitLook(p.look); // 髮長和髮型轉為新的分類；已轉換的不會再變，所以不看版本號
     return s;
   }
   if (old.ver !== undefined) return null;
