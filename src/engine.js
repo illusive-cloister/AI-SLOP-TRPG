@@ -8,11 +8,13 @@ import { LOOKS, fitLook, lookList, linesFor, fillLook } from './looks.js';
 import { OPEN, RIGHT, WRONG, FALSE } from './slip.js';
 import { MOTIFS, TAGS, BORROW, PASS, TRACE, KNOWN, CARRY, CARRYING, LEAP, SHARD_MAX, SHARD_COST, ERRAND_WAY, storiesOf, isMotif, errandOf, errandId } from './shards.js';
 import { SEEP } from './seep.js';
+import { accent } from './accents.js';
+import { OWN_SEEP } from './worlds.js';
 import { HG_DOOR, HG_PHASE, HG_DRIP, HG_GONE, HG_BACK, HG_DRIP_TEAM, HG_NAME, HG_FOE } from './huiguan.js';
 import { REASONS, ENTER, clean, fitTale, taleOf, temptNode, factsOf, homeOf } from './tales.js';
 import { P, CH, chId, fitPlot, maxPlot, MATE, SEE_ID } from './plot.js';
 
-export const VER = 15; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
+export const VER = 16; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
 export const LAYERS = 5, GOAL = 5; // GOAL：走完一稿需要的探索步數
 export const STAT_MIN = 15, STAT_MAX = 60, STAT_SUM = 200, STAT_CAP = 90;
 export const DIFFS = {
@@ -71,7 +73,7 @@ export const maxSelf = (s, p) => Math.max(1, 10 + Math.floor(p.stats.wil / 10) +
 export function chance(s, p, opt, sup, trap) {
   if (opt.st === 'best') opt = { ...opt, st: bestStat(s, p) };
   let v = statOf(s, p, opt.st) + mutMod(s, opt.st) + (opt.mod || 0) + sup * (5 + relicSum(s, 'assist'));
-  // 騙子：有真人隊友沒有支持，或隊伍裡沒有其他真人，事件判定 +15；戰鬥一律 +5
+  // liar：有真人隊友沒有支持，或隊伍裡沒有其他真人，事件判定 +15；戰鬥一律 +5
   if (p.trait === 'liar') { const mates = humans(s).filter(q => q.id !== p.id).length; v += s.phase === 'combat' ? 5 : !mates || sup < mates ? 15 : 0; }
   if (p.trait === 'reader' && p.fresh) v += 20;
   if (p.trait === 'grave' && (p.hp <= maxHp(s, p) / 2 || p.self <= maxSelf(s, p) / 2)) v += 10;
@@ -101,7 +103,7 @@ function lateJoin(s, out) {
   }
 }
 
-// 迴觀的專屬出身、武器、裝備和帶入物。舊存檔裡的她也由這裡換上
+// 迴觀的專屬特質、武器、裝備和帶入物。舊存檔裡的她也由這裡換上
 function outfit(s, p, c = HG) {
   delete p.bare; Object.assign(p, { trait: c.trait, skill: c.skill, ...c.gear, learn: [...new Set([...c.learn, ...(p.learn || [])])], ...(c === HG ? { ph: p.ph || 0 } : {}) });
   if (!s.relics.includes(c.relic)) s.relics.push(c.relic); return p;
@@ -140,7 +142,7 @@ function pastVersion(s, node) {
   node.past = fresh(s, 'past', PAST).replace(/\{(版本|名字)\}/g, (_, k) => m[k]).replace('。』，', '』，');
   node.o.push({ t: '走進那個版本', tend: 'r', ok: e.ok, okf: halve(e.fx), past: true });
 }
-// 屬於某個人的文字：因出身、技能或外貌而留意到的事、旁人的反應，以及只有這個人才有的做法
+// 屬於某個人的文字：因特質、技能或外貌而留意到的事、旁人的反應，以及只有這個人才有的做法
 // 三類輪流出現，用得最少的先用。做法由那個角色執行；預兆必定來自同一個人。迴觀從不參與
 const cast = s => s.players.filter(p => !p.ai && !p.away && !p.down);
 const KINDS3 = ['trait', 'look', 'skill'];
@@ -268,7 +270,8 @@ function resolveSlip(s, i, how, now) {
 function seep(s) {
   const ps = cast(s); if (!ps.length) return {};
   const rec = s.sp || (s.sp = {}), m = Math.min(...ps.map(p => rec[p.id] || 0)), p = pick(s, ps.filter(p => (rec[p.id] || 0) === m)), w = SEEP[taleOf(p).w] ? taleOf(p).w : 'own';
-  rec[p.id] = m + 1; return { seep: { id: p.id, x: fresh(s, 'seep-' + w, SEEP[w]).replaceAll('{名字}', () => p.name) } };
+  rec[p.id] = m + 1; const t = taleOf(p), more = w !== 'own' ? [] : [...(t.n ? OWN_SEEP.n : []), ...(t.h ? OWN_SEEP.h : [])], own = more.length && rnd(s) < 0.6, L = { 名字: p.name, 世界: t.n, 物: t.h }; // 自己寫了名稱或東西，便多用這些
+  return { seep: { id: p.id, x: (own ? fresh(s, 'seep-own-' + (t.n ? 'n' : '') + (t.h ? 'h' : ''), more) : fresh(s, 'seep-' + w, SEEP[w])).replace(/\{(名字|世界|物)\}/g, (_, k) => L[k]) } };
 }
 // 翻到新的一稿：五稿之中兩次，無限冒險每兩稿一次。剛跨頁的一稿已經有很多句子，留給下一稿
 const seepLayer = (s, busy) => { if (s.layer < 2 || busy) return {}; const n = s.spL || 0; if (s.endless ? s.layer % 2 : n >= (s.layer < 4 ? 1 : 2)) return {}; s.spL = n + 1; return seep(s); };
@@ -408,6 +411,7 @@ function log(s, h, c, r, f) { const e = { L: s.layer, h }; if (c) e.c = c; if (r
 function say(s, p, k) {
   if (!p) return null;
   const v = p.lines && p.lines[k], own = Array.isArray(v) ? v : v ? [v] : [];
+  const ac = !own.length && !p.ai && accent(p, k, rnd(s), (key, a) => fresh(s, key, a), a => pick(s, a)); if (ac) return { id: p.id, name: p.name, ...ac }; // 按世界和特質變化
   const pool = p.persona === 'mate' ? P.ZT.lines[k] : p.persona === 'hg' ? (s.plot && s.plot.d ? P.LINES : HG_LINES)[k] : PERSONAS[p.persona].l[k];
   return { id: p.id, name: p.name, t: own.length ? fresh(s, p.id + k, own) : fresh(s, p.persona + (p.persona === 'hg' && s.plot && s.plot.d ? '2' : '') + k, pool) };
 }
@@ -420,7 +424,7 @@ function hurt(s, p, kind, d, out) {
   if (!d) return 0;
   p[kind] -= d;
   if (p[kind] <= 0) {
-    if (p.trait === 'watch' && !p.saved) { p.saved = true; p[kind] = 1; out.push(`${p.name}守住了最後一點（守夜人）`); }
+    if (p.trait === 'watch' && !p.saved) { p.saved = true; p[kind] = 1; out.push(`${p.name}守住了最後一點（${TRAITS.watch.n}）`); }
     else if (kind === 'self' && p.id !== MATE.id && mate(s) && mate(s).adm !== s.layer) { mate(s).adm = s.layer; p.self = 1; out.push(`${p.name}守住了最後一點（${TRAITS[MATE.trait].n}）`); const T = P.ZT.trait, x = p.id === HG.id ? fresh(s, 'adm-hg', T.hg) : fresh(s, 'adm', T.x).replaceAll('{名字}', () => p.name); if (s.phase === 'combat' && !s.dripT) s.dripT = x; else s.held = x; }
     else if (canDrip(s, p)) { p[kind] = 1; drip(s, p, out); }
     else { p[kind] = 0; p.down = true; out.push(`${p.name}變成了殘頁`); (s.fell = s.fell || []).push(p.id); }
@@ -496,8 +500,8 @@ function enterLayer(s, o, now) {
     p.fresh = true;
     if (p.down) { p.down = false; p.scar += 1; p.hp = Math.ceil(maxHp(s, p) / 2); p.self = Math.ceil(maxSelf(s, p) / 2); out.push(`${p.name}被重新釘回書中，生命與自我上限 −1`); }
     if (!first) { heal(s, p, 'hp', 3); heal(s, p, 'self', 3); }
-    if (p.trait === 'cook' && !first) { for (const q of s.players) heal(s, q, 'hp', 2); out.push(`廚子${p.name}煮了一鍋熱的：全隊生命 +2`); }
-    if (p.trait === 'scribe' && !first) out.push(`抄寫員${p.name}沿途收集：墨滴 +${gainInk(s, 3)}`);
+    if (p.trait === 'cook' && !first) { for (const q of s.players) heal(s, q, 'hp', 2); out.push(`${p.name}煮了一鍋熱的：全隊生命 +2`); }
+    if (p.trait === 'scribe' && !first) out.push(`${p.name}沿途記下見聞：墨滴 +${gainInk(s, 3)}`);
   }
   if (!first) for (const id of s.relics) if (RELICS[id].turn) { for (const p of standing(s)) heal(s, p, 'self', RELICS[id].turn); out.push(`${RELICS[id].n}：全隊自我 +${RELICS[id].turn}`); }
   if (!first) lateJoin(s, out);
@@ -541,7 +545,7 @@ function openEvent(s, now) {
   const keep = f => { const a = pool.filter(f); if (a.length) pool = a; };
   if (!s.used.length) keep(e => EDITS[e.id] && (s.words || []).some(w => EDITS[e.id].to[w])); // 第一個事件必定有用得着的字
   if (!s.pastN) keep(e => hasPast(s, e.id)); // 這一局還未重遇改過的故事，便先選它
-  keep(e => cast(s).some(p => (WAY[e.id] || {})[p.trait] || (WAYS[e.id] || []).some(w => w.c === 'trait:' + p.trait))); // 其次是隊中出身用得着的事件
+  keep(e => cast(s).some(p => (WAY[e.id] || {})[p.trait] || (WAYS[e.id] || []).some(w => w.c === 'trait:' + p.trait))); // 其次是隊中特質用得着的事件
   keep(e => waysOf(s, e.id).length);
   const e = pick(s, pool); s.used.push(e.id);
   const m = MUTS[s.mut], o = e.o.map(x => ({ ...x }));
@@ -834,8 +838,8 @@ function resolveVote(s, now) {
 function resolveRest(s, o, how, now) {
   const out = [], x2 = s.players.filter(p => p.trait === 'healer' && !p.down).length * 2;
   let x = fresh(s, 'fire', NARR.fire);
-  if (o.r === 'hp') { for (const p of standing(s)) heal(s, p, 'hp', 5 + x2); out.push(`全隊 生命 +${5 + x2}`); if (x2) { for (const p of standing(s)) heal(s, p, 'self', x2); out.push(`醫者的照料：全隊 自我 +${x2}`); } }
-  if (o.r === 'self') { for (const p of standing(s)) heal(s, p, 'self', 5 + x2); out.push(`全隊 自我 +${5 + x2}`); if (x2) { for (const p of standing(s)) heal(s, p, 'hp', x2); out.push(`醫者的照料：全隊 生命 +${x2}`); } x = '你們輪流說了一件小事。說出來的事，好像就不會那麼容易被刪掉。'; }
+  if (o.r === 'hp') { for (const p of standing(s)) heal(s, p, 'hp', 5 + x2); out.push(`全隊 生命 +${5 + x2}`); if (x2) { for (const p of standing(s)) heal(s, p, 'self', x2); out.push(`細心的照料：全隊 自我 +${x2}`); } }
+  if (o.r === 'self') { for (const p of standing(s)) heal(s, p, 'self', 5 + x2); out.push(`全隊 自我 +${5 + x2}`); if (x2) { for (const p of standing(s)) heal(s, p, 'hp', x2); out.push(`細心的照料：全隊 生命 +${x2}`); } x = '你們輪流說了一件小事。說出來的事，好像就不會那麼容易被刪掉。'; }
   if (o.r === 'ink') { out.push(`墨滴 +${gainInk(s, 6)}`); x = '你們在空白處的摺縫裡，找到一小瓶沒有乾的墨。'; }
   if (o.r === 'mend') { const p = s.players.find(q => q.down); if (p) { p.down = false; p.hp = Math.ceil(maxHp(s, p) / 2); p.self = Math.ceil(maxSelf(s, p) / 2); out.push(`${p.name}歸隊`); } x = '你們把碎片一片片對好，用火烘乾。紙上的人睜開了眼。'; }
   s.next = { go: 'after' }; s.extra = 0; log(s, '空行', o.t, null, out);
@@ -995,7 +999,7 @@ export function upgrade(old, now) {
     const s = { ...structuredClone(old), ver: VER, v: (old.v || 0) + 1 };
     if (!s.words) startWords(s);
     if (!Array.isArray(s.shards)) s.shards = []; // v0.20 或以前：手上沒有碎片
-    if (old.ver < 12) { for (const p of s.players) if (p.id === HG.id) outfit(s, p); clampAll(s); } // v0.23 或以前的迴觀：換上專屬出身和裝備
+    if (old.ver < 12) { for (const p of s.players) if (p.id === HG.id) outfit(s, p); clampAll(s); } // v0.23 或以前的迴觀：換上專屬特質和裝備
     return s;
   }
   if (old.ver !== undefined) return null;

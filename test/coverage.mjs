@@ -1,12 +1,12 @@
 // 覆蓋檢查：每個可捏的選項有多少句文字、多少個事件用到、一局平均被提到幾次。每次增加內容都要跑一次。
 // 用法：node test/coverage.mjs [局數]。角色多了新欄位而沒有在這裡登記，會直接報錯；有選項從來沒有被提到，也會報錯。
-import * as E from '../src/engine.js'; import * as C from '../src/content.js'; import * as Q from '../src/tales.js'; import * as O from '../src/origins.js'; import * as L from '../src/looks.js'; import { WAYS } from '../src/ways.js'; import { SEEP } from '../src/seep.js';
+import * as E from '../src/engine.js'; import * as C from '../src/content.js'; import * as Q from '../src/tales.js'; import * as O from '../src/origins.js'; import * as L from '../src/looks.js'; import { WAYS } from '../src/ways.js'; import { SEEP } from '../src/seep.js'; import * as A from '../src/accents.js';
 const N = +process.argv[2] || 240, len = x => Object.values(x).flat().length, ev = f => C.EVENTS.filter(f).length;
 // opts 選項；lines 句數；events 用到它的事件數；hit(node, p, s) 這一幕有沒有因為 p 的這個選項而出現文字
 const way = f => Object.values(WAYS).flat().filter(w => w.c.split('|').some(f)).length, wayEv = f => Object.values(WAYS).filter(a => a.some(w => w.c.split('|').some(f))).length;
 // min：最少句數、最少專屬事件數、一局平均最少提到幾次。低於任何一項便不通過。要放寬必須寫明原因（why）
 const KINDS = {
-  trait: { n: '出身', opts: C.PLAYABLE, name: k => C.TRAITS[k].n, lines: k => O.GLANCE[k].length + Object.values(O.SEE).length + Object.values(O.WAY).filter(w => w[k]).length + way(c => c === 'trait:' + k), events: k => ev(e => (O.WAY[e.id] || {})[k]) + wayEv(c => c === 'trait:' + k), min: [18, 3, 1.5], hit: (nd, p) => nd.see && nd.see.id === p.id && nd.see.k === 'trait' },
+  trait: { n: '特質', opts: C.PLAYABLE, name: k => C.TRAITS[k].n, lines: k => O.GLANCE[k].length + Object.values(O.SEE).length + Object.values(O.WAY).filter(w => w[k]).length + way(c => c === 'trait:' + k), events: k => ev(e => (O.WAY[e.id] || {})[k]) + wayEv(c => c === 'trait:' + k), min: [18, 3, 1.5], hit: (nd, p) => nd.see && nd.see.id === p.id && nd.see.k === 'trait' },
   persona: { n: '性格', opts: Object.keys(C.PERSONAS), name: k => C.PERSONAS[k].n, lines: k => len(C.PERSONAS[k].l), events: () => '全部', min: [60, 0, 5], hit: (nd, p) => (nd.say && nd.say.id === p.id) || (nd.feed || []).some(f => f.say && f.say.id === p.id) },
   skill: { n: '起始技能', opts: C.STARTERS, name: k => C.SKILLS[k].n, lines: k => way(c => c === 'skill:' + k) * 3, events: k => wayEv(c => c === 'skill:' + k), min: [6, 2, 0.2], why: '技能只有獨有的做法，沒有通用句；戰鬥中的使用不計', hit: (nd, p) => (nd.o || []).some(o => o.by === 'skill' && o.who === p.id && o.bn === C.SKILLS[p.skill].n) },
   world: { n: '角色的世界', opts: Object.keys(Q.WORLDS), name: k => Q.WORLDS[k].n, get: p => p.tale.w, lines: k => ['x', 's', 'w'].filter(f => Q.WORLDS[k][f]).length + SEEP[k].length, events: () => 0, min: [13, 0, 4], why: '世界是背景，不屬於任何一個事件', hit: (nd, p) => (nd.seep && nd.seep.id === p.id) || nd.type === 'open' || (nd.type === 'tempt' && nd.t.includes(p.id)) },
@@ -15,7 +15,11 @@ const KINDS = {
 };
 // 角色資料裡其他欄位：為甚麼不用檢查
 const REST = { id: '編號', cid: '編號', name: '名字，各處都會用到', bio: '自由文字，只供隊友閱讀', color: '代表顏色，只用於頭像', stats: '能力', lines: '自訂台詞，與性格共用場合', tale: '見世界與原因', look: '見下面的外貌部分' };
-const char = i => { const o = {}; for (const [k, K] of Object.entries(KINDS)) o[k] = K.opts[i % K.opts.length]; return { name: '名' + i, bio: '', stats: { str: 40, dex: 40, int: 40, wil: 40, cha: 40 }, trait: o.trait, persona: o.persona, skill: o.skill, facts: ['甲', '乙'], look: i % 2 ? Object.fromEntries(L.LOOK_KEYS.filter((_, j) => (i >> 3) % 5 === j % 5).map(k => [k, L.LOOKS[k].o[i % L.LOOKS[k].o.length]])) : {}, tale: { w: o.world, y: o.reason, m: o.world === 'own' ? '關了燈' : '' } }; };
+const char = i => { const o = {}; for (const [k, K] of Object.entries(KINDS)) o[k] = K.opts[(i * 7 + (i >> 3)) % K.opts.length]; return { name: '名' + i, bio: '', stats: { str: 40, dex: 40, int: 40, wil: 40, cha: 40 }, trait: o.trait, persona: o.persona, skill: o.skill, facts: ['甲', '乙'], look: i % 2 ? Object.fromEntries(L.LOOK_KEYS.filter((_, j) => (i >> 3) % 5 === j % 5).map(k => [k, L.LOOKS[k].o[i % L.LOOKS[k].o.length]])) : {}, tale: { w: o.world, y: o.reason, m: o.world === 'own' ? '關了燈' : '' } }; };
+// 台詞：特質和世界要從角色自己口中說出來。沒有寫自訂台詞的角色，每局至少各說幾次
+const spoken = by => (nd, p) => [nd.say, ...(nd.feed || []).map(f => f.say)].some(x => x && x.id === p.id && x.by === by);
+KINDS.traitSay = { n: '特質台詞', opts: C.PLAYABLE, name: KINDS.trait.name, get: p => p.trait, lines: k => len(A.TRAIT_LINES[k]), events: () => 0, min: [12, 0, 1], hit: spoken('trait') };
+KINDS.worldSay = { n: '世界台詞', opts: Object.keys(A.WORDS), name: k => Q.WORLDS[k].n, get: p => p.tale.w, lines: k => len(A.WORDS[k]) * len(A.WORLD_LINES.calm), events: () => 0, min: [18, 0, 1], hit: spoken('world') };
 const INNER = ['learn', 'tick', 'cd', 'known', 'ed', 'op', 'q', 'ai', 'away', 'down', 'scar', 'hand', 'head', 'body', 'feet', 'charm', 'fresh', 'saved', 'hp', 'self', 'shaky', 'mis', 'tab', 'bare', 'wound'];
 const sum = {}, cnt = {}; let r = 7, miss = new Set(); const R = m => { r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff; return (r >> 8) % m; };
 for (let g = 0; g < N; g++) { let s = E.newRoom({ code: E.SOLO, seed: g * 733 + 5, host: 'me', settings: { tutorial: false } }), now = 5, last = -1; s = E.reduce(s, { type: 'join', id: 'me', char: char(R(9999)), now: 1 }); s = E.reduce(s, { type: 'start', id: 'me', now: 2 });
