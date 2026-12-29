@@ -21,7 +21,7 @@ function run(s, o = {}) {
     const nd = s.node; let a;
     if ((o.edit || (o.goal && hook(s) === 'edit')) && nd.edit && s.words.some(w => EDITS[nd.id].to[w]) && s.ink >= 3 && !nd.o.some(x => x.word)) { const w = s.words.find(w => EDITS[nd.id].to[w]), t = E.reduce(s, { type: 'word', w, id: 'me', now: 2 }); if (t) { s = t; continue; } }
     if (s.phase === 'vote') { let can = nd.o.map((_, i) => i).filter(i => !nd.o[i].quit && !nd.o[i].word); if (nd.type === 'path' && o.norest) { const k = can.filter(i => !['rest', 'shop'].includes(nd.o[i].to)); if (k.length) can = k; } if (o.goal && hook(s) === 'roll') { const k = can.filter(i => nd.o[i].st); if (k.length) can = k; } if (o.goal && nd.type === 'path' && !nd.o.some(x => x.leap && 0)) { const w = hook(s) === 'fight' ? 'fight' : 'event', k = can.filter(i => nd.o[i].to === w); if (k.length) can = k; } a = { type: 'vote', i: nd.type === 'cross' ? 0 : can[R(can.length)] }; }
-    else a = s.phase === 'combat' ? { type: 'act', act: 'hit' } : s.phase === 'pick' ? { type: 'pick', i: 0 } : { type: 'ready' };
+    else a = s.phase === 'combat' ? { type: 'act', act: 'hit' } : s.phase === 'pick' ? { type: 'pick', i: 0, drop: s.players.find(p => !p.ai)?.learn?.[0] } : { type: 'ready' };
     const t = E.reduce(s, { ...a, id: 'me', now: 2 }); if (!t) throw new Error(`${s.phase} ${nd.type}`); s = t; o.each && (s = o.each(s) || s);
   }
   seen.s = s; seen.done = s.phase === 'end'; if (s.node.clean) { seen.clean++; if (BAD.test(s.node.clean)) seen.bad.push(s.node.clean); } return seen;

@@ -21,7 +21,7 @@ function run(s, o = {}) {
     const w = nd.edit && Object.keys(EDITS[nd.id].to).find(w => E.canEdit(s, w));
     if (s.phase === 'vote' && w && !nd.o.some(x => x.word) && R(2)) a = { type: 'word', w };
     else if (s.phase === 'vote') { const e = nd.o.findIndex(x => x.word), can = nd.o.map((_, i) => i).filter(i => !nd.o[i].quit && !nd.o[i].leap && !nd.o[i].word); a = { type: 'vote', i: e >= 0 ? e : Object.values(s.votes)[0] ?? any(can) }; }
-    else a = s.phase === 'combat' ? { type: 'act', act: p.down ? 'whisper' : 'hit' } : s.phase === 'pick' ? { type: 'pick', i: 0 } : { type: 'ready' };
+    else a = s.phase === 'combat' ? { type: 'act', act: p.down ? 'whisper' : 'hit' } : s.phase === 'pick' ? { type: 'pick', i: 0, drop: (p.learn || [])[0] } : { type: 'ready' };
     const t = E.reduce(s, { ...a, id: p.id, now: 2 }); if (!t) throw Error(`${s.phase} ${nd.type} ${JSON.stringify(a)}`); if (nd.mt && a.type === 'word') g.words++; s = t;
   }
   g.s = s; g.done = s.phase === 'end'; if (new Set(g.slop).size !== g.slop.length) g.bad.push('同一局重複 ' + g.slop); return g;

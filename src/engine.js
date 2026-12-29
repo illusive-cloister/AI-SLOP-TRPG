@@ -16,11 +16,12 @@ import { REASONS, ENTER, clean, fitTale, taleOf, temptNode, temptFill, factsOf, 
 import { deed, fitKit, fitCarry, fitRec, fillRec, recTitle, recStory, RECALL, RECALL_TEAM } from './book.js';
 import { RECALL as RECALL_X, HG_READ } from './book-text.js';
 import { KNOWS, KNOWS_MORE, KNOWN_DOOR } from './trace-text.js';
+import { INTRO } from './feel.js';
 import { M, MT_EVENTS, REPAIR, ROOM, DESK, fitMt, count } from './multi.js';
 import { P, CH, CH_N, chId, fitPlot, maxPlot, MATE, SEE_ID, REP_ID, REP_KEEP } from './plot.js';
 import { T as RE, fitRe, joinRe, activeRe, copyOf } from './replay.js';
 
-export const VER = 23; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
+export const VER = 24; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
 const VER_ACTS = 17; // 由這一版起，改好的故事三幕依次出現
 export const LAYERS = 5, GOAL = 5; // GOAL：走完一稿需要的探索步數
 export const STAT_MIN = 15, STAT_MAX = 60, STAT_SUM = 200, STAT_CAP = 90;
@@ -67,8 +68,12 @@ export function statOf(s, p, k) {
 }
 export const bestStat = (s, p) => (statOf(s, p, 'str') + mutMod(s, 'str') >= statOf(s, p, 'dex') + mutMod(s, 'dex') ? 'str' : 'dex');
 export const speedOf = (s, p) => statOf(s, p, 'dex') + gearSum(p, 'spd');
-// 武器的招式；沒有武器便是赤手空拳
+// 武器的招式；沒有武器便只有基本的攻擊
 export const weaponSkill = p => (p.hand ? EQUIP[p.hand].sk : p.bare === undefined ? BARE : p.bare);
+// 學來的技能有上限。迴觀等同行者自帶的不算；舊存檔已經超出的全部保留，再學便要換走一個
+export const LEARN_MAX = 3;
+export const learned = p => p.learn.filter(k => STARTERS.includes(k));
+export const learnFull = p => learned(p).length >= LEARN_MAX;
 const WEAPONS = Object.keys(EQUIP).filter(id => EQUIP[id].k === 'hand' && !EQUIP[id].own), WEAR = Object.keys(EQUIP).filter(id => EQUIP[id].k !== 'hand' && !EQUIP[id].own);
 // 每次給三件：一件武器、兩件裝備。have 是已經擁有的
 const gearOffer = (s, have = []) => { const pool = a => shuffle(s, a.filter(id => !have.includes(id))); return [...pool(WEAPONS).slice(0, 1), ...pool(WEAR).slice(0, 2)]; };
@@ -643,7 +648,7 @@ function enterLayer(s, o, now) {
 // 這一稿的標題：（異變）的（故事名稱）。t 是讀來不通順的名稱在標題中的寫法，日後新增異變或故事時留意
 const TITLE_MUT = { paper: '紙造' }, TITLE_STORY = { bird: '填海記', perseus: '不可直視之物' };
 export const titleFor = (mut, story) => `${TITLE_MUT[mut] || MUTS[mut].n}的${TITLE_STORY[story] || STORIES[story].n}`;
-export const titleOf = s => (MUTS[s.mut] && STORIES[s.story] ? titleFor(s.mut, s.story) : '');
+export const titleOf = s => (MUTS[s.mut] && STORIES[s.story] ? titleFor(s.mut, s.story) + ((s.cors || []).length ? '．' + s.cors.map(c => CORS[c].n).join('、') : '') : '');
 function showLayer(s, out, now, words = [], more = {}) {
   const st = STORIES[s.story], note = nextNote(s), mem = traceOf(s), sheet = isSolo(s) ? null : mtTurn(s, note);
   if (note != null) s.notes.push(note);
@@ -1009,7 +1014,7 @@ function resolveVote(s, now) {
   log(s, nd.n, o.t, roll && `${actor.name}的${STATS[o.st]}判定：擲出 ${roll.r}，需要 ${roll.target} 或以下，${ROLL_NAMES[roll.k]}`, out);
   if (nd.type === 'prologue' && nd.k === 0 && w.i === 0 && guide(s)) text += '\n\n' + nameLine(s, actor); // 說了名字，她必定點評一句
   if (nd.type === 'prologue') s.next = nd.k === 0 ? { go: 'pro', k: 1 } : { go: 'combat', enemy: 'typo' };
-  else if (nd.type === 'epilogue') s.next = { go: 'cross' };
+  else if (nd.type === 'epilogue') { openCross(s, now, { chose: o.t, how, x: text }); return moreTime(s); } // 結局和「合上書還是走下去」放在同一頁
   else if (nd.type === 'first') { s.next = { go: 'door' }; s.plot.f = 1; }
   else if (nd.type === 'errand' || nd.see2 || nd.id === ROOM) { s.owe = s.extra; s.next = { go: 'told' }; } // 任務一幕不算走路；前進或後退留到下一個場景才計
   else if (!s.next) s.next = { go: 'after' };
@@ -1045,7 +1050,7 @@ function winCombat(s, now) {
   s.loot = nd.id === 'typo' || (nd.boss && !s.endless) ? 0 : 1; if (nd.boss && s.endless) gainRelic(s, fx);
   s.next = nd.boss ? (s.endless ? { go: 'cross' } : { go: 'choice', boss: nd.id }) : { go: nd.id === 'typo' ? 'door' : 'after' };
   const x = nd.id === 'typo' ? '錯字晃了兩晃，筆畫一根一根歸位，變成了一個端正的「人」字。' + (['zt', 'alone'].includes(comp(s)) ? '它向你點了點頭，沿着來路走遠了。門後的路，亮了起來。' : '迴觀看着它，看了好一會。「……真好呢。」她轉過身來，「好了，你們都學會了。出發吧！」')
-    : nd.boss ? '它停了下來。整個世界，頭一次安靜得像一張等人下筆的紙。' : fresh(s, 'win', NARR.win);
+    : nd.boss ? '它停了下來。整個世界，頭一次安靜得像一張等人下筆的紙。' + (s.endless ? '' : '\n\n書只剩最後幾頁。你先了結自己走進來的原因，再和大家寫下結尾，然後決定合上書，還是繼續走。') : fresh(s, 'win', NARR.win);
   const res = { type: 'result', n: nd.n, x, fx, from: 'combat', feed: nd.feed.slice(-6), say: say(s, top, 'win') }; if (nd.id !== 'typo') { step(s, 'fight', res); pause(s, res); }
   showResult(s, res, now);
   if (!standing(s).length) s.next = { go: 'lose' };
@@ -1068,7 +1073,7 @@ function advance(s, now) {
     case 'dueled': return endDuel(s, now);
     case 'begin': if (s.plot && s.plot.d) { if (!s.plot.f) return openFirst(s, now); if (s.settings.tutorial) openPrologue(s, 1, now); else openDoor(s, now); s.node.pre = backSay(s) || tell(s, hello(s)); return; } return s.settings.tutorial ? openPrologue(s, 0, now) : openDoor(s, now);
     case 'choice': return openChoice(s, nx.boss, now);
-    case 'epilogue': if (nx.boss === 'duel') return openDuel(s, now); { const b = BOSSES[nx.boss]; s.cors = []; return openVote(s, { type: 'epilogue', n: '最後一行', x: '筆就在你們手邊。這個故事最後一行，由你們決定。', boss: nx.boss, o: b.o.map(o => ({ ...o })) }, now); }
+    case 'epilogue': if (nx.boss === 'duel') return openDuel(s, now); return openLine(s, nx.boss, now);
     case 'cross': return openCross(s, now);
     case 'paced': return openPath(s, now);
     case 'growth': return growth(s, now);
@@ -1103,18 +1108,27 @@ function growth(s, now) {
 // 第五稿首領之後，各人同時決定自己的事，不經投票。時限是平時的兩倍；離線或逾時的由系統隨機代行
 function openChoice(s, boss, now) {
   const offers = {}; for (const p of s.players) if (!p.ai) offers[p.id] = ['a', 'b'];
-  s.node = { type: 'pick', kind: 'choice', n: '你自己的事', offers, boss }; setPhase(s, 'pick', now);
+  s.node = { type: 'pick', kind: 'choice', n: '你自己的事', offers, boss, ...(boss === 'duel' ? {} : { last: 1 }) }; setPhase(s, 'pick', now);
   if (s.deadline) s.deadline += s.settings.timer * 1000;
 }
 function endChoice(s, now) {
   const boss = s.node.boss, auto = [];
   for (const p of s.players) if (!p.ai) { let i = s.ready[p.id]; if (i !== 0 && i !== 1) { i = int(s, 2); auto.push(p.id); } else deed(s, p.id, { k: 'c', y: taleOf(p).y, i, s: s.story }); p.q = { ...p.q, e: i }; log(s, p.name, REASONS[taleOf(p).y].end.o[i].t); }
+  if (boss !== 'duel') return openLine(s, boss, now, { mine: { auto } }); // 自己的決定和最後一行放在同一頁
   s.next = { go: 'epilogue', boss }; showResult(s, { type: 'choice', n: '你自己的事', boss: null, auto, fx: [] }, now);
 }
-function openCross(s, now) {
-  openVote(s, { type: 'cross', n: '第五稿之後', x: s.endless ? '又一位守在頁尾的倒下了。書沒有變薄。' : `你們已經寫下結局「${s.ending}」。這次冒險可以在這裡圓滿結束。\n\n不過，封底後面還有一頁。那裡沒有頁碼，也沒有寫過的痕跡。`,
-    o: [{ t: '合上書，結束冒險', d: `以結局「${s.ending}」結算。` }, { t: '翻到書外的下一頁', d: '進入無限冒險：愈走愈難，獎勵也愈多。每五稿有一位首領。每次選門時都可以離開；倒下也不會失去結局。', on: true }] }, now);
+// 收尾的第二步：寫下這本書的最後一行
+function openLine(s, boss, now, more = {}) {
+  s.cors = []; openVote(s, { type: 'epilogue', last: 2, n: '最後一行', x: `${BOSSES[boss].n}停下來之後，這個故事便沒有人替它寫結尾了。筆就在你們手邊，最後一行由你們來寫。`, boss, o: BOSSES[boss].o.map(o => ({ ...o })), ...more }, now); moreTime(s);
 }
+const moreTime = s => { if (s.deadline) s.deadline += 30000; }; // 一頁要讀兩段，多給半分鐘
+// 收尾的第三步。done 是剛寫下的結局
+function openCross(s, now, done) {
+  if (done) return openVote(s, { type: 'cross', last: 3, n: `結局：${s.ending}`, chose: done.chose, how: done.how, x: `${done.x}\n\n結局已經寫下，誰也擦不掉。你們可以在這裡合上書。不過，封底後面還有一頁，沒有頁碼，也沒有寫過的痕跡。`, o: CROSS(s) }, now);
+  openVote(s, { type: 'cross', n: '第五稿之後', x: s.endless ? '又一位守在頁尾的倒下了。書沒有變薄。' : `你們已經寫下結局「${s.ending}」。這次冒險可以在這裡圓滿結束。\n\n不過，封底後面還有一頁。那裡沒有頁碼，也沒有寫過的痕跡。`,
+    o: CROSS(s) }, now);
+}
+const CROSS = s => [{ t: '合上書，結束冒險', d: `以結局「${s.ending}」結算。` }, { t: '翻到書外的下一頁', d: '進入無限冒險：愈走愈難，獎勵也愈多。每五稿有一位首領。每次選門時都可以離開；倒下也不會失去結局。', on: true }];
 function openPick(s, kind, now, rows) {
   const offers = {}; let kd = kind;
   if (kd === 'skill' && s.players.some(p => !p.ai && STARTERS.every(k => skillsOf(p).includes(k)))) kd = 'grow';
@@ -1122,20 +1136,21 @@ function openPick(s, kind, now, rows) {
     const have = Object.keys(SLOTS).map(k => p[k]), sk = STARTERS.filter(k => !skillsOf(p).includes(k));
     offers[p.id] = kd === 'grow' ? KEYS.slice() : kd === 'skill' ? shuffle(s, sk).slice(0, 3) : gearOffer(s, have);
   }
-  const T = { grow: ['寫下新的一筆', '走過這一稿之後，你對自己的了解又多了一點。選一項能力 +5。'], skill: ['學會新的一句', '有些事做過一遍，便成了自己的。選一個技能，從此可以在戰鬥中使用。'], equip: ['挑一件武器或裝備', '每人可以從三件裡挑一件，同一類的舊物會被換走。武器附帶自己的戰鬥技能。'] }[kd];
-  s.node = { type: 'pick', kind: kd, n: T[0], x: T[1], offers, rows: rows || null };
+  const T = { grow: '寫下新的一筆', skill: '學會新的一句', equip: '有人留下的東西' }[kd];
+  s.node = { type: 'pick', kind: kd, n: T, x: fresh(s, 'in-' + kd, INTRO[kd]), offers, rows: rows || null };
   setPhase(s, 'pick', now);
 }
-function takePick(s, p, i) {
+// drop：學來的技能滿了，要放下哪一個
+function takePick(s, p, i, drop) {
   const nd = s.node, id = nd.offers[p.id][i]; if (!id) return;
   if (nd.kind === 'grow') { const bh = maxHp(s, p), bs = maxSelf(s, p); grow(p, id, 5); if (!p.down) { p.hp += maxHp(s, p) - bh; p.self += maxSelf(s, p) - bs; } log(s, p.name, `${STATS[id]} +5`); }
-  else if (nd.kind === 'skill') { p.learn.push(id); log(s, p.name, `學會「${SKILLS[id].n}」`); }
+  else if (nd.kind === 'skill') { const full = learnFull(p); if (full && !learned(p).includes(drop)) return; if (full) p.learn = p.learn.filter(k => k !== drop); p.learn.push(id); log(s, p.name, `學會「${SKILLS[id].n}」${full ? `，放下「${SKILLS[drop].n}」` : ''}`); }
   else { equipItem(s, p, id); log(s, p.name, `裝備「${EQUIP[id].n}」`); }
 }
 function aiPick(s, p) {
   const nd = s.node, of = nd.offers[p.id];
   if (nd.kind === 'grow') return of.reduce((b, k, i) => (p.stats[k] > p.stats[of[b]] ? i : b), 0);
-  if (nd.kind === 'skill') return 0;
+  if (nd.kind === 'skill') return learnFull(p) ? 9 : 0;
   const i = of.findIndex(id => !p[EQUIP[id].k]); return i < 0 ? 9 : i;
 }
 function endPick(s, now) {
@@ -1296,7 +1311,7 @@ export function reduce(old, a) {
       break;
     }
     case 'tell': { if (!me || !canTell(s)) return null; const q = s.plot, i = doing(s); if (i < CH_N) { q.c = q.e = i + 1; bit(s, s.node, 'end', CH[i].end); } else { q.r.tl = s.pid; step(s, 'tell', s.node); } break; }
-    case 'pick': if (s.phase !== 'pick' || !me || s.ready[a.id] !== undefined || (s.node.kind === 'choice' && a.i !== 0 && a.i !== 1)) return null; if (s.node.kind !== 'choice') takePick(s, me, a.i); s.ready[a.id] = a.i; maybeResolve(s, now); break;
+    case 'pick': if (s.phase !== 'pick' || !me || s.ready[a.id] !== undefined || (s.node.kind === 'choice' && a.i !== 0 && a.i !== 1)) return null; if (s.node.kind === 'skill' && s.node.offers[me.id][a.i] && learnFull(me) && !learned(me).includes(a.drop)) return null; if (s.node.kind !== 'choice') takePick(s, me, a.i, a.drop); s.ready[a.id] = a.i; maybeResolve(s, now); break;
     case 'buy': {
       if (s.phase !== 'shop' || !me) return null; const g = s.node.goods[a.i]; if (!g || g.sold || s.ink < g.cost || (g.k === 'shard' && !canShard(s)) || (g.k === 'word' && (s.words.length >= BAG_MAX || s.words.includes(g.id)))) return null;
       s.ink -= g.cost; g.sold = me.name;

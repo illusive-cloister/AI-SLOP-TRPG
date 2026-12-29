@@ -180,7 +180,7 @@ export const SKILLS = {
   bluff: { n: '虛張聲勢', st: 'cha', d: '造成 3 點傷害，敵人下一次攻擊 −1。', dmg: 3, soften: 1, x: '「我身後有三百人。」謊話說得夠大聲，回音便會替你湊數。' },
   stitch: { n: '縫合', st: 'int', d: '替最虛弱的隊友恢復 4 點生命。', heal: 4, x: '針腳細密，像在補一本翻爛了的書。「忍一忍，這句很長。」' },
   allin: { n: '孤注一擲', st: 'dex', d: '造成 9 點傷害；失敗時自己失去 2 點生命。', dmg: 9, cost: 2, x: '硬幣在半空轉了很久。你忽然發現它兩面都沒有圖案。' },
-  spoil: { n: '劇透', st: 'int', d: '造成 3 點傷害，並製造 1 點破綻。', dmg: 3, expose: 1, x: '「我看過這本，你在第三章就死了。」它的動作明顯慢了下來。' },
+  spoil: { n: '劇透', st: 'int', d: '造成 3 點傷害，之後全隊傷害 +1（最多 +3）。', dmg: 3, expose: 1, x: '「我看過這本，你在第三章就死了。」它的動作明顯慢了下來。' },
   flurry: { n: '連打', st: 'dex', d: '造成 5 點傷害，失敗仍有 1 點。', dmg: 5, miss: 1, x: '一下、兩下、三下。它還在數，你已經停手了。' },
   trip: { n: '絆腿', st: 'dex', d: '造成 3 點傷害，敵人下一次攻擊 −2。', dmg: 3, soften: 2, x: '再可怕的東西，跌倒的樣子都差不多。' },
   cover: { n: '掩護', st: 'str', d: '造成 2 點傷害，全隊下一次受到的傷害 −2。', dmg: 2, guard: 2, x: '你站的位置，剛好是它想看的那一邊。' },
@@ -199,13 +199,13 @@ export const SKILLS = {
   decree: { n: '下令', st: 'cha', d: '造成 5 點傷害。', dmg: 5, x: '「退下。」它退了一步，然後才想起自己不是僕人。' },
   farewell: { n: '送別', st: 'wil', d: '造成 7 點傷害；失敗時自己失去 1 點生命。', dmg: 7, cost: 1, x: '你替它把衣領整理好。它忽然明白了是甚麼意思。' },
   omen: { n: '預言', st: 'wil', d: '造成 2 點傷害，全隊下一次受到的傷害 −3。', dmg: 2, guard: 3, x: '「下一擊會落空，」你說。於是它便落空了。' },
-  deja: { n: '似曾相識', st: 'int', d: '造成 2 點傷害，製造 1 點破綻，全隊下一次受到的傷害 −1。', dmg: 2, expose: 1, guard: 1, x: '「它接下來會往左。」迴觀沒有解釋她怎麼知道。' },
+  deja: { n: '似曾相識', st: 'int', d: '造成 2 點傷害，全隊下一次受到的傷害 −1，之後全隊傷害 +1（最多 +3）。', dmg: 2, expose: 1, guard: 1, x: '「它接下來會往左。」迴觀沒有解釋她怎麼知道。' },
   lead: { n: '這邊走', st: 'wil', d: '全隊下一次受到的傷害 −3，全隊恢復 2 點自我。', guard: 3, calm: 2, x: '她走在最前面，沒有看路，也沒有走錯。' },
   circle: { n: '繞行', st: 'int', d: '造成 4 點傷害，由下一回合起敵人速度 −10（每場最多 −20）。', dmg: 4, slow: 10, x: '她拖着巡禮繞了半圈，裂痕在身後張開。它每跨一步，都要先想一想。' },
   phase: { n: '虛身同調', st: 'wil', sure: 1, d: '不用擲骰，每場一次。這一場她受到和造成的傷害都減少，每用過一次，下次再多減 1 點。', x: '有一瞬間，她和書頁一樣薄。' },
   cleave: { n: '劈開', st: 'str', d: '造成 6 點傷害，失敗仍有 2 點。', dmg: 6, miss: 2, x: '斧頭比你更清楚該落在哪裡。' },
   brow: { n: '點睛', st: 'dex', d: '造成 4 點傷害，敵人下一次攻擊 −1。', dmg: 4, soften: 1, x: '替它畫上眼睛。它第一次看清楚自己，愣住了。' },
-  gloss: { n: '批註', st: 'int', d: '造成 4 點傷害，並製造 1 點破綻。', dmg: 4, expose: 1, x: '在它身旁寫上「此處存疑」。它也開始懷疑自己。' },
+  gloss: { n: '批註', st: 'int', d: '造成 4 點傷害，之後全隊傷害 +1（最多 +3）。', dmg: 4, expose: 1, x: '在它身旁寫上「此處存疑」。它也開始懷疑自己。' },
   toll: { n: '無聲之鈴', st: 'cha', d: '造成 4 點傷害，全隊下一次受到的傷害 −1。', dmg: 4, guard: 1, x: '沒有響。但它轉過頭去，看了很久。' },
   unburn: { n: '倒燃', st: 'wil', d: '造成 4 點傷害，全隊恢復 1 點自我。', dmg: 4, calm: 1, x: '把已經燒掉的東西，一點一點地還回來，包括疼痛。' },
   knock: { n: '敲骨', st: 'dex', d: '造成 4 點傷害，並找出敵人的弱點。', dmg: 4, know: 1, x: '咚，咚。請問，裡面還有人嗎？' },
@@ -214,8 +214,11 @@ export const SKILLS = {
 };
 export const STARTERS = ['heavy', 'dash', 'read', 'talk', 'calm', 'flurry', 'trip', 'cover', 'trap', 'salve', 'taunt', 'hum', 'stare', 'wish'];
 // 每種特質的專屬技能
-// 沒有武器時的招式。內置角色可以用 bare 指定自己的一招
-export const BARE = 'fist';
+// 能否連續使用，一律寫進說明。之後新增技能也由這裡補上；cool 是用過之後第幾回合才能再用，自己寫好限制的技能不用補
+export const LIMIT = k => (k.sure || k.cool ? '' : k.base ? '每回合都可以用。' : '用過之後，要隔一回合才能再用。');
+for (const k of Object.values(SKILLS)) k.d += LIMIT(k);
+// 沒有武器時不會多一招，只用基本的「攻擊」。內置角色可以用 bare 指定自己的一招。fist 只為讀取舊存檔的戰鬥紀錄而保留
+export const BARE = null;
 export const TRAIT_SKILL = { scribe: 'copy', watch: 'vigil', liar: 'bluff', healer: 'stitch', gambler: 'allin', reader: 'spoil', navi: 'lead', courier: 'express', forager: 'scrap', cook: 'broth', bard: 'requiem', mapper: 'detour', clock: 'halt', noble: 'decree', grave: 'farewell', seer: 'omen' };
 
 // 分岔路口：選了才知道會遇上甚麼。pace 是這條路走得多快

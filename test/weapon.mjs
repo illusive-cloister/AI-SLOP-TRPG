@@ -9,7 +9,8 @@ let s = E.newRoom({ code: E.SOLO, seed: 5, host: 'a', settings: { intro: false, 
 s = E.reduce(s, { type: 'join', id: 'a', now: 1, char: { name: '甲', stats: st, trait: 'watch', persona: 'hot', skill: 'heavy', bare: 'allin' } });
 s = E.reduce(s, { type: 'start', id: 'a', now: 2 });
 const me = s.players[0], hg = s.players[1];
-ok('沒有武器便是赤手空拳', E.skillsOf(me).includes('fist'));
+ok('沒有武器只有基本攻擊，沒有重複的徒手招式', !E.skillsOf(me).includes('fist') && E.weaponSkill(me) == null && E.skillsOf(me).includes('hit'));
+ok('內置角色仍可有自己的徒手招式', E.weaponSkill({ ...me, hand: null, bare: 'sever' }) === 'sever');
 ok('玩家不能自訂徒手招式', me.bare === undefined);
 ok('迴觀用自己的武器', E.weaponSkill(hg) === 'circle');
 ok('拿起武器便換成武器的招式', W.every(k => { const a = E.skillsOf({ ...me, hand: k }); return a.includes(C.EQUIP[k].sk) && !a.includes('fist'); }));

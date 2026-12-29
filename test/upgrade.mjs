@@ -3,7 +3,7 @@
 import * as O from '/tmp/old/engine.mjs'; import * as N from '../src/engine.js';
 let seen = {}, cnt = 0, r = 7; const R = m => { r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff; return (r >> 8) % m; }, KS = ['str', 'dex', 'int', 'wil', 'cha'];
 const step = (E, s, now) => { const V = E === N, pid = s.pid; for (const p of s.players.filter(p => !p.ai && !p.away)) { if (s.pid !== pid) break; const nd = s.node; let a;
-  if (s.phase === 'vote') a = { type: 'vote', i: nd.type === 'cross' ? 0 : R(nd.o.length) }; else if (s.phase === 'combat') { if (V && !N.awaited(s).some(q => q.id === p.id)) continue; a = { type: 'act', act: p.down ? (V ? 'whisper' : 'str') : V ? 'hit' : KS[R(5)] }; } else if (s.phase === 'pick') a = { type: 'pick', i: 0 }; else a = { type: 'ready' };
+  if (s.phase === 'vote') a = { type: 'vote', i: nd.type === 'cross' ? 0 : R(nd.o.length) }; else if (s.phase === 'combat') { if (V && !N.awaited(s).some(q => q.id === p.id)) continue; a = { type: 'act', act: p.down ? (V ? 'whisper' : 'str') : V ? 'hit' : KS[R(5)] }; } else if (s.phase === 'pick') a = { type: 'pick', i: 0, drop: (p.learn || [])[0] }; else a = { type: 'ready' };
   const t = E.reduce(s, { ...a, id: p.id, now }); if (t) s = JSON.parse(JSON.stringify(t)); } return s; };
 for (let g = 0; g < 150; g++) { const n = 1 + g % 4; let s = O.newRoom({ code: 'T', seed: g * 977, host: 'p0', settings: { diff: 1 + g % 3, tutorial: g % 2 === 0 } }), now = 1000;
   for (let i = 0; i < n; i++) s = O.reduce(s, { type: 'join', id: 'p' + i, now, char: { name: 'P' + i, color: i, stats: { str: 75, dex: 50, int: 50, wil: 50, cha: 25 }, trait: 'gambler', persona: 'hot' } });

@@ -1,7 +1,7 @@
 // 選角色頁：左頁是自己捏的角色，右頁是內置角色。手機和直放的平板由上至下排列
 import { K, R, Y, W, SH, f, cut, box, card, tri, flat, rays, ridge, rep } from './paper.js';
 import { SPINE } from './editor.js';
-export const MAX = 12;
+export const MAX = 6; // 只限制新增。已經超過的全部保留，合併兩部裝置的資料時也不會刪去
 // 角色背後的佈景，跟隨角色的代表顏色：[底色, 光, 遠山, 近山]
 const SETS = [['#e4e6e0', '#f0f1ec', '#c5c8c2', '#a3a7a2'], ['#ffc0b6', '#ffd3cb', '#ff8f80', '#e85a4a'], ['#bfd2f2', '#d2e0f7', '#7ea3e0', '#4a78c8'], ['#ffe9a8', '#fff2c8', '#ffd34d', '#eeb52c'], ['#c9ccd6', '#d8dae2', '#8a90a2', '#5b6175'], ['#bfe3d0', '#d3eddf', '#74bd98', '#3d946b']];
 const svg = (box, inner, cls) => `<svg class="${cls}" viewBox="${box}" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${inner}</svg>`;

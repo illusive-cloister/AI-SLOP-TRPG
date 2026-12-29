@@ -20,7 +20,7 @@ function run(s, meta, o = {}) { let c = 0, last = -1; const seen = { x: [], proj
     if (E.canTell(s)) s = E.reduce(s, { type: 'tell', id: 'me', pid: s.pid }) || s; const nd = s.node; let a;
     if (E.doing(s) === 1 && nd.edit && nd.o && !nd.o.some(x => x.word) && s.ink >= 3) for (const w of s.words) { const t = E.reduce(s, { type: 'word', w, id: 'me', now: 2 }); if (t) { s = t; break; } }
     if (s.phase === 'vote') { const n = s.node.o, w = n.findIndex(x => x.word); let can = n.map((_, i) => i).filter(i => !n[i].quit); a = { type: 'vote', i: w >= 0 && E.doing(s) === 1 ? w : can[R(can.length)] }; }
-    else a = s.phase === 'combat' ? { type: 'act', act: 'hit' } : s.phase === 'pick' ? { type: 'pick', i: 0 } : { type: 'ready' };
+    else a = s.phase === 'combat' ? { type: 'act', act: 'hit' } : s.phase === 'pick' ? { type: 'pick', i: 0, drop: s.players.find(p => !p.ai)?.learn?.[0] } : { type: 'ready' };
     const t = E.reduce(s, { ...a, id: 'me', now: 2 }); if (!t) throw new Error(`${s.phase} ${s.node.type} ${J([s.acts, s.plot, s.settings, s.duel, s.players.map(p => [p.id, p.hp, p.self, p.out, p.down, p.hand, p.away])])} ${E.version}`); s = t; if (meta) save(meta, s);
   }
   seen.s = s; return seen; }

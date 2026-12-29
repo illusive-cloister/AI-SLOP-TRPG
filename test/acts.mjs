@@ -40,7 +40,7 @@ function run(n, g, opt = {}) {
     let a;
     if (s.phase === 'vote') { let i = nd.type === 'cross' ? 0 : R(nd.o.length); if (nd.type === 'path') { const e = nd.o.findIndex(o => o.to === 'event'); i = opt.leap && nd.o.some(o => o.leap) ? nd.o.length - 1 : opt.straight && e >= 0 ? e : R(nd.o.filter(o => !o.leap).length); if (cur && nd.o[i].to && nd.o[i].to !== 'event') { cur.det++; cur.max = Math.max(cur.max, cur.det); } } const e = nd.type === 'event' && nd.edit && R(2) && s.words.find(w => EDITS[nd.id].to[w]); a = e && s.ink >= 2 ? { type: 'word', w: e } : { type: 'vote', i }; }
     else if (s.phase === 'result' || s.phase === 'shop') a = { type: 'ready' };
-    else if (s.phase === 'pick') a = { type: 'pick', i: 0 };
+    else if (s.phase === 'pick') a = { type: 'pick', i: 0, drop: s.players.find(p => !p.ai)?.learn?.[0] };
     else if (s.phase === 'combat') { const boss = s.node; boss.hp = Math.min(boss.hp, 1); a = { type: 'act', act: 'hit' }; }
     const pid = s.pid; let moved = false; for (const p of s.players.filter(p => !p.ai)) if (s.pid === pid) { const t = E.reduce(s, { ...a, id: p.id, now: 10 + k }); if (t) { s = t; moved = true; } }
     if (!moved) { const t = E.reduce(s, { type: 'timeout', now: (s.deadline || 0) + 1e6 }) || E.reduce(s, { type: 'act', id: 'p0', act: 'whisper', now: 10 + k }); if (!t) { if (++sN > 5) return { vis, stuck: s.phase + nd.type, s }; } else s = t; }

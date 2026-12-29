@@ -54,7 +54,7 @@ for (let g = 0; g < G; g++) {
     for (const p of s.players.filter(p => !p.ai && !p.away)) {
       if (s.pid !== pid) break; const nd = s.node; let a;
       if (s.phase === 'vote') { const w = nd.edit && R(3) && s.words.find(w => EDITS[nd.id].to[w]); a = w && s.ink >= EDIT_INK ? { type: 'word', w } : { type: 'vote', i: nd.type === 'cross' ? 0 : R(nd.o.filter(o => !o.quit).length) }; }
-      else if (s.phase === 'combat') a = { type: 'act', act: p.down ? 'whisper' : 'hit' }; else if (s.phase === 'pick') a = { type: 'pick', i: 0 };
+      else if (s.phase === 'combat') a = { type: 'act', act: p.down ? 'whisper' : 'hit' }; else if (s.phase === 'pick') a = { type: 'pick', i: 0, drop: s.players.find(p => !p.ai)?.learn?.[0] };
       else { if (s.phase === 'shop') { const i = nd.goods.findIndex(x => x.k === 'word'), n = i >= 0 && E.reduce(s, { type: 'buy', id: p.id, i, now }); if (n) { s = n; bought++; } } a = { type: 'ready' }; }
       s = E.reduce(s, { ...a, id: p.id, now: ++now }) || s;
     }

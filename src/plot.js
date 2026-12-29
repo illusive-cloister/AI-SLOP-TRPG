@@ -3,7 +3,7 @@ import data from './plot-data.js';
 import { turn } from './scramble.js';
 import { EDITS } from './words.js';
 import { WAYS } from './ways.js';
-import { TRAITS, SKILLS, EQUIP, RELICS } from './content.js';
+import { TRAITS, SKILLS, EQUIP, RELICS, LIMIT } from './content.js';
 export const P = JSON.parse(turn(data, -1));
 export const CH = [...P.CHAPTERS, ...P.CH2], CH_N = P.CHAPTERS.length; // 前 CH_N 件在最後一幕之前，其餘在之後。判斷前面的事是否做完，要用 CH_N
 // 個人事件與一般事件共用改字和專屬做法的規則。設為不可列舉，所以不算進事件總數，也不會存進收藏留到下一局
@@ -18,7 +18,7 @@ export const REP_ID = 'p:' + P.REPORT.id, REP_KEEP = 'p:zt'; hide(EDITS, REP_ID,
 const Z = P.ZT, W = Z.weapon;
 TRAITS[Z.trait.id] = { n: Z.trait.n, own: true, d: Z.trait.d };
 SKILLS[Z.skill.id] = { n: Z.skill.n, st: Z.skill.st, own: true, mark: 3, cool: 3, d: Z.skill.d, x: Z.skill.x };
-SKILLS[W.move.id] = { n: W.move.n, st: W.move.st, own: true, soften: 3, d: W.move.d, x: W.move.x };
+SKILLS[W.move.id] = { n: W.move.n, st: W.move.st, own: true, soften: 3, d: W.move.d + LIMIT({}), x: W.move.x };
 EQUIP[W.id] = { n: W.n, k: 'hand', own: true, sk: W.move.id, st: { wil: 5 }, d: W.d, x: W.x };
 EQUIP.zcoat = { n: Z.body.n, k: 'body', own: true, mself: 2, d: Z.body.d, x: Z.body.x };
 EQUIP.zpin = { n: Z.charm.n, k: 'charm', own: true, st: { wil: 5 }, d: Z.charm.d, x: Z.charm.x };

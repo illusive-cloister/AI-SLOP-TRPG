@@ -2,6 +2,7 @@
 import { reduce, newRoom, upgrade, SOLO } from './engine.js';
 const KEY = 'slop.solo', SEAT = 'slop.solo.tab';
 export const soloSave = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.phase !== 'end' ? upgrade(s, Date.now()) : null; } catch { return null; } };
+export const soloDrop = () => { try { localStorage.removeItem(KEY); } catch { /* 沒有存檔 */ } };
 export function soloNet(onState, resume, tutorial, intro) {
   // 同一個瀏覽器開了兩個分頁：最後接手的一頁可以玩，另一頁停下，避免互相覆蓋進度
   const tab = Math.random().toString(36).slice(2), seat = () => { try { localStorage.setItem(SEAT, tab); } catch { /* 不影響遊玩 */ } }, held = () => { try { const x = localStorage.getItem(SEAT); return !x || x === tab; } catch { return true; } };

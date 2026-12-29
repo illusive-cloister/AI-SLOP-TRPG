@@ -25,7 +25,7 @@ function play(n, diff, smart, seed, guide=true, endless=false) {
         if (smart) { const sc=nd.o.map((o,k)=>{ if(nd.type==='event'){ if(nd.trap===k) return -50; return o.st?chance(s,bestActor(s,o,s.players.map(q=>q.id)),o,n-1):60;} if(nd.type==='rest'){const h=standing(s);const m=x=>Math.min(...h.map(q=>q[x])); return {mend:99,hp:50-m('hp'),self:50-m('self'),ink:30}[o.r];} if(nd.type==='path'){const m=Math.min(...standing(s).map(q=>Math.min(q.hp,q.self))); return {rest:50,fight:55,event:50,shop:50}[o.to];} if(nd.type==='cross') return k===(endless?1:0)?9:0; if(o.quit) return -1; return R(50); }); i=sc.indexOf(Math.max(...sc)); }
         D({type:'vote',id:p.id,i}); }
       else if (s.phase==='combat') { if (!awaited(s).some(q=>q.id===p.id)) continue; let act; if (p.down) act='whisper'; else { const can=skillsOf(p).filter(k=>(p.cd[k]||0)<=nd.round); act=can[R(can.length)]; if (smart) { const v=k=>{const x=SKILLS[k],c=chance(s,p,x,0)/100; return c*((x.dmg||0)+(x.expose&&nd.expose<3?1.5:0)+(x.guard||0)*.6+(x.soften||0)*.6+(x.heal&&Math.min(...standing(s).map(q=>q.hp))<6?5:0)+(x.calm&&Math.min(...standing(s).map(q=>q.self))<6?4:0))+(1-c)*(x.miss||0);}; act=can.reduce((b,k)=>v(k)>v(b)?k:b); if (!nd.boss&&nd.id!=='typo'&&Math.min(...standing(s).map(q=>Math.min(q.hp,q.self)))<=2&&nd.hp>12) act='flee'; } else if (R(25)===0) act='flee'; } info.sk[act]=1; D({type:'act',id:p.id,act}); }
-      else if (s.phase==='pick') D({type:'pick',id:p.id,i:R(3)});
+      else if (s.phase==='pick') D({type:'pick',id:p.id,i:R(3),drop:(p.learn||[])[0]});
       else if (s.phase==='shop') { if (R(2)) D({type:'buy',id:p.id,i:R(6)}); D({type:'ready',id:p.id}); }
       else D({type:'ready',id:p.id});
     }
