@@ -86,6 +86,8 @@ export async function openRoom(code, cb) {
     async getStand(id, k) { return (await get(ref(db, `${base}/g/${id}/${k}`))).val(); },
     // 成為房間成員之後，才有權讀取圖片和聊天
     async joined(img, stand) {
+      if (!img && net.img) img = 'data:image/jpeg;base64,'; // 換了一位沒有頭像的角色：放一張空的，隊友才不會看到舊的
+      if (!stand && net.stand) { net.stand = null; await remove(arts).catch(() => {}); await set(list, '').catch(() => {}); }
       net.stand = stand || null; net.img = img && img.length <= 30000 ? img : ''; inner.splice(0).forEach(x => x()); cb.clearChat();
       inner.push(onValue(ref(db, `${base}/a`), x => { Object.assign(net.avatars, x.val() || {}); cb.avatars(); }, () => {}));
       inner.push(onChildAdded(query(ref(db, `${base}/c`), limitToLast(60)), x => cb.chat(x.val()), () => {}));

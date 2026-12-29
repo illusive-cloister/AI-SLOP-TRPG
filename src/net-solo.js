@@ -1,7 +1,8 @@
 // 單人模式：一切在自己的瀏覽器裡進行，每一步自動存檔。
 import { reduce, newRoom, upgrade, SOLO } from './engine.js';
 const KEY = 'slop.solo', SEAT = 'slop.solo.tab';
-export const soloSave = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.phase !== 'end' ? upgrade(s, Date.now()) : null; } catch { return null; } };
+// lobby：還未出發的不算上次的冒險，只有同一局在另一分頁接手時才讀
+export const soloSave = lobby => { try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.phase !== 'end' && (lobby === true || s.phase !== 'lobby') ? upgrade(s, Date.now()) : null; } catch { return null; } };
 export const soloDrop = () => { try { localStorage.removeItem(KEY); } catch { /* 沒有存檔 */ } };
 export function soloNet(onState, resume, tutorial, intro) {
   // 同一個瀏覽器開了兩個分頁：最後接手的一頁可以玩，另一頁停下，避免互相覆蓋進度
@@ -12,7 +13,7 @@ export function soloNet(onState, resume, tutorial, intro) {
   seat(); globalThis.addEventListener?.('storage', heard);
   setTimeout(() => onState(s), 0);
   const net = { uid: 'me', solo: true, code: null, now: () => Date.now(), chat() {}, taken: false,
-    async claim() { s = soloSave() || s; seat(); net.taken = false; onState(s); return true; },
+    async claim() { s = soloSave(true) || s; seat(); net.taken = false; onState(s); return true; },
     async dispatch(a) { if (!held()) { net.taken = true; onState(s); return false; } const n = reduce(s, { id: 'me', ...a, now: Date.now() }); if (n) { s = n; save(); onState(s); } return !!n; },
     leave() { globalThis.removeEventListener?.('storage', heard); } };
   return net;

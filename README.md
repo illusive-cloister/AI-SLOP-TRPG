@@ -34,6 +34,9 @@
 - `src/engine.js`：規則。`reduce(狀態, 動作)`，沒有副作用，亂數種子在狀態裡。
 - `src/net-solo.js`、`src/net-fire.js`：單人存檔、多人連線與帳號。沒有伺服器程式，靠資料庫交易避免衝突。
 - `src/store.js`：角色與收藏的儲存與合併。
+- `src/ready.js`：出發之前的一頁（隊伍、行裝、怎樣開始）。上次的選擇存在 `meta.pre`。
+- `src/annals.js`：走過的故事、看過的結尾和改寫（`meta.tl`，只會變多）。`src/feats.js`：成就，新增一項只要在 `FEATS` 加一行；與單人故事有關的要加 `solo`，未達成時不顯示名稱。
+- `src/fx.js`：翻開封面和文字逐段浮現。每頁只播一次，不影響遊戲狀態。`node test/v43.mjs`（先建置單人版）和 `node test/v43-net.mjs`（要先啟動模擬器並建置）檢查以上各項。
 - `src/book.js`：局外成長（行記、經歷、想起、行囊）的規則與存檔合併；`src/book-text.js` 是文字，`src/diary.js` 是畫面。成長的是經歷和選擇，不加能力值。新增一種行囊：在 `KITS` 加一行，再在 `engine.js` 寫效果。迴觀和單人連續故事的事件不可成為經歷。`node test/book.mjs` 檢查規則、舊存檔、兩部裝置合併與斷線；`node test/book-net.mjs`（要先啟動模擬器並建置）檢查多人。
 - `src/replay.js`：重看單人故事的規則與存檔合併（另一份進度，原有進度不變）；`src/replay-data.js` 是介面用字，已打亂，用 `tools/plot-pack.mjs` 產生。測試：`test/replay.mjs`。
 - `src/trace-text.js`：故事認得你。帶着某個故事的經歷再走進去時的句子，每個故事十句以上，寫留下來的東西，不可和正文矛盾；規則在 `engine.js` 的 `knownDoor`、`traceOf`。加故事時在這裡加一組。`node test/knows.mjs` 檢查。

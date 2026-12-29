@@ -15,6 +15,10 @@ import { P, CH, CH_N, MATE, fitPlot, maxPlot, PLOT_KEYS, REP_KEEP } from './plot
 import { T as RT, joinRe } from './replay.js';
 import * as B from './book.js';
 import * as D from './diary.js';
+import * as A from './annals.js';
+import { FEATS, award, flagsOf, featItem } from './feats.js';
+import * as X from './fx.js';
+import { readyView, swapView } from './ready.js';
 import { BLANK, BLANK_LEN, BLANK_UI, BLANK_NO, fitBlank, leftBlank } from './blank.js';
 import { watchText } from './wrap.js';
 import { LOOKS, lookText, fitLook } from './looks.js';
@@ -61,15 +65,15 @@ const moodOf = p => { const nd = st.node; return p.down ? 'down' : p.self < E.ma
 // 每人的位置，按同場人數分佈
 const SPOTS = { 1: [50], 2: [27, 74], 3: [20, 50, 80], 4: [15, 38, 62, 85], 5: [14, 32, 50, 68, 86] };
 // 有人放了立繪，全隊才會站出來；沒有立繪的人用寫着名字的素色卡。單人時玩家在左，迴觀在右
-function cast(hgMood, now) {
-  const redraw = () => { if (view === 'room') render(); }, own = me_(), mine = own && S.standOf(own.cid, redraw), say = st.node.say && st.node.say.id;
-  const list = st.players.filter(p => p.id !== C.HG.id || !p.down), sets = new Map(list.filter(p => !p.ai).map(p => [p.id, p === own ? mine : S.listOf(net.stands && net.stands[p.id])]));
-  if (![...sets.values()].some(Boolean)) return '';
-  if (net.solo && !st.layer && st.node.type !== 'open' && !list.some(p => p.id === C.HG.id)) list.push({ ...C.HG });
+function cast(hgMood, now, lob) {
+  const redraw = () => { if (view === 'room') render(); }, own = me_(), mine = own && S.standOf(own.cid, redraw), say = !lob && st.node.say && st.node.say.id;
+  const list = [...st.players, ...(lob ? E.companions(st) : [])].filter(p => p.id !== C.HG.id || !p.down), sets = new Map(list.filter(p => !p.ai).map(p => [p.id, p === own ? mine : S.listOf(net.stands && net.stands[p.id])]));
+  if (!lob && ![...sets.values()].some(Boolean)) return '';
+  if (!lob && net.solo && !st.layer && st.node.type !== 'open' && !list.some(p => p.id === C.HG.id)) list.push({ ...C.HG });
   const at = now && list.length < 3 ? [21, 45] : SPOTS[Math.min(5, list.length)] || SPOTS[5], many = list.length > 2;
   return list.slice(0, 5).map((p, i) => {
     const talk = now ? now === p.id : say === p.id, x = at[i]; if (p.ai) { const f = portrait(p.id, hgMood || 'calm'); return f ? `<div class="fig${talk ? ' talk' : ''}" style="left:${x}%">${f}</div>` : card(x, p.name, talk, 'hg', many); }
-    const set = sets.get(p.id), mood = moodOf(p); if (!set) return card(x, p.name, talk, 'c' + (p.color | 0) + (p.down ? ' as-down' : ''), many);
+    const set = sets.get(p.id), mood = lob ? 'calm' : moodOf(p); if (!set) return card(x, p.name, talk, 'c' + (p.color | 0) + (p.down ? ' as-down' : ''), many);
     if (p === own) return standFig(set, mood, x, p.name, talk);
     const k = set.pics[mood] ? mood : 'calm', got = S.farPic(set.pics[k], () => net.getStand(p.id, k), redraw);
     return got ? standFig({ edge: set.edge, pics: { [k]: got, ...(k === 'calm' ? {} : { calm: got }) } }, mood, x, p.name, talk) : card(x, p.name, talk, 'c' + (p.color | 0), many);
@@ -96,7 +100,7 @@ function home() {
   ${D.homeNotes(meta, save ? B.runKey(save.born) : '', DX)}
   <div class="boxes"><section><h2>單人冒險</h2><p>你和迴觀一起上路，沒有時限，進度會自動保存。</p>${save ? '<button class="go" data-a="resume">繼續上次冒險</button>' : ''}<button class="${save ? '' : 'go'}" data-a="solo">開始新冒險</button><small class="dim">關於這個地方來歷的內容，只會在單人出現。故事由第一局開始，分幾局慢慢展開。</small></section>
   <section><h2>多人冒險</h2><p>最多 4 位玩家，由一人開房，把房號告訴朋友。迴觀可以作為第五位同行，不佔名額。</p>${cfg ? `<button class="nx" data-a="host">開房</button><form class="row" data-f="join"><input class="grow" type="text" id="roomcode" aria-label="五位房號" placeholder="五位房號" maxlength="5" autocapitalize="characters" autocomplete="off" value="${esc(typed)}"><button>加入</button></form><small class="dim">${!me || me.guest ? '未登入便是訪客，系統會給你一個臨時帳號，並在建立 30 日後自動刪除。訪客的角色和收藏只存在這部裝置；想長期保存或換裝置遊玩，請以 Google 登入。' : '角色設定和收藏會跟着帳號走。頭像圖片不會，換裝置時要重新選一次。'}</small>` : '<p class="dim">這是試玩版，未接上連線服務，暫時只能單人遊玩。</p>'}</section></div>
-  <div class="links">${c ? `<button class="q" data-a="diary" data-v="${esc(c.id)}">行記</button>` : ''}<button class="q" data-a="book">收藏</button><button class="q" data-a="news" aria-expanded="${news}">更新紀錄</button><button class="q" data-a="io">備份與還原</button></div>
+  <div class="links">${c ? `<button class="q" data-a="diary" data-v="${esc(c.id)}">行記</button>` : ''}<button class="q" data-a="book">收藏</button><button class="q" data-a="news" aria-expanded="${news}">更新紀錄</button><button class="q" data-a="io">備份與還原</button><button class="q" data-a="opt">設定</button></div>
   ${news ? `<div class="note" id="news"><h3>${VERSION}</h3><ul class="fx sm">${CHANGES[0].l.map(x => `<li>${x}</li>`).join('')}</ul>${CHANGES.length > 1 ? `<details><summary>以前的更新</summary>${CHANGES.slice(1).map(v => `<b class="sm">${v.v}</b><ul class="fx sm">${v.l.map(x => `<li>${x}</li>`).join('')}</ul>`).join('')}</details>` : ''}</div>` : ''}
   <p class="made sm">這裡大部分的文字和系統，都由 AI 生成。只有你親手創造的角色不是，也不會被送進 AI。</p></main></div></div>`;
 }
@@ -110,7 +114,7 @@ function editor() {
   const st = U.tab === 'stand', pic = art('candy') + (ds ? standFig(ds, st ? dsMood : 'calm', 50, draft.name || '角色') : card(50, '', false, 'c' + (draft.color | 0))) + GROUND;
   return editorView(draft, { esc, av, ds, want: want && want.t, pic, stand: st ? standBox() : '' });
 }
-let tab = 'ends', did = null; // did：正在看誰的行記
+let tab = 'tales', did = null; // did：正在看誰的行記
 // 收藏裡的散頁和與迴觀經過的事。重看不會改變進度
 const LAST_KEEP = { id: 'p:end', n: P.DUEL.end.k, d: P.DUEL.end.d, how: '單人冒險中的某一個結局。' }, REP_LAST = { id: REP_KEEP, n: P.REPORT.k, d: P.REPORT.d };
 const readPlot = () => maxPlot(meta.plot, meta.po); // 收藏顯示曾經讀過的，重置劇情也不會少
@@ -127,11 +131,11 @@ const bills = () => { const m = fitMt(meta.mt); return [['s', M.SHEETS], ['a', M
 function book() {
   const E1 = { 無結局: '一路把故事修好的人，會走到同一扇門前。', 圓滿: '一路把故事修好的人，會走到同一扇門前。', 此處無誤: '一路改寫故事的人，遲早會被發現。', 紅筆易主: '一路改寫故事的人，遲早會被發現。', [E.OWN_END]: '在同一局裡，改過三次字的人。', [P.DUEL.end.n]: '單人冒險中，做完約好的事，再走到第五稿的盡頭。' }, has = id => meta.items.includes(id);
   const item = (id, x, how) => `<li>${has(id) ? `<b>${x.n}</b>　<span class="dim">${x.d}</span><br><em>${x.x}</em>` : `<span class="dim">▢▢▢▢　${how}</span>`}</li>`;
-  const T = { ends: ['結局', Object.keys(E1), e => meta.ends.includes(e), e => `<li>${meta.ends.includes(e) ? `<b>${e}</b>` : `<span class="dim">▢▢▢▢　${E1[e]}</span>`}</li>`], keeps: ['紀念品', [...Q.KEEPS, ...H.ERRAND_KEEPS, LAST_KEEP, ...(meta.keeps.includes(REP_KEEP) ? [REP_LAST] : []), ...MT_KEEPS.filter(k => meta.keeps.includes(k.id))], k => meta.keeps.includes(k.id), k => `<li>${meta.keeps.includes(k.id) ? `<b>${k.n}</b><br><em>${k.d}</em>` : `<span class="dim">▢▢▢▢　${k.how}</span>`}</li>`], notes: ['頁邊註', [...C.NOTES.map((_, i) => i), ...bills()], i => Array.isArray(i) || meta.notes.includes(i), i => Array.isArray(i) ? `<li>${sheetText(i)}</li>` : `<li>${meta.notes.includes(i) ? C.NOTES[i] : '<span class="dim">▢▢▢▢　翻到新的一稿時，依次出現。'+(C.NOTES_SOLO.includes(i)?'只在單人冒險中出現。':'')+'</span>'}</li>`],
+  const T = { tales: ['故事', A.TALES, k => !!(meta.tl[k] && meta.tl[k].d), k => A.taleItem(k, meta, { esc, art })], feats: ['成就', FEATS, f => !!meta.ft[f.id], f => featItem(f, meta)], ends: ['結局', Object.keys(E1), e => meta.ends.includes(e), e => `<li>${meta.ends.includes(e) ? `<b>${e}</b>` : `<span class="dim">▢▢▢▢　${E1[e]}</span>`}</li>`], keeps: ['紀念品', [...Q.KEEPS, ...H.ERRAND_KEEPS, LAST_KEEP, ...(meta.keeps.includes(REP_KEEP) ? [REP_LAST] : []), ...MT_KEEPS.filter(k => meta.keeps.includes(k.id))], k => meta.keeps.includes(k.id), k => `<li>${meta.keeps.includes(k.id) ? `<b>${k.n}</b><br><em>${k.d}</em>` : `<span class="dim">▢▢▢▢　${k.how}</span>`}</li>`], notes: ['頁邊註', [...C.NOTES.map((_, i) => i), ...bills()], i => Array.isArray(i) || meta.notes.includes(i), i => Array.isArray(i) ? `<li>${sheetText(i)}</li>` : `<li>${meta.notes.includes(i) ? C.NOTES[i] : '<span class="dim">▢▢▢▢　翻到新的一稿時，依次出現。'+(C.NOTES_SOLO.includes(i)?'只在單人冒險中出現。':'')+'</span>'}</li>`],
     sheets: ['散頁', [...CH.map((_, i) => 'c' + i).filter((k, i) => i < CH_N || sheetHas(k)), ...P.PAGES.map((_, i) => 'p' + i), 's', 'f', ...(sheetHas('r') ? ['r'] : [])], sheetHas, id => `<li>${sheetHas(id) ? sheet(id) : `<span class="dim">▢▢▢▢　${id === 's' || id === 'f' ? '讀完全部散頁之後。' : id[0] === 'c' ? '單人冒險中，與迴觀同行便會遇到。' : '單人冒險中，在路上拾到。'}</span>`}</li>`],
     relics: ['異物', Object.keys(C.RELICS).filter(id => !C.RELICS[id].own), has, id => item(id, C.RELICS[id], '事件、攤檔或裂縫中取得。')], ...Object.fromEntries(Object.entries(C.SLOTS).map(([k, n]) => [k, [n, Object.keys(C.EQUIP).filter(id => C.EQUIP[id].k === k && !C.EQUIP[id].own), has, id => item(id, C.EQUIP[id].sk ? { ...C.EQUIP[id], d: `${C.EQUIP[id].d}。技能「${C.SKILLS[C.EQUIP[id].sk].n}」：${C.SKILLS[C.EQUIP[id].sk].d}` } : C.EQUIP[id], '戰勝敵人、事件或攤檔中取得，使用過便會記下。')]])) };
   const c = T[tab];
-  return `<div class="wrap"><header class="top"><b>收藏</b><button class="q" data-a="home">返回</button></header><p style="margin-top:16px">冒險 ${meta.runs} 次，寫下結局 ${meta.wins} 次。${meta.best > 5 ? `無限冒險最遠到${E.draftName(meta.best)}。` : ''}</p><div class="chips">${Object.entries(T).map(([k, x]) => `<button class="${tab === k ? 'on' : ''}" data-a="tab" data-v="${k}">${x[0]} ${x[1].filter(x[2]).length}/${x[1].length}</button>`).join('')}</div><ul class="fx">${c[1].map(c[3]).join('')}</ul></div>`;
+  return `<div class="wrap"><header class="top"><b>收藏</b><button class="q" data-a="home">返回</button></header><p style="margin-top:16px">冒險 ${meta.runs} 次，寫下結局 ${meta.wins} 次。${meta.best > 5 ? `無限冒險最遠到${E.draftName(meta.best)}。` : ''}</p><div class="chips">${Object.entries(T).map(([k, x]) => `<button class="${tab === k ? 'on' : ''}" data-a="tab" data-v="${k}">${x[0]} ${x[1].filter(x[2]).length}/${x[1].length}</button>`).join('')}</div><ul class="${tab === 'tales' ? 'tls' : tab === 'feats' ? 'fts' : 'fx'}">${(tab === 'tales' || tab === 'feats' ? [...c[1].filter(c[2]), ...c[1].filter(x => !c[2](x))] : c[1]).map(c[3]).join('')}</ul></div>`;
 }
 /* ---------- 房間 ---------- */
 // 這個座位正在用的角色，資料在這部裝置裡
@@ -144,16 +148,10 @@ function replayBox(s) {
 }
 const replayAsk = () => { const U = RT.UI, ul = (t, a) => `<h3 style="margin-top:14px">${t}</h3><ul class="fx sm">${a.map(x => `<li>${x}</li>`).join('')}</ul>`; return `<div class="scroll"><h2>${U.ask}</h2><p style="margin-top:12px">${U.lead}</p>${ul(U.loseT, U.lose)}${ul(U.keepT, U.keep)}<p class="sm">${U.safe}</p></div><div class="row"><button class="go" data-a="close">${U.no}</button><button data-a="replay" data-v="1">${U.go}</button></div>`; };
 function lobby() {
-  const s = st, isHost = s.host === net.uid, mine = myChar(), S = s.settings, dis = isHost ? '' : 'disabled';
-  return `<div class="wrap"><header class="top"><b>${net.solo ? '單人冒險' : '房間'}</b><button class="q" data-a="leave">離開</button></header><div class="cols">
-  <section>${net.solo ? '<h3>出發的人</h3>' : `<h3>房號</h3><div class="row"><span class="code">${esc(s.code)}</span><button data-a="copy">複製邀請連結</button></div>`}
-  ${s.players.map(p => `<div class="row pl">${av(p)}<div><b>${esc(p.name)}</b>${p.id === s.host && !net.solo ? '（房主）' : ''}${p.bk && p.bk.ti ? `　《${esc(p.bk.ti)}》` : ''}<br><small class="dim">${C.TRAITS[p.trait].n}：${C.TRAITS[p.trait].d}</small>${lookText(p) ? `<div class="sm">${esc(lookText(p))}</div>` : ''}${p.bio ? `<div class="sm bio">${esc(p.bio)}</div>` : ''}</div></div>`).join('')}
-  ${E.companions(s).map(c => `<div class="row pl">${av(c)}<div><b>${c.name}</b>${net.solo ? '' : '（同行，不佔名額）'}<br><small class="dim">${c.intro}</small></div></div>`).join('')}${E.canPick(s) ? (fitPlot(meta.plot).cz ? '' : P.CHOOSE.split('\n\n').map(x => para(x)).join('')) + `<label class="ck"><input type="checkbox" id="o-h" data-set="hg" ${E.guideOn(s) ? 'checked' : ''}>${C.HG.name}同行</label><label class="ck"><input type="checkbox" id="o-m" data-set="mate" ${E.mateOn(s) ? 'checked' : ''}>${MATE.name}同行</label>` : ''}
-  ${net.solo ? '' : `<small class="dim">${s.players.length}/${E.PARTY_MAX} 人。人齊後由房主開始。</small>${isHost ? `<br><small class="${net.oldRules ? 'red' : 'dim'}">${net.oldRules ? '資料庫規則仍是舊版：隊友看不到立繪，房間也沒有保護。' : '資料庫規則已生效：隊友看得到立繪，外人不能改寫這個房間。'}</small>` : ''}`}</section>
-  <section>${mine ? D.packView(meta, mine, s.players.filter(p => p.id !== net.uid), openPl === 'pack', DX) : ''}${net.solo ? replayBox(s) : ''}<h3>難度</h3><div class="chips">${Object.entries(E.DIFFS).map(([k, d]) => `<button ${dis} class="${S.diff == k ? 'on' : ''}" data-a="set" data-k="diff" data-v="${k}">${d.n}</button>`).join('')}</div><p style="margin-top:10px">${E.DIFFS[S.diff].d}</p>
-  ${net.solo ? '' : `<label class="ck"><input type="checkbox" id="o-g" ${dis} data-set="guide" ${S.guide ? 'checked' : ''}>迴觀同行（不佔 4 人名額）</label>`}<label class="ck"><input type="checkbox" id="o-t" ${dis} data-set="tutorial" ${S.tutorial ? 'checked' : ''}>先走一遍教學</label><label class="ck"><input type="checkbox" id="o-i" ${dis} data-set="intro" ${S.intro !== false ? 'checked' : ''}>播放各人走進故事前的開場</label>
-  ${net.solo ? '' : `<h3 style="margin-top:12px">每次選擇的時限</h3><div class="chips">${[30, 60, 90, 0].map(t => `<button ${dis} class="${S.timer === t ? 'on' : ''}" data-a="set" data-k="timer" data-v="${t}">${t ? t + ' 秒' : '不限時'}</button>`).join('')}</div>`}</section></div>
-  <div class="row" style="margin-top:24px">${isHost ? '<button class="go" data-a="start">翻開第一頁</button>' : '<p>等待房主開始。</p>'}</div>${net.solo ? '' : `<div style="max-width:560px;margin-top:20px">${chatBox()}</div>`}</div>`;
+  const s = st, host = s.host === net.uid, one = p => C.TRAITS[p.trait];
+  return readyView({ esc, av, cast: castOf, s, uid: net.uid, solo: net.solo, host, dis: host ? '' : 'disabled', meta, mine: myChar(), open: openPl === 'mems', diffs: E.DIFFS, fx: X.fxOn(), pic: art('home') + cast('calm', null, true), trait: p => one(p).n, traitD: p => one(p).d, look: lookText, mates: E.companions(s), replay: net.solo ? replayBox(s) : '', chat: chatBox(),
+    pick: E.canPick(s) ? (fitPlot(meta.plot).cz ? '' : P.CHOOSE.split('\n\n').map(x => para(x)).join('')) + `<label class="ck"><input type="checkbox" id="o-h" data-set="hg" ${E.guideOn(s) ? 'checked' : ''}>${C.HG.name}同行</label><label class="ck"><input type="checkbox" id="o-m" data-set="mate" ${E.mateOn(s) ? 'checked' : ''}>${MATE.name}同行</label>` : '',
+    rules: !net.solo && host ? `<p class="sm ${net.oldRules ? 'red' : 'dim'}">${net.oldRules ? '資料庫規則仍是舊版：隊友看不到立繪，房間也沒有保護。' : '資料庫規則已生效：隊友看得到立繪，外人不能改寫這個房間。'}</p>` : '' });
 }
 const chatBox = () => net.solo ? '' : `<h3>聊天　<small class="dim">房號 ${esc(st.code)}</small></h3><div class="chat" id="chat">${chatLines()}</div><form class="row" data-f="chat"><input class="grow" type="text" id="say" maxlength="200" autocomplete="off" aria-label="聊天訊息" placeholder="說點甚麼"><button>送出</button></form>`;
 const chatLines = () => chat.map(c => `<div><b>${esc(c.n)}</b> ${esc(c.x)}</div>`).join('');
@@ -416,6 +414,12 @@ function game() {
 /* ---------- 畫面更新 ---------- */
 // 同一帳號在另一處接手了這個座位：這一處停下，隨時可以改回來
 const takenView = () => `<div class="wrap"><header class="top">${TITLE}</header><h1 style="margin-top:32px">已在另一處開啟</h1><p style="margin-top:14px">${net.solo ? '你在另一個分頁打開了單人冒險，所以這一頁停下來了。進度沒有遺失。' : '同一個帳號在另一個分頁或另一部裝置進入了這個房間，所以這一頁停下來了。你仍然在隊伍裡，進度沒有遺失。'}</p><div class="row"><button class="go" data-a="here">改回在這裡玩</button><button class="q" data-a="aside">回到首頁</button></div></div>`;
+// 翻到新的一頁：新的一稿先翻開封面，然後文字逐段浮現。剛重新載入或接手的第一頁不播。戰鬥有自己的播放次序
+let turned = false;
+function turnPage() {
+  const nd = st.node, go = () => { if (view !== 'room' || !$('.stage')) return; if (st.phase !== 'combat') X.start(); X.flow($('.stage')); };
+  if (nd.type === 'layer' && C.STORIES[st.story]) { const [mut, story] = E.titleParts(st); X.cover({ draft: E.draftName(st.layer), name: C.STORIES[st.story].n, src: C.STORIES[st.story].src || '', mut, story, cors: st.cors.map(c => C.CORS[c].n).join('、'), art: art(st.story) }, go); } else { X.skip(); go(); }
+}
 let lastHome = '', shownActs = '';
 // 手機：第二回合起輪到自己時，若招式在畫面以外，捲到剛好看得見「擲骰」。每回合只捲一次，播放完結果才捲
 function showActs() {
@@ -432,8 +436,8 @@ function render() {
     const g = game(), sg = $('.stage'), pic = $('.pic'); for (const [e, x] of [[pic.children[0], g.pic], [pic.children[1], g.over]]) if (e.was !== x) { e.innerHTML = x; e.was = x; } pic.classList.toggle('cast', g.cast); $('.game').classList.toggle('fight', g.fight); $('.game').style.setProperty('--n', st.players.length); $('.game').classList.toggle('crowd', st.players.length > 2);
     const fid = document.activeElement && sg.contains(document.activeElement) ? document.activeElement.dataset : null, fk = fid && fid.a && `[data-a="${fid.a}"]${fid.v ? `[data-v="${fid.v}"]` : ''}`;
     sg.innerHTML = g.stage; $('#where').innerHTML = where(); $('#side').innerHTML = g.side;
-    if (st.pid !== lastPid) { sg.classList.remove('new'); void sg.offsetWidth; sg.classList.add('new'); if (scrollY > 120) scrollTo(0, 0); lastPid = st.pid; dice(); ink(); } else if (bk >= 0 && $('#bk')) { $('#bk').focus({ preventScroll: true }); $('#bk').setSelectionRange(bk, bk); } else if (fk) $(`.stage ${fk}`)?.focus();
-    if (g.fight) setTimeout(showActs, 80); clock(); netLine(); return;
+    if (st.pid !== lastPid) { const seen = !turned; turned = false; X.stop(); sg.classList.remove('new'); void sg.offsetWidth; if (!X.fxOn() || seen) sg.classList.add('new'); if (scrollY > 120) scrollTo(0, 0); lastPid = st.pid; dice(); ink(); if (!seen) turnPage(); } else if (bk >= 0 && $('#bk')) { $('#bk').focus({ preventScroll: true }); $('#bk').setSelectionRange(bk, bk); } else if (fk) $(`.stage ${fk}`)?.focus();
+    X.flow(sg); if (g.fight) setTimeout(showActs, 80); clock(); netLine(); return;
   }
   const was = document.activeElement, act = was?.id, say = $('#say')?.value, key = !act && app.contains(was) && was.dataset.a ? `[data-a="${CSS.escape(was.dataset.a)}"]${was.dataset.v ? `[data-v="${CSS.escape(was.dataset.v)}"]` : ''}` : '', list = $('#look-o')?.scrollTop, box = $('#pick')?.scrollTop;
   const at = document.activeElement?.id === 'roomcode' ? document.activeElement.selectionStart : -1;
@@ -468,7 +472,7 @@ function notice() {
 
 /* ---------- 進出房間 ---------- */
 function onState(s) {
-  if (st && s.v < st.v) return; const was = st; st = s;
+  if (st && s.v < st.v) return; const was = st; st = s; if (was && was.pid !== s.pid && s.phase !== 'lobby') turned = true;
   if (was && was.phase === 'end' && s.phase === 'lobby') app.innerHTML = '';
   if (s.phase !== 'lobby') { const n = s.notes.filter(i => !meta.notes.includes(i)); if (n.length) { meta.notes.push(...n); saveMeta(); } }
   const mp = s.players.find(p => net && p.id === net.uid), got = [...s.relics, ...(mp ? Object.keys(C.SLOTS).map(k => mp[k]).filter(Boolean) : [])].filter(i => !meta.items.includes(i)); if (got.length) { meta.items.push(...got); saveMeta(); }
@@ -491,7 +495,8 @@ function onState(s) {
   if (net && s.phase !== 'lobby' && s.done && mp) keepEdits(s.done);
   if (joined && net && !net.taken && s.phase === 'lobby' && !me_()) { const n = net, c = curChar(); n.dispatch({ type: 'join', char: charFor(c) }).then(ok => ok && n.joined(small(imgs[c.id]), S.outgoing(S.standOf(c.id)))).catch(() => {}); }
   if (mp && s.phase !== 'lobby' && B.record(meta, s, mp, s.phase === 'end')) saveMeta(); // 每走完一稿便記下，中途斷線也不會失去
-  if (s.phase === 'lobby') sync();
+  cheer(tally(s, s.phase === 'lobby' ? null : mp));
+  if (s.phase === 'lobby') { sync(); setPrefs(); }
   if (view === 'room') render();
 }
 // 行記或行囊改了（例如再來一局），把新的一份帶進房間。每次進大廳只自動更新一次
@@ -501,13 +506,29 @@ function sync(force) {
   if (!force && (synced === key || (JSON.stringify(q.bk) === JSON.stringify(p.bk || null) && JSON.stringify(q.kit) === JSON.stringify(p.kit || null)))) return;
   synced = key; const n = net; Promise.resolve(n.dispatch({ type: 'join', char: { ...charFor(c), ...(n.solo ? { pl: meta.plot } : {}) } })).catch(() => {});
 }
+// 出發的選擇：第一次玩，教學和開場都會播；之後記住上次選的。沒有親手選過教學的話，玩過一局便不再播
+const prefs = () => ({ diff: 1, timer: 60, guide: true, intro: true, tutorial: !meta.runs, ...Object.fromEntries(Object.entries(meta.pre).filter(([k]) => k !== 't')) });
+const prefer = (k, v) => { meta.pre = { ...meta.pre, [k]: v, t: Date.now() }; saveMeta(); };
+// 房主每次進入大廳，把記住的選擇套用一次
+let preferred = '';
+function setPrefs() {
+  if (net.taken || st.host !== net.uid || !me_()) return; const key = `${st.born}.${st.pid}`; if (preferred === key) return; preferred = key;
+  const q = prefs(); if (net.solo) { delete q.timer; delete q.guide; if (E.replaying(st)) delete q.tutorial; } const set = Object.fromEntries(Object.entries(q).filter(([k, v]) => st.settings[k] !== v));
+  if (Object.keys(set).length) { const n = net; Promise.resolve(n.dispatch({ type: 'settings', set })).catch(() => {}); }
+}
+// 記下走過的故事和成就。quiet：不用逐項通知
+function tally(s, mp) {
+  let up = false; if (s && mp) { const tl = A.noteTl(meta.tl, s, mp, s.done || {}); if (tl) { meta.tl = tl; up = true; } const fl = flagsOf(s, mp).filter(k => !meta.fl.includes(k)); if (fl.length) { meta.fl = [...meta.fl, ...fl]; up = true; } }
+  const a = award(meta, Date.now()); if (a.length || up) saveMeta(); return a;
+}
+const cheer = (a, old) => { const b = net && !net.solo ? a.filter(f => !f.solo) : a; if (b.length) toast(old ? `按以前的紀錄，補回了 ${b.length} 項成就，可以在「收藏」查看。` : b.length > 2 ? `得到 ${b.length} 項成就，可以在「收藏」查看。` : `得到成就${b.map(f => `「${f.n}」`).join('、')}`); };
 // 還沒有角色便想出發：先去捏角色，記住原本想做的事，儲存之後接着做
 let want = null;
 function needChar(t, f) { if (curChar()) return true; want = { t, f }; edit(newChar()); return false; }
-function reset() { joined = false; st = null; lastPid = -1; chat = []; openPl = null; app.innerHTML = ''; }
-function solo(resume) { if (resume && resume.born < meta.pz) resume = null; resume = E.withPlot(resume, meta.plot); if (resume) for (const p of resume.players) if (p.id === 'me') p.known = E.fitNotes(meta.notes); reset(); view = 'room'; net = soloNet(onState, resume, !meta.runs, resume ? true : unseen()); const c = curChar(); if (!resume) { net.dispatch({ type: 'join', char: { ...charFor(c), pl: meta.plot } }); if (fitPlot(meta.plot).rp && meta.team !== 3) net.dispatch({ type: 'settings', set: { hg: !!(meta.team & 1), mate: !!(meta.team & 2) } }); } render(); }
+function reset() { X.skip(); X.stop(); turned = false; joined = false; st = null; lastPid = -1; chat = []; openPl = null; app.innerHTML = ''; }
+function solo(resume) { if (resume && resume.born < meta.pz) resume = null; resume = E.withPlot(resume, meta.plot); if (resume) for (const p of resume.players) if (p.id === 'me') p.known = E.fitNotes(meta.notes); reset(); view = 'room'; net = soloNet(onState, resume, prefs().tutorial, prefs().intro); const c = curChar(); if (!resume) { net.dispatch({ type: 'join', char: { ...charFor(c), pl: meta.plot } }); if (fitPlot(meta.plot).rp && meta.team !== 3) net.dispatch({ type: 'settings', set: { hg: !!(meta.team & 1), mate: !!(meta.team & 2) } }); } render(); scrollTo(0, 0); }
 async function enter(code) {
-  reset(); view = 'room'; render(); const c = curChar();
+  reset(); view = 'room'; render(); scrollTo(0, 0); const c = curChar();
   try {
     net = await Fire.openRoom(code, { state: onState, present: p => { present = p; }, online: x => { online = x; netLine(); }, avatars: () => view === 'room' && st && render(), clearChat: () => { chat = []; }, gone: () => { toast('房間已經關閉。'); quit(true); }, chat: m => { chat.push(m); if (chat.length > 80) chat.shift(); const e = $('#chat'); if (e) { e.innerHTML = chatLines(); scrollChat(); } } });
     const ok = await net.dispatch({ type: 'join', char: charFor(c) });
@@ -551,16 +572,20 @@ const act = {
   addline: v => { const a = draft.lines[v] && draft.lines[v].length ? draft.lines[v] : ['']; if (a.length < E.LINE_MAX) a.push(''); draft.lines[v] = a; keep(); $(`#l-${v}-${a.length - 1}`)?.focus(); },
   update: () => { const u = new URL(location.href); u.searchParams.set('u', Date.now().toString(36)); location.replace(u); }, later: () => { Up.snooze(); notice(); },
   savechar: () => { settle(); draft.name = draft.name.trim(); if (!draft.name) { act.etab('id'); $('#c-name').focus(); return toast('請先替角色取一個名字。'); } if (left() >= 5) return modal(`<h2>還有 ${left()} 點未分配</h2><p style="margin-top:12px">沒有分配的點數不會保留到冒險裡，角色會比較吃虧。</p><div class="row"><button class="go" data-a="etab" data-v="stat">返回分配</button><button data-a="saveyes">照樣儲存</button></div>`); act.saveyes(); },
-  saveyes: () => { modal(''); draft.t = Date.now(); if (!setImg(draft.id, draft.img)) toast('圖片太大，這部裝置未能保存。'); delete draft.img; if (dsNew) S.setStand(draft.id, ds).then(ok => { if (!ok) toast('這部裝置未能保存立繪，關閉這一頁後便會消失。'); }); if (!U.own) draft.tale.m = ''; draft.look = fitLook(draft.look); draft.lines = E.fitLines(draft.lines); draft.facts = E.fitFacts(draft.facts); draft.tale = Q.fitTale(draft.tale); const i = meta.chars.findIndex(c => c.id === draft.id); if (i >= 0) meta.chars[i] = draft; else meta.chars.push(draft); meta.cur = draft.id; saveMeta(); const w = want; want = null; go(!w && meta.chars.length > 1 ? 'chars' : 'home'); if (w) w.f(); },
+  saveyes: () => { modal(''); draft.t = Date.now(); if (!setImg(draft.id, draft.img)) toast('圖片太大，這部裝置未能保存。'); delete draft.img; if (dsNew) S.setStand(draft.id, ds).then(ok => { if (!ok) toast('這部裝置未能保存立繪，關閉這一頁後便會消失。'); }); if (!U.own) draft.tale.m = ''; draft.look = fitLook(draft.look); draft.lines = E.fitLines(draft.lines); draft.facts = E.fitFacts(draft.facts); draft.tale = Q.fitTale(draft.tale); const i = meta.chars.findIndex(c => c.id === draft.id); if (i >= 0) meta.chars[i] = draft; else meta.chars.push(draft); meta.cur = draft.id; saveMeta(); cheer(tally()); const w = want; want = null; go(!w && meta.chars.length > 1 ? 'chars' : 'home'); if (w) w.f(); },
   io: () => modal(`<h2>備份與還原</h2><p style="margin-top:12px">複製這段文字並收好。日後貼回來，便可還原角色與收藏。立繪太大，不包括在內，請自己保留原圖。</p><textarea id="io" rows="7">${esc(JSON.stringify({ ...meta, imgs }))}</textarea><div class="row" style="margin-top:12px"><button data-a="iocopy">複製</button><button class="go" data-a="ioload">用框內文字還原</button><button class="q" data-a="close">關閉</button></div>`),
   iocopy: async () => { try { await navigator.clipboard.writeText($('#io').value); toast('已複製。'); } catch { $('#io').select(); toast('請按 Ctrl+C 或長按複製。'); } },
   ioload: () => { try { const d = JSON.parse($('#io').value); if (!Array.isArray(d.chars)) throw 0; d.chars = d.chars.map(fixChar).filter(Boolean); d.gone = []; for (const c of d.chars) if (d.imgs && okImg(d.imgs[c.id])) setImg(c.id, d.imgs[c.id]); delete d.imgs; meta.gone = meta.gone.filter(g => !d.chars.some(c => c.id === g)); merge(d); saveMeta(); modal(''); render(); toast('已還原。'); } catch { toast('這段文字不完整，無法還原。'); } },
   solo: () => { if (needChar('開始單人冒險', () => act.solo())) { if (soloSave()) modal('<h2>放棄上次的冒險？</h2><p style="margin-top:12px">開始新冒險，會覆蓋未完成的進度。</p><div class="row"><button class="go" data-a="soloyes">開始新冒險</button><button data-a="close">取消</button></div>'); else solo(); } }, soloyes: () => { modal(''); const o = soloSave(); if (o) { B.close(meta, B.runKey(o.born)); saveMeta(); } solo(); }, resume: () => solo(soloSave()),
-  host: () => needChar('開房', () => act.host()) && guard(async () => enter(await Fire.createRoom(!meta.runs, unseen()))),
+  host: () => needChar('開房', () => act.host()) && guard(async () => enter(await Fire.createRoom(prefs().tutorial, prefs().intro))),
   in: () => guard(async () => { const u = await Fire.googleIn(); await signedIn(u); toast('已登入。角色與收藏會跟着帳號走。'); }),
   out: () => guard(async () => { await Fire.cloudSave(me.uid, meta, join); await Fire.googleOut(); wipe(); render(); toast('已登出。'); }),
   zeroyes: () => { resetPlot(Date.now()); soloDrop(); typed = ''; modal(''); render(); toast('單人故事已重置，下一局由頭開始。'); }, askreplay: () => modal(replayAsk()), replay: v => { modal(''); send({ type: 'settings', set: { re: v === '1' } }); },
-  set: (v, d) => send({ type: 'settings', set: { [d.k]: +v } }), start: () => send({ type: 'start' }),
+  set: (v, d) => { prefer(d.k, +v); send({ type: 'settings', set: { [d.k]: +v } }); },
+  swapme: () => modal(swapView(meta.chars, CAST, me_()?.cid, net.solo, { esc, av, max: MAX, trait: c => C.TRAITS[c.trait].n })),
+  swapto: v => { modal(''); const c = meta.chars.find(c => c.id === v) || castOf(v), n = net; if (!c || c.id === me_()?.cid) return; meta.cur = v; saveMeta(); guard(async () => { if (!await n.dispatch({ type: 'join', char: { ...charFor(c), ...(n.solo ? { pl: meta.plot } : {}) } })) throw new Error('未能更換角色，請再試一次。'); if (!n.solo) { await S.ready(c.id); await n.joined(small(imgs[c.id]), S.outgoing(S.standOf(c.id))); } render(); }); },
+  swapnew: () => { modal(''); quit().catch(() => {}); want = { t: '回到出發之前', f: () => solo() }; edit(newChar()); },
+  opt: () => modal(`<h2>設定</h2><label class="ck"><input type="checkbox" data-set="fx" ${X.fxOn() ? 'checked' : ''}><span><b>播放翻開封面和文字浮現</b><small class="dim">只影響這部裝置。播放時按一下便會跳過。</small></span></label><button class="go" data-a="close">完成</button>`), start: () => send({ type: 'start' }),
   copy: async () => { const u = `${location.origin}${location.pathname}?room=${st.code}`; try { await navigator.clipboard.writeText(u); toast('邀請連結已複製。'); } catch { toast(`房號：${st.code}`); } },
   ask: () => modal(`<h2>離開冒險？</h2><p style="margin-top:12px">${net.solo ? '進度已經保存，可以在首頁繼續。' : '你離開後，角色會由系統代行。用同一部裝置再輸入房號，便可以回來。'}</p><div class="row"><button class="go" data-a="leave">離開</button><button data-a="close">留下</button></div>`), leave: () => { modal(''); quit().catch(() => {}); },
   wet: () => { const v = edNow(); if (v.open && !v.w) v.open = false; else v.open = true; keep(); if (v.open) seeWet(); }, try: v => { edNow().w = v; keep(); ink(); if (v === BLANK) $('#bk')?.focus({ preventScroll: true }); seeWet(); }, unwet: () => { ed = { pid: st.pid, open: false, w: null }; keep(); $('.wet')?.focus(); },
@@ -575,7 +600,7 @@ const act = {
   vote: v => send({ type: 'vote', i: +v, pid: st.pid }), aim: v => { aim = { ...aim, k: v }; keep(); }, dropsk: v => send({ type: 'pick', i: swap.i, drop: v, pid: st.pid }), noswap: () => { swap = { pid: 0, i: -1 }; keep(); }, act: v => send({ type: 'act', act: v, pid: st.pid }), pick: v => { const p = me_(); if (st.node.kind === 'skill' && +v !== 9 && p && E.learnFull(p)) { swap = { pid: st.pid, i: +v }; keep(); $('#swap')?.scrollIntoView({ block: 'nearest' }); return; } send({ type: 'pick', i: +v, pid: st.pid }); }, buy: v => send({ type: 'buy', i: +v, pid: st.pid }), ready: () => send({ type: 'ready', pid: st.pid }), show: () => send({ type: 'show', pid: st.pid }), showhg: () => send({ type: 'show', who: C.HG.id, pid: st.pid }), tell: () => send({ type: 'tell', pid: st.pid }), again: () => { if (net.solo && st.born < meta.pz) { net.leave(); return solo(); } send({ type: 'again' }); }
 };
 function keep() { const y = scrollY; render(); scrollTo(0, y); }
-document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) act[b.dataset.a]?.(b.dataset.v, b.dataset); });
+document.addEventListener('click', e => { if (e.target.closest('.stage')) X.stop(); const b = e.target.closest('[data-a]'); if (b && !b.disabled) act[b.dataset.a]?.(b.dataset.v, b.dataset); });
 document.addEventListener('toggle', e => { const d = e.target; if (d.dataset?.p) { if (d.open) openPl = d.dataset.p; else if (openPl === d.dataset.p) openPl = null; } }, true);
 // 親手寫字：輸入法未完成時不可改動輸入框，也不可重畫畫面，否則拼到一半的字會不見
 let ime = false, late = false;
@@ -590,7 +615,7 @@ document.addEventListener('input', e => { if (e.target.id === 'bk') { if (!e.isC
   if (d.fact) draft.facts[+d.fact] = v;
   if (d.d) draft[d.d] = v; if (d.t) draft.tale[d.t] = v; if (d.l) { const a = draft.lines[d.l] || (draft.lines[d.l] = ['']); a[+d.i] = v; }
   if (d.s) { chose('stats'); const room = left() + draft.stats[d.s], x = Math.min(+v, Math.floor(room / 5) * 5); draft.stats[d.s] = x; e.target.value = x; $(`#v-${d.s}`).textContent = x; $('#left').textContent = `還有 ${left()} 點`; $('#pd').textContent = presetText(draft); document.querySelectorAll('[data-a=preset]').forEach((b, i) => b.classList.toggle('on', same(draft, E.PRESETS[i]))); for (const k of K) { $(`#m-${k}`).disabled = draft.stats[k] <= E.STAT_MIN; $(`#p-${k}`).disabled = draft.stats[k] >= E.STAT_MAX || left() < 5; } } });
-document.addEventListener('change', e => { const t = e.target; if (t.dataset.set) { if (['hg', 'mate'].includes(t.dataset.set)) { const b = t.dataset.set === 'hg' ? 1 : 2; meta.team = t.checked ? meta.team | b : meta.team & ~b; saveMeta(); } } if (t.dataset.set) send({ type: 'settings', set: { [t.dataset.set]: t.checked } });
+document.addEventListener('change', e => { const t = e.target; if (t.dataset.set === 'fx') return X.setFx(t.checked); if (t.dataset.set) { if (['tutorial', 'intro', 'guide'].includes(t.dataset.set)) prefer(t.dataset.set, t.checked); if (['hg', 'mate'].includes(t.dataset.set)) { const b = t.dataset.set === 'hg' ? 1 : 2; meta.team = t.checked ? meta.team | b : meta.team & ~b; saveMeta(); } } if (t.dataset.set) send({ type: 'settings', set: { [t.dataset.set]: t.checked } });
   if (t.id === 'g-edge') { ds = { ...ds, edge: t.checked }; dsNew = true; keep(); }
   if (t.dataset.g && t.files[0]) { const k = t.dataset.g, d = draft; toast('正在處理圖片……'); S.pack(t.files[0]).then(async p => { if (view !== 'edit' || draft !== d || (k !== 'calm' && !ds)) return; ds = ds ? { ...ds, pics: { ...ds.pics, [k]: p } } : { pics: { [k]: p }, edge: true, at: 0 }; dsNew = true; dsMood = k; if (k === 'calm') { ds.at = S.headAt(p); d.img = await S.head(p, ds.at); } toast(''); keep(); }).catch(() => toast('這個檔案打不開，或者整張都是透明的，請換一張圖片。')); }
   if (t.id === 'c-img' && t.files[0]) { const u = URL.createObjectURL(t.files[0]), im = new Image(); im.onload = () => { const c = document.createElement('canvas'), n = 256, k = Math.min(im.width, im.height); c.width = c.height = n; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, n, n); x.drawImage(im, (im.width - k) / 2, 0, k, k, 0, 0, n, n); let q = 0.86; do { draft.img = c.toDataURL('image/jpeg', q); q -= 0.1; } while (draft.img.length > 30000 && q > 0.1); URL.revokeObjectURL(u); keep(); }; im.onerror = () => toast('這個檔案打不開，請換一張圖片。'); im.src = u; } });
@@ -605,6 +630,7 @@ addEventListener('error', e => { if (!e.message || /ResizeObserver/.test(e.messa
 try { const u = new URL(location.href); if (u.searchParams.has('u')) { u.searchParams.delete('u'); history.replaceState(null, '', u); } } catch { /* 不影響遊玩 */ }
 watchText(() => [C.HG.name, ...(st ? st.players.map(p => p.name) : []), ...meta.chars.map(c => c.name), draft && draft.name]);
 Up.watch(notice); follow(() => { if (view === 'home' || view === 'chars' || view === 'book') render(); });
-async function signedIn(u) { me = u; if (u && !u.guest) { merge(await Fire.cloudLoad(u.uid)); useCloud(m => Fire.cloudSave(u.uid, m, join).catch(() => toast('雲端存檔未成功，稍後會再試。'))); merge(await Fire.cloudSave(u.uid, meta, join)); } if (view !== 'room' && view !== 'edit') render(); }
+async function signedIn(u) { me = u;  if (u && !u.guest) { merge(await Fire.cloudLoad(u.uid)); useCloud(m => Fire.cloudSave(u.uid, m, join).catch(() => toast('雲端存檔未成功，稍後會再試。'))); merge(await Fire.cloudSave(u.uid, meta, join)); } cheer(tally()); if (view !== 'room' && view !== 'edit') render(); }
+cheer(tally(), true);
 if (cfg) Fire.startFire(cfg, u => { if (!u || u.guest) { me = u; if (view === 'home') render(); } else if (!me || me.uid !== u.uid || me.guest) signedIn(u).catch(e => console.error(e)); });
 render();

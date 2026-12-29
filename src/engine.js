@@ -690,7 +690,8 @@ function enterLayer(s, o, now) {
 }
 // 這一稿的標題：（異變）的（故事名稱）。t 是讀來不通順的名稱在標題中的寫法，日後新增異變或故事時留意
 const TITLE_MUT = { paper: '紙造' }, TITLE_STORY = { bird: '填海記', perseus: '不可直視之物' };
-export const titleFor = (mut, story) => `${TITLE_MUT[mut] || MUTS[mut].n}的${TITLE_STORY[story] || STORIES[story].n}`;
+const titleBits = (mut, story) => [TITLE_MUT[mut] || MUTS[mut].n, TITLE_STORY[story] || STORIES[story].n];
+export const titleFor = (mut, story) => titleBits(mut, story).join('的'), titleParts = s => titleBits(s.mut, s.story);
 export const titleOf = s => (MUTS[s.mut] && STORIES[s.story] ? titleFor(s.mut, s.story) + ((s.cors || []).length ? '．' + s.cors.map(c => CORS[c].n).join('、') : '') : '');
 function showLayer(s, out, now, words = [], more = {}) {
   const st = STORIES[s.story], note = nextNote(s), mem = traceOf(s), sheet = isSolo(s) ? null : mtTurn(s, note);

@@ -42,14 +42,17 @@ export function diaryView(m, c, x) {
   <h3>篇數</h3><ul class="fx sm">${B.LEVELS.map(([k, t]) => `<li>${n >= k ? `<b>${k} 篇</b>　${t}` : `<span class="dim">${k} 篇　${t}</span>`}</li>`).join('')}</ul></div>`;
 }
 
+// 行囊的圖示（24×24，只用三角形和方形）
+const ICON = { empty: 'M4 7h16v14H4zM6 9v10h12V9zM9 3h6v4H9z', ink: 'M9 2h6v5H9zM5 8h14v14H5z', arm: 'M20 2L22 4 10 18 6 14zM3 17l4 4-4 1z', word: 'M3 3h18v18H3zM6 6v12h12V6zM12 8l4 8H8z', shard: 'M3 3l8 4-6 7zM21 8v13l-11-3z', home: 'M12 2l10 9H2zM5 12h14v10h-5v-6h-4v6H5z' };
+const icon = k => `<svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${ICON[k] || ICON.empty}"/></svg>`;
 // 出發之前：帶哪些經歷、行囊放甚麼。mates 是其他玩家帶的行囊
 export function packView(m, c, mates, open, x) {
-  const b = B.bookOf(m, c.id), n = B.slots(B.pages(b)), q = B.packOf(m, c.id), xs = Object.entries(b.x).reverse(), K = B.KITS[q.k], what = K.of ? `${K.n}${K.name(q.v)}` : K.n;
-  const same = K.one && mates.find(p => p.kit && p.kit.k === q.k);
-  return `<details class="pl pack" data-p="pack" ${open ? 'open' : ''}><summary style="display:block"><b>帶甚麼出門</b><br><small>${what}${n ? `，${q.x.length} 段經歷` : ''}　<span class="dim">按此更換</span></small></summary>
-  <h3>經歷</h3>${!n ? '<p class="sm dim">走完第一稿，寫下第一篇行記之後，便可以帶一段經歷出門。</p>' : !xs.length ? '<p class="sm dim">行記裡還沒有經歷。每局結束時，可以選一件做過的事寫下來。</p>' : `<p class="sm">最多帶 ${n} 段。每段一局可以「想起」一次，成功率 +${B.RECALL}。再走進那個故事，它會認得這位角色。</p><div class="opts">${xs.map(([k, r]) => `<button data-a="bring" data-v="${x.esc(k)}" aria-pressed="${q.x.includes(k)}" class="${q.x.includes(k) ? 'on' : ''}"><b>${x.esc(B.recTitle(r))}</b><span class="pc">${story(r)}</span></button>`).join('')}</div>`}
-  <h3>行囊　<small class="dim">每局只帶一件</small></h3>${same ? `<p class="sm red">${x.esc(same.name)}也帶了這一種。它加在全隊身上，兩份只算一份。</p>` : ''}
-  <div class="opts">${Object.entries(B.KITS).map(([k, t]) => { const on = q.k === k, ok = t.open(m); return `<button data-a="kit" data-v="${k}" aria-pressed="${on}" class="${on ? 'on' : ''}" ${ok ? '' : 'disabled'}><b>${t.n}</b><small class="dim">${ok ? `${t.d}<br><em>${t.x}</em>` : `未解鎖。${t.how}`}</small></button>${on && t.of ? `<div class="chips" role="group" aria-label="${t.n}">${t.of(m).map(v => `<button data-a="kitv" data-v="${x.esc(v)}" class="${q.v === v ? 'on' : ''}">${t.name(v)}</button>`).join('')}</div>` : ''}`; }).join('')}</div></details>`;
+  const b = B.bookOf(m, c.id), n = B.slots(B.pages(b)), q = B.packOf(m, c.id), xs = Object.entries(b.x).reverse(), K = B.KITS[q.k];
+  const same = K.one && mates.find(p => p.kit && p.kit.k === q.k), on = xs.filter(([k]) => q.x.includes(k));
+  return `<section class="rs pack"><h2>帶甚麼出門</h2><h3>行囊　<small class="dim">每局只帶一件</small></h3>
+  <div class="kits" role="group" aria-label="行囊">${Object.entries(B.KITS).map(([k, t]) => { const ok = t.open(m); return `<button data-a="kit" data-v="${k}" aria-pressed="${q.k === k}" class="${q.k === k ? 'on' : ''}" ${ok ? '' : 'disabled'}>${icon(k)}<b>${t.n}</b>${ok ? '' : `<small>${t.how}</small>`}</button>`; }).join('')}</div>
+  <div class="note kitd"><p>${K.d}</p><p class="sm dim">${K.x}</p>${K.of ? `<div class="chips" role="group" aria-label="${K.n}">${K.of(m).map(v => `<button data-a="kitv" data-v="${x.esc(v)}" class="${q.v === v ? 'on' : ''}">${K.name(v)}</button>`).join('')}</div>` : ''}${same ? `<p class="sm red">${x.esc(same.name)}也帶了這一種。它加在全隊身上，兩份只算一份。</p>` : ''}</div>
+  <h3>經歷　<small class="dim">${n ? `${on.length}／${n} 段` : ''}</small></h3>${!n ? '<p class="sm dim">走完第一稿，寫下第一篇行記之後，便可以帶一段經歷出門。</p>' : !xs.length ? '<p class="sm dim">行記裡還沒有經歷。每局結束時，可以選一件做過的事寫下來。</p>' : `<details class="mems" data-p="mems" ${open ? 'open' : ''}><summary>${on.length ? on.map(([, r]) => `<span class="got1"><b>${x.esc(B.recTitle(r))}</b><small class="dim">${story(r)}</small></span>`).join('') : '<span class="dim">這一局不帶</span>'}<small class="dim">按此更換</small></summary><p class="sm">最多帶 ${n} 段。每段一局可以「想起」一次，成功率 +${B.RECALL}。再走進那個故事，它會認得這位角色。</p><div class="opts">${xs.map(([k, r]) => `<button data-a="bring" data-v="${x.esc(k)}" aria-pressed="${q.x.includes(k)}" class="${q.x.includes(k) ? 'on' : ''}"><b>${x.esc(B.recTitle(r))}</b><span class="pc">${story(r)}</span></button>`).join('')}</div></details>`}</section>`;
 }
 // 想起：選一段經歷，再選用在哪一個要擲骰的做法。opts 是 [編號, 文字, 成功率]
 export function recallBox(list, v, opts, solo, x) {
