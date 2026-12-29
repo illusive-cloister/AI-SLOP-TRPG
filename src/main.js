@@ -3,6 +3,8 @@ import * as E from './engine.js';
 import { art, foe } from './art.js';
 import { portrait, onMissing } from './portrait.js';
 import * as S from './stand.js';
+import { CAST, castOf } from './cast.js';
+import { rolesView } from './roles.js';
 import * as Up from './update.js';
 import * as Q from './tales.js';
 import * as W from './words.js';
@@ -32,7 +34,7 @@ const statRow = f => `<div class="stats">${K.map(k => `<span>${C.STATS[k]}<b>${f
 const small = x => (okImg(x) ? x : '');
 const newChar = () => ({ id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: '', bio: '', facts: [], color: 1, stats: Object.fromEntries(K.map(k => [k, E.STAT_MIN])), trait: 'scribe', persona: 'calm', skill: 'read', lines: {}, tale: { ...Q.fitTale(), w: 'city' }, t: 0 });
 const edit = c => { const id = c.id; ds = null; dsNew = false; dsMood = 'calm'; ds = S.standOf(id, () => { if (view === 'edit' && draft.id === id && !dsNew) { ds = S.standOf(id); keep(); } }); draft = structuredClone(c); draft.look = fitLook(draft.look); draft.lines = E.fitLines(draft.lines); draft.facts = [...(draft.facts || [])]; draft.tale = Q.fitTale(draft.tale); begin(draft, meta.chars.some(x => x.id === id)); go('edit'); };
-const curChar = () => meta.chars.find(c => c.id === meta.cur) || meta.chars[0];
+const curChar = () => meta.chars.find(c => c.id === meta.cur) || castOf(meta.cur) || meta.chars[0];
 const me_ = () => st && net && st.players.find(p => p.id === net.uid);
 const charFor = c => ({ cid: c.id, name: c.name, bio: c.bio, facts: c.facts, look: c.look, color: c.color, stats: c.stats, trait: c.trait, persona: c.persona, skill: c.skill, lines: c.lines, known: meta.notes, ed: meta.edits, tale: c.tale, op: meta.ops, dr: meta.items.includes('~drip') });
 // 同一位角色、同一套來歷看過開場之後，預設略過
@@ -46,7 +48,7 @@ const GROUND = '<svg class="ground" viewBox="0 0 100 13" preserveAspectRatio="no
 // 一位角色站在插圖裡。x 是左右位置，talk 是正在說話
 const figure = (src, x, cls, alt, talk) => src ? `<img class="fig ${cls}${talk ? ' talk' : ''}" style="left:${x}%" src="${src}" alt="${esc(alt)}">` : '';
 const card = (x, name, talk, cls = 'hg', many) => `<div class="fig blank ${cls}${many ? ' many' : ''}${talk ? ' talk' : ''}" style="left:${x}%"><span>${esc(name)}</span></div>`;
-const standFig = (set, mood, x, name, talk) => { const [p, cls] = S.pick(set, mood); return figure(S.urlOf(p, set.edge, () => { if (view === 'edit') keep(); else if (view === 'room') render(); }), x, cls, `${name}，${S.MOODS[mood][0]}`, talk); };
+const standFig = (set, mood, x, name, talk) => { const [p, cls] = S.pick(set, mood); return figure(S.urlOf(p, set.edge, () => { if (view === 'edit') keep(); else if (view === 'room' || view === 'chars') render(); }), x, cls, `${name}，${S.MOODS[mood][0]}`, talk); };
 const moodOf = p => { const nd = st.node; return p.down ? 'down' : p.self < E.maxSelf(st, p) / 2 ? 'low' : p.hp < E.maxHp(st, p) / 2 ? 'hurt' : (nd.roll && nd.roll.k === 'crit' && nd.actor === p.id) || (nd.type === 'result' && nd.from === 'combat' && nd.say) || (nd.type === 'end' && nd.win) ? 'happy' : 'calm'; };
 // 每人的位置，按同場人數分佈
 const SPOTS = { 1: [50], 2: [27, 74], 3: [20, 50, 80], 4: [15, 38, 62, 85], 5: [14, 32, 50, 68, 86] };
@@ -91,8 +93,8 @@ function home() {
 }
 /* ---------- 角色 ---------- */
 function chars() {
-  return `<div class="wrap"><header class="top"><b>我的角色</b><button class="q" data-a="home">返回</button></header><div class="cards">${meta.chars.map(c => `<div class="card ${curChar() === c ? 'sel' : ''}"><div class="row">${av(c)}<div><b>${esc(c.name)}</b><br><small class="dim">${C.TRAITS[c.trait].n}，${C.PERSONAS[c.persona].n}</small></div></div>${statRow(k => c.stats[k])}<div class="row" style="margin-top:8px">${curChar() === c ? '<span class="red">使用中</span>' : `<button data-a="use" data-v="${esc(c.id)}">選用</button>`}<button class="q" data-a="edit" data-v="${esc(c.id)}">編輯</button><button class="q" data-a="del" data-v="${esc(c.id)}">刪除</button></div></div>`).join('') || '<p>還沒有角色。</p>'}</div>
-  <div class="row">${meta.chars.length < 12 ? '<button class="go" data-a="new">捏新角色</button>' : '<span class="dim">最多保存 12 個角色。</span>'}<button class="q" data-a="io">備份與還原</button></div></div>`;
+  const redraw = () => { if (view === 'chars') render(); };
+  return rolesView(meta.chars, CAST, { esc, cur: curChar(), img: c => (okImg(imgs[c.id]) ? imgs[c.id] : ''), trait: c => C.TRAITS[c.trait].n, persona: c => C.PERSONAS[c.persona].n, stats: c => statRow(k => c.stats[k]), stand: c => { const set = c.cast ? null : S.standOf(c.id, redraw); return set ? standFig(set, 'calm', 50, c.name) : ''; } });
 }
 const left = () => left_(draft);
 function editor() {
@@ -408,8 +410,8 @@ const shut = () => { settle(); const k = pick.open; pick.open = ''; keep(); $(`[
 const lookOf = v => { const [k, i] = v.split(':'); return [k, +i]; };
 const act = {
   here: () => guard(async () => { const c = curChar(); if (!await net.claim() && !(await net.dispatch({ type: 'join', char: charFor(c) }) && await net.claim())) toast('暫時未能接手，請再試一次。'); else lastPid = -1; render(); }), aside: () => { quit().catch(() => {}); },
-  reload: () => location.reload(), home: () => go('home'), back: () => { settle(); if (view === 'edit' && (dsNew || snap(draft) !== U.was)) modal('<h2>還未儲存</h2><p style="margin-top:12px">現在離開，剛才的改動便會消失。</p><div class="row"><button class="go" data-a="savechar">儲存角色</button><button data-a="backyes">不儲存，離開</button><button class="q" data-a="close">繼續捏</button></div>'); else act.backyes(); }, backyes: () => { modal(''); want = null; go(meta.chars.length ? 'chars' : 'home'); }, chars: () => { want = null; if (!meta.chars.length) edit(newChar()); else go('chars'); }, book: () => go('book'),
-  new: () => edit(newChar()), edit: v => edit({ ...meta.chars.find(c => c.id === v), img: imgs[v] || '' }), use: v => { meta.cur = v; saveMeta(); render(); },
+  reload: () => location.reload(), home: () => go('home'), back: () => { settle(); if (view === 'edit' && (dsNew || snap(draft) !== U.was)) modal('<h2>還未儲存</h2><p style="margin-top:12px">現在離開，剛才的改動便會消失。</p><div class="row"><button class="go" data-a="savechar">儲存角色</button><button data-a="backyes">不儲存，離開</button><button class="q" data-a="close">繼續捏</button></div>'); else act.backyes(); }, backyes: () => { modal(''); want = null; go(meta.chars.length ? 'chars' : 'home'); }, chars: () => { want = null; if (!meta.chars.length && !CAST.length) edit(newChar()); else go('chars'); }, book: () => go('book'),
+  new: () => edit(newChar()), edit: v => edit({ ...meta.chars.find(c => c.id === v), img: imgs[v] || '' }), hop: v => { const e = $(`#r-${v}`); e.scrollIntoView(); e.querySelector('h2').focus({ preventScroll: true }); }, use: v => { meta.cur = v; saveMeta(); render(); },
   del: v => { const c = meta.chars.find(x => x.id === v); modal(`<h2>刪除${esc(c.name)}？</h2><p style="margin-top:12px">刪除後無法復原。</p><div class="row"><button class="go" data-a="delyes" data-v="${esc(v)}">刪除</button><button data-a="close">取消</button></div>`); },
   delyes: v => { meta.chars = meta.chars.filter(c => c.id !== v); meta.gone.push(v); setImg(v, ''); S.setStand(v, null); if (meta.cur === v) meta.cur = null; saveMeta(); modal(''); render(); }, close: () => modal(''),
   skill: v => { draft.skill = v; chose('skill'); keep(); }, how: () => modal(HOW), shards: () => modal(SHARDS), tab: v => { tab = v; keep(); }, news: () => { news = !news; keep(); if (news) $('#news').scrollIntoView({ block: 'nearest' }); },

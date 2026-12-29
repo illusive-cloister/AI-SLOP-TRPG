@@ -40,7 +40,7 @@ const newer = (a, b) => { const o = { ...b }; for (const [k, v] of Object.entrie
 export function join(meta, b) {
   b = tidy(b); const gone = union(meta.gone, b.gone).slice(-200), m = new Map();
   for (const c of [...b.chars, ...meta.chars]) { const o = m.get(c.id); if (!gone.includes(c.id) && (!o || (c.t || 0) > (o.t || 0))) m.set(c.id, c); }
-  return { ...b, ...meta, edits: newer(meta.edits, b.edits), chars: [...m.values()], cur: m.has(meta.cur) ? meta.cur : m.has(b.cur) ? b.cur : null, notes: union(meta.notes, b.notes), ends: union(meta.ends, b.ends), runs: Math.max(meta.runs, b.runs), wins: Math.max(meta.wins, b.wins), hg: Math.max(meta.hg, b.hg), best: Math.max(meta.best, b.best), items: union(meta.items, b.items), keeps: union(meta.keeps, b.keeps), opened: union(meta.opened, b.opened).slice(-40), ops: meta.ops.length ? meta.ops : b.ops, gone, last: meta.last || b.last };
+  return { ...b, ...meta, edits: newer(meta.edits, b.edits), chars: [...m.values()], cur: m.has(meta.cur) || /^cast-/.test(meta.cur) ? meta.cur : m.has(b.cur) || /^cast-/.test(b.cur) ? b.cur : null, notes: union(meta.notes, b.notes), ends: union(meta.ends, b.ends), runs: Math.max(meta.runs, b.runs), wins: Math.max(meta.wins, b.wins), hg: Math.max(meta.hg, b.hg), best: Math.max(meta.best, b.best), items: union(meta.items, b.items), keeps: union(meta.keeps, b.keeps), opened: union(meta.opened, b.opened).slice(-40), ops: meta.ops.length ? meta.ops : b.ops, gone, last: meta.last || b.last };
 }
 export function merge(b) { if (!b) return; meta = join(meta, b); write(); }
 // 記下這次冒險改過的字
