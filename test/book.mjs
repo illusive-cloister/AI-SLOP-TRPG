@@ -11,7 +11,7 @@ ok('每一類文字最少十句，沒有重複', [...Object.values(T.CHAPTER), .
 const recs = []; for (const e of Object.keys(W.EDITS)) for (const w of Object.keys(W.EDITS[e].to)) recs.push({ k: 'w', e, w }); for (const s of Object.keys(H.ERRANDS)) recs.push({ k: 'e', s }, { k: 'd', s }, { k: 's', s }); for (const y of Object.keys(Q.REASONS)) recs.push({ k: 'c', y, i: 0, s: 'hood' }, { k: 'c', y, i: 1, s: 'hood' }); recs.push({ k: 'o', e: 'hood1', t: '試一試' }, { k: 'g', e: 'hood1', t: '試一試' });
 const odd = new Set(); let skip = 0; for (const x of recs) for (let i = 0; i < 10; i++) { const q = B.fitRec({ ...x, n: i }); if (!q) { skip++; continue; } for (const t of [B.recTitle(q), B.recText(q, '阿爾法')]) if (ODD.test(t) || !t) odd.add(t); } ok('全部經歷都寫得出文字', !odd.size); if (odd.size) console.log([...odd].slice(0, 5)); if (skip) console.log('  略過', skip);
 ok('沒有誤用主線的詞', !/封面|未完|版本|從前|slop|我不記得|來處/i.test(JSON.stringify(T.CHAPTER) + JSON.stringify([G.NOTICE, G.USE, G.TOLD_BACK, G.KEEP_USE, G.GEAR]) + JSON.stringify(T.HG_READ) + JSON.stringify(Object.values(B.KITS).map(k => [k.n, k.d, k.x, k.how]))));
-ok('不認識的經歷不要', [null, 5, { k: 'z' }, { k: 'w', e: 'hood1', w: '甲' }, { k: 'w', e: '__proto__', w: 'x' }, { k: 'c', y: 'seek', i: 2, s: 'hood' }, { k: 's', s: 'constructor' }].every(x => B.fitRec(x) === null));
+ok('不認識的經歷不要', [null, 5, { k: 'z' }, { k: 'w', e: 'hood1', w: '甲' }, { k: 'w', e: '__proto__', w: 'x' }, { k: 'c', y: 'seek', i: 5, s: 'hood' }, { k: 's', s: 'constructor' }].every(x => B.fitRec(x) === null));
 
 /* 一局：隨機玩到結束 */
 const play = (s, ids, o = {}) => { let now = s.now || 5, g = 0; const A = a => { const t = E.reduce(s, { ...a, now: ++now }); if (t) s = J(t); return !!t; };

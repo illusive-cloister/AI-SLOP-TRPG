@@ -249,7 +249,7 @@ header.top{border-bottom-width:4px}
 .lid{position:absolute;inset:0;transform-style:preserve-3d;transform-origin:0 50%;animation:lid 1s var(--a,1s) cubic-bezier(.5,0,.2,1) both}.front,.inner{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:4px solid var(--ink);background:var(--red)}.inner{transform:rotateY(180deg);background:conic-gradient(from 135deg at 50% 0,color-mix(in srgb,var(--red) 20%,var(--soft)) 90deg,#0000 0) 0 0/44px 22px var(--soft)}.front{display:grid;grid-template-rows:minmax(0,1fr) auto}.front svg{width:100%;height:100%;display:block}.ti{border-top:4px solid var(--ink);padding:14px;color:#fff;text-align:center;display:grid;gap:2px}.ti b{font-size:clamp(26px,8vw,36px);line-height:1.3}
 .skip{display:flex;gap:14px;align-items:center}
 @media(min-width:821px){.bk{--to:50%}.skip{transform:translateX(0)}}@keyframes cv-in{from{opacity:0}}@keyframes bk-to{from{transform:none}to{transform:translateX(var(--to,4%))}}@keyframes lid{from{transform:none}to{transform:rotateY(-168deg)}}@keyframes mu-w{from{max-width:0}to{max-width:9em}}@keyframes mu-c{from{opacity:0;transform:translateY(.5em) rotate(-4deg)}to{opacity:1;transform:none}}@keyframes co-in{from{opacity:0;letter-spacing:.6em}to{opacity:1;letter-spacing:0}}
-.stage.flow>:not(.opts,.row,.meta,.edit,button,.tells){animation:flow .38s var(--at,0ms) cubic-bezier(.2,.7,.3,1) both}@keyframes flow{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:none}}
+.stage.flow>:not(.ownq,.opts,.row,.meta,.edit,button,.tells){animation:flow .38s var(--at,0ms) cubic-bezier(.2,.7,.3,1) both}@keyframes flow{from{opacity:0;transform:translateX(-12px)}to{opacity:1;transform:none}}
 .mems summary>span{display:block}.mems summary .got1{flex:1 1 100%}.mems summary .got1 b{margin-inline-end:8px}
 .mem1>.bio{flex:1 0 100%;margin:0}
 .fig.blank.c1,.fig.blank.c2{color:#fff}.rdy .chat{height:auto;max-height:200px}
@@ -283,3 +283,7 @@ header.top{border-bottom-width:4px}
 .rcn>div:last-child{flex:1;min-width:0}.rc1{border:2px solid var(--ink);padding:8px 12px;margin-top:8px}.rc1 b,.rc1>small{display:block}.rc1 .row{margin-top:8px}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;background:var(--ink);border:2px solid var(--ink);margin:14px 0}.two>div{background:var(--bg);padding:10px 12px}.two small,.two b{display:block}.two p{margin:8px 0 0}
 .pack h4,.write h4{margin:14px 0 6px;font-size:15px}.kgrp{border:2px solid var(--ink);padding:4px 12px;margin-bottom:6px}.kgrp summary{cursor:pointer;min-height:44px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+/* 個人任務 */
+.ownq{border-top:3px solid var(--ink);margin-top:20px}.ownq h3{margin-top:14px}.ownq .opts button>*{grid-column:1/-1}.ownq .opts small{line-height:1.6}
+.wl{border:4px solid var(--ink);border-top:0;margin:-14px 0 14px;padding:12px}.wl .gap:first-child{margin-top:0}
+.cells.one{grid-template-columns:minmax(0,1fr)!important}.cells.one button{grid-column:auto!important}

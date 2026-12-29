@@ -8,6 +8,7 @@
 
 - `src/content.js`：所有文字、事件、異變、敵人、裝備。加內容只需改這裡。
 - `src/tales.js`：角色的世界、走進故事的原因與個人任務的文字。`node test/tales.mjs` 會驗證任務必定出現、斷線不會卡住。
+- `src/quest.js`：走進去的原因在五稿之內的個人任務，整理 `quest-seek.js`、`quest-a.js`、`quest-b.js` 的文字；規則在 `src/task.js`，狀態存在 `p.q`。新增一種原因：在其中一個文字檔加一段，再在 `quest.js` 的 `LEAN`、`OWN`、`RECALL` 各加一行。新結局的編號接在原有兩個後面，不可改次序，因為會存進收藏。`node test/v47.mjs` 檢查文字、流程、斷線、舊存檔和畫面（先建置單人版）。
 - `test/party.mjs`：驗證單人必定有迴觀、多人時她不佔名額。
 - `src/scrub.js`：清理從網絡收到的房間資料。
 - `test/store.mjs`、`test/rooms.mjs`（要先啟動模擬器）：壞資料、兩個分頁、新舊版本同房與惡意內容。

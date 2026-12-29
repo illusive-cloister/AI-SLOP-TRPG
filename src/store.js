@@ -6,7 +6,7 @@ import { fitPlot, maxPlot } from './plot.js';
 import { fitMt, joinMt } from './multi.js';
 import { fitRe, joinRe } from './replay.js';
 import { fitCoda } from './acts.js';
-import { clean, fitTale, WORLDS, REASONS } from './tales.js';
+import { clean, fitTale, WORLDS, REASONS } from './tales.js'; import { QUEST } from './quest.js';
 import { fitTl, joinTl, oldTl } from './annals.js';
 import { fitFt, joinFt, fitFl } from './feats.js';
 import { fitBooks, fitTodo, fitPacks, oldPages, joinBooks, fitPast, fitBack, fitTake, fitTook, convert, firstTime } from './book.js';
@@ -25,7 +25,9 @@ export function fixChar(c) {
     now[k] = knows(v) ? v : base;
     if (k in later) { if (now[k] !== base) delete later[k]; else if (knows(later[k])) { now[k] = later[k]; delete later[k]; } }
   }
-  const o = { ...c, name: typeof c.name === 'string' && c.name ? c.name : '無名氏', bio: clean(c.bio, BIO_MAX), facts: fitFacts(c.facts), look: { ...Object.fromEntries(Object.entries(obj(c.look)).filter(([k]) => !LOOK_KEYS.includes(k) && k !== 'len' && k !== 'style')), ...fitLook(c.look) }, stats: validStats(c.stats) ? c.stats : fitStats(obj(c.stats)), trait: now.trait, persona: now.persona, skill: now.skill, lines: fitLines(c.lines), tale: { ...old, ...fitTale({ ...old, w: now.w, y: now.y }) } };
+  // 原因的選填題：選項跟着原因走，所以要等原因確定才查得到
+  const has = a => a === 'own' || a === 'none' || own(QUEST[now.y].q.o, a); let a = typeof old.a === 'string' ? old.a : ''; if (a && !has(a)) later.a = a; else if (a) delete later.a; else if (later.a && !later.y && has(later.a)) { a = later.a; delete later.a; }
+  const o = { ...c, name: typeof c.name === 'string' && c.name ? c.name : '無名氏', bio: clean(c.bio, BIO_MAX), facts: fitFacts(c.facts), look: { ...Object.fromEntries(Object.entries(obj(c.look)).filter(([k]) => !LOOK_KEYS.includes(k) && k !== 'len' && k !== 'style')), ...fitLook(c.look) }, stats: validStats(c.stats) ? c.stats : fitStats(obj(c.stats)), trait: now.trait, persona: now.persona, skill: now.skill, lines: fitLines(c.lines), tale: { ...old, ...fitTale({ ...old, w: now.w, y: now.y, a }) } };
   if (Object.keys(later).length) o.later = later; else delete o.later;
   return o;
 }

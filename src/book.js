@@ -31,7 +31,7 @@ export function fitRec(r) {
   switch (r.k) {
     case 'w': if (r.w === BLANK) { const x = fitBlank(r.x); return has(EDITS, r.e) && x && storyOf(r.e) ? { ...base, e: r.e, w: BLANK, x } : null; } return has(EDITS, r.e) && has(EDITS[r.e].to, r.w) && storyOf(r.e) ? { ...base, e: r.e, w: r.w } : null;
     case 'o': case 'g': { const t = clean(r.t, 40); return storyOf(r.e) && t ? { ...base, e: r.e, t } : null; }
-    case 'c': return has(REASONS, r.y) && (r.i === 0 || r.i === 1) && has(STORIES, r.s) ? { ...base, y: r.y, i: r.i, s: r.s } : null;
+    case 'c': return has(REASONS, r.y) && REASONS[r.y].end.o[r.i] && has(STORIES, r.s) ? { ...base, y: r.y, i: r.i, s: r.s } : null;
     case 'e': return has(ERRANDS, r.s) && has(STORIES, r.s) ? { ...base, s: r.s } : null;
     case 'd': case 's': return has(STORIES, r.s) ? { ...base, s: r.s } : null;
     default: return null;
@@ -81,7 +81,7 @@ export const KITS = {
   word: { n: '挑好的字', d: '出發時的兩個字，其中一個由你自己選。', how: '改過六個不同的事件。', x: '它在紙包裡睡得很安穩，知道自己會被用上。', one: true, open: m => Object.keys(m.edits || {}).length >= 6, of: () => WORDS, name: w => `「${w}」` }
 };
 // 紀念品：每一件都有一點用處。shard 開局有一塊碎片、self 和 hp 第一次跌到一半時恢復、word 自己選一個字。solo、multi：只可在那一種冒險帶
-const KEEP = new Map([...KEEPS.map(k => [k.id, { ...k, kind: k.id.endsWith('1') ? 'hp' : 'self' }]), ...ERRAND_KEEPS.map(k => [k.id, { ...k, kind: 'shard', to: (Object.entries(ERRANDS).find(([e]) => k.id.startsWith(errandId(e)) && /^([0-9]|own)$/.test(k.id.slice(errandId(e).length))) || [])[1]?.to }]), ...MT_KEEPS.map(k => [k.id, { ...k, kind: 'word', multi: 1 }]), ['p:end', { id: 'p:end', n: P.DUEL.end.k, d: P.DUEL.end.d, kind: 'word', solo: 1 }], [REP_KEEP, { id: REP_KEEP, n: P.REPORT.k, d: P.REPORT.d, kind: 'word', solo: 1 }]]);
+const KEEP = new Map([...KEEPS.map(k => [k.id, { ...k, kind: /[13]$/.test(k.id) ? 'hp' : 'self' }]), ...ERRAND_KEEPS.map(k => [k.id, { ...k, kind: 'shard', to: (Object.entries(ERRANDS).find(([e]) => k.id.startsWith(errandId(e)) && /^([0-9]|own)$/.test(k.id.slice(errandId(e).length))) || [])[1]?.to }]), ...MT_KEEPS.map(k => [k.id, { ...k, kind: 'word', multi: 1 }]), ['p:end', { id: 'p:end', n: P.DUEL.end.k, d: P.DUEL.end.d, kind: 'word', solo: 1 }], [REP_KEEP, { id: REP_KEEP, n: P.REPORT.k, d: P.REPORT.d, kind: 'word', solo: 1 }]]);
 export const keepOf = id => KEEP.get(id) || null;
 export const keepText = k => UI.keep[k.kind].replace('{碎片}', () => (k.to ? MOTIFS[k.to].n : ''));
 export const keepOk = (id, solo) => { const k = keepOf(id); return !!k && !(solo ? k.multi : k.solo); };

@@ -2,6 +2,7 @@ import { MORE_CLUES, MORE_REASONS, MORE_EDITS } from './reasons.js';
 import { EDITS } from './words.js';
 import { WAYS } from './ways.js';
 import { MORE_WORLDS } from './worlds.js';
+import { QUEST, LEAN, RECALL, OWN, OWN_MAX } from './quest.js';
 // 角色的世界、入頁的原因與個人任務的文字。只在這裡改字。
 // 代入詞：{名字}、{那個人}、{那件東西}、{小事}、{錯的小事}。玩家填的字一律經 fill() 一次過代入，不會再被當成代入詞。
 export const WORLDS = {
@@ -53,12 +54,13 @@ export const REASONS = {
 for (const [y, a] of Object.entries(MORE_CLUES)) REASONS[y].clue.push(...a); // 只可接在後面，編號會存進冒險
 for (const [y, e] of Object.entries(MORE_EDITS)) REASONS[y].t.edit = e;
 Object.assign(REASONS, MORE_REASONS);
+for (const [y, q] of Object.entries(QUEST)) REASONS[y].end.o.push(...Object.values(q.ends)); // 新結局接在原有兩個後面，編號 2 至 4
 // 誘惑的改字和專屬做法，與事件共用同一套規則。設為不可列舉，所以不會當作事件計算，也不會存進收藏留到下一局
 export const temptId = y => 't:' + y;
 const hide = (o, k, value) => Object.defineProperty(o, k, { value, enumerable: false });
 for (const [y, { t }] of Object.entries(REASONS)) { if (t.edit) hide(EDITS, temptId(y), t.edit); if (t.way) hide(WAYS, temptId(y), [t.way]); }
 export const HAS_O = ['seek', 'want']; // 這兩種原因可以填「要找誰」或「要找甚麼東西」
-export const KEEPS = Object.entries(REASONS).flatMap(([y, r]) => r.end.o.map((o, i) => ({ id: y + i, n: o.k, d: o.d, how: `走進去的原因是「${r.n}」的角色，走完第五稿便有機會得到。` })));
+export const KEEPS = Object.entries(REASONS).flatMap(([y, r]) => r.end.o.map((o, i) => ({ id: y + i, n: o.k, d: o.d, how: `走進去的原因是「${r.n}」的角色，走完第五稿${i < 2 ? '' : i < 4 ? '，而且做到了答應自己的一件事，' : '，看一路上怎樣選，'}便有機會得到。` })));
 // 重要的人或東西。who 人（或動物）、thing 東西、any 未說明類別的舊角色；a 開場、b 誘惑、c 抉擇之後。只給本人看
 const DEAR = {
   who: {
@@ -79,8 +81,9 @@ const SAME = '一切都和你記得的一樣。太一樣了。';
 
 export const SMALL_MAX = 40;
 export const clean = (x, n) => [...String(x == null ? '' : x).replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, ' ').trim()].slice(0, n).join('');
-// 角色的來歷。w 世界、x 自訂裂口、s 要不要小事、m 自己寫的小事（空白即跟隨世界）、y 原因、o 尋找的人或東西、i 重要的人或東西、k 它是人（who）、東西（thing）還是沒有說明（空白）、n 自己寫的世界名稱、h 那邊常見的東西（只在 w 是 own 時使用）。舊角色沒有這些，當作自訂世界、誤入
-export function fitTale(t) { t = t && typeof t === 'object' ? t : {}; return { w: Object.hasOwn(WORLDS, t.w) ? t.w : 'own', x: clean(t.x, 60), s: t.s !== false, y: Object.hasOwn(REASONS, t.y) ? t.y : 'stray', o: clean(t.o, 8), i: clean(t.i, 20), m: clean(t.m, SMALL_MAX), k: t.k === 'who' || t.k === 'thing' ? t.k : '', n: clean(t.n, 10), h: clean(t.h, 10) }; }
+// 角色的來歷。w 世界、x 自訂裂口、s 要不要小事、m 自己寫的小事（空白即跟隨世界）、y 原因、o 尋找的人或東西、i 重要的人或東西、k 它是人（who）、東西（thing）還是沒有說明（空白）、n 自己寫的世界名稱、h 那邊常見的東西（只在 w 是 own 時使用）、a 原因的選填題選了甚麼（own 是自己寫，空白是不說明）、at 自己寫的答案。舊角色沒有這些，當作自訂世界、誤入
+export function fitTale(t) { t = t && typeof t === 'object' ? t : {}; return { w: Object.hasOwn(WORLDS, t.w) ? t.w : 'own', x: clean(t.x, 60), s: t.s !== false, y: Object.hasOwn(REASONS, t.y) ? t.y : 'stray', o: clean(t.o, 8), i: clean(t.i, 20), m: clean(t.m, SMALL_MAX), k: t.k === 'who' || t.k === 'thing' ? t.k : '', n: clean(t.n, 10), h: clean(t.h, 10), ...answer(t) }; }
+const answer = t => { const y = Object.hasOwn(REASONS, t.y) ? t.y : 'stray', a = t.a === 'own' || (t.a !== 'none' && Object.hasOwn(QUEST[y].q.o, t.a)) ? t.a : ''; return { a, at: a === 'own' ? clean(String(t.at ?? '').replace(/[{}「」『』]/g, ''), OWN_MAX) : '' }; };
 // 角色本人的描述不夠兩件時，用來歷補上
 export const factsOf = p => { const t = taleOf(p), a = []; if (t.w !== 'own') a.push(`來自${WORLDS[t.w].n}的世界`); else if (t.n) a.push(`來自${t.n}`); if (t.s && (t.m || t.w !== 'own')) a.push(`記得出門前的事：${(t.m ? own(t) : WORLDS[t.w].s).replace(/。$/, '').replace(/你/g, '自己')}`); return a; };
 export const taleOf = p => p.tale || fitTale();
@@ -88,7 +91,10 @@ const fill = (t, m) => t.replace(/\{([^{}]+)\}/g, (a, k) => (k in m ? m[k] : a))
 const uniq = a => [...new Set(a)];
 // 自己寫的小事：裡面的引號改成『』，結尾沒有標點便補上句號
 const own = t => { const m = t.m.replace(/「/g, '『').replace(/」/g, '』'); return m && !/[。！？!?…～~』）)]$/.test(m) ? m + '。' : m; };
-const mapOf = p => { const t = taleOf(p); return { 名字: p.name, 那個人: t.o || '那個人', 那件東西: t.o || '那件東西', 重要: t.i, 小事: !t.s ? '' : t.m ? `你又想起出門前的那件事：${own(t)}` : WORLDS[t.w].s }; };
+// 選填題的空位。沒有選、自己寫卻留空，都用「不說明」
+export const slotsOf = t => { const Q = QUEST[t.y].q.o, z = t.a === 'own' ? t.at.replace(/[。，、；！？!?.,\s]+$/, '') : ''; const { n, ...a } = Q[t.a] || Q.none; return { ...a, ...(z ? OWN[t.y].f(z) : {}) }; };
+const nest = x => { let d = 0; return x.replace(/[「」]/g, c => (c === '「' ? (d++ ? '『' : c) : --d > 0 ? '』' : c)); }; // 引號之內的引號
+const mapOf = p => { const t = taleOf(p); return { 名字: p.name, 那個人: t.o || '那個人', 那件東西: t.o || '那件東西', 重要: t.i, 人: t.y === 'duty' && t.a && (t.a !== 'own' || t.at) ? slotsOf(t).人 : '上司', 字: (p.q && p.q.gw) || '', 小事: !t.s ? '' : t.m ? `你又想起出門前的那件事：${own(t)}` : WORLDS[t.w].s }; };
 // 這個人從哪裡來：自己寫的小事；沒有寫便用世界的一句；選了不要，便用走進來的那一段
 export const homeOf = p => { const t = taleOf(p), w = WORLDS[t.w]; return !t.s ? (t.w === 'own' && t.x) || w.x : t.m ? own(t) : w.s; };
 // 各組句子都有十句，由入頁一句的編號推算，所以同樣會避開最近幾次冒險用過的
@@ -98,8 +104,16 @@ const dear = (p, k, d) => { const t = taleOf(p); return t.i ? fill(nth(p, DEAR[t
 // 以下是只給本人看的文字
 export function openText(p, i) { const t = taleOf(p), w = WORLDS[t.w], r = REASONS[t.y]; return [(t.w === 'own' && t.x) || w.x, (!t.s ? '' : t.m ? `你記得出門前的最後一件事：${own(t)}` : w.s) + dear(p, 'a', 0), fill(r.open, mapOf(p)), ENTER[i] || ENTER[0]].filter(Boolean).join('\n\n'); }
 export const clueText = (p, i) => fill(REASONS[taleOf(p).y].clue[i], mapOf(p));
+// 個人任務的句子：先填選填題的空位，再填名字等
+const own2 = (p, x) => nest(fill(fill(x, slotsOf(taleOf(p))), mapOf(p))), questOf = p => QUEST[taleOf(p).y];
+export const taskText = (p, g) => { const t = questOf(p).tasks[g]; return { n: t.n, x: own2(p, t.x) }; };
+export const askText = p => { const t = taleOf(p); return own2(p, (t.a && (t.a !== 'own' || t.at) ? RECALL[t.y] + '\n\n' : '') + questOf(p).ask); };
+export const partText = (p, m) => { const z = m.k === 1 ? questOf(p).first[m.v] : questOf(p).second[m.d][m.v]; return { x: own2(p, z.x), o: z.o.map(o => ({ t: own2(p, o.t), ok: own2(p, o.ok) })) }; };
+// 進度的一句。s 步驟、m 還未找到、d 找到了
+export const stepText = (p, c) => { const t = questOf(p).tasks[p.q.g], i = +c[1]; return own2(p, c === 'd' ? t.done : c[0] === 'm' ? t.miss[i] : t.step[i]); };
+export const leadText = (p, lean) => own2(p, questOf(p).lead[lean > 0 ? 0 : 1][p.q.gd ? 0 : 1]);
 export const temptLine = p => { const t = taleOf(p); return HAS_O.includes(t.y) && t.i === t.o ? '' : dear(p, 'b', 3); };
-export function endText(p, i) { const d = dear(p, 'c', 7); return fill(REASONS[taleOf(p).y].end.o[i].x, mapOf(p)) + (d ? '\n\n' + d : ''); }
+export function endText(p, i) { const d = dear(p, 'c', 7); const x = REASONS[taleOf(p).y].end.o[i].x; return (i > 1 ? own2(p, x) : fill(x, mapOf(p))) + (d ? '\n\n' + d : ''); }
 // 全隊看見的誘惑。原因相同的人共用一段
 // 個人故事改字之後的句子，同樣要代入名字和要找的人或東西
 export const temptFill = (ps, x) => fill(x, { 名字: ps.map(p => p.name).join('、'), 那個人: uniq(ps.map(p => taleOf(p).o || '那個人')).join('，又是'), 那件東西: uniq(ps.map(p => taleOf(p).o || '那件東西')).join('和') });
@@ -109,5 +123,5 @@ export function temptNode(y, ps, solo) {
   // 自己寫的小事各自成段，每人用不同的一句
   const echo = page ? [] : mine.map(p => { let i = ((p.q && p.q.o || 0) + 5) % ECHO.length; while (used.includes(i)) i = (i + 1) % ECHO.length; used.push(i); return fill(ECHO[i], { 名字: p.name, 小事: own(taleOf(p)) }); });
   const m = { 名字: ps.map(p => p.name).join('、'), 那個人: uniq(ps.map(p => taleOf(p).o || '那個人')).join('，又是'), 那件東西: uniq(ps.map(p => taleOf(p).o || '那件東西')).join('和'), 錯的小事: wrong.join('') || (echo.length ? '' : SAME) }, f = x => fill(x, m);
-  return { type: 'tempt', id: temptId(y), ...(t.edit ? { edit: t.edit.at } : {}), y, t: ps.map(p => p.id), n: t.n, x: [f(!wrong.length && t.off ? t.off : t.x), ...echo].join('\n\n'), o: t.o.map(({ solo: alt, ...o }) => ({ ...o, t: solo && alt ? alt : o.t, ok: f(o.ok), ...(o.no ? { no: f(o.no) } : {}) })) };
+  return { type: 'tempt', id: temptId(y), ...(t.edit ? { edit: t.edit.at } : {}), y, t: ps.map(p => p.id), n: t.n, x: [f(!wrong.length && t.off ? t.off : t.x), ...echo].join('\n\n'), o: t.o.map(({ solo: alt, ...o }, i) => ({ ...o, l: LEAN[y][i], t: solo && alt ? alt : o.t, ok: f(o.ok), ...(o.no ? { no: f(o.no) } : {}) })) };
 }
