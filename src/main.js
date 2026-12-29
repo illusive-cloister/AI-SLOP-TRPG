@@ -156,7 +156,7 @@ function waiting(map, list) { const w = list.filter(p => map[p.id] === undefined
 // 圖示、名稱和聲音全部來自 shards.js 的資料表，新增種類不用改這裡
 const shIcon = m => `<svg class="shi" viewBox="0 0 24 24" aria-hidden="true"><path d="${H.MOTIFS[m].i}"/></svg>`;
 const shardBar = () => { const a = E.shardsOf(st), e = st.errand && H.errandOf(st.errand); return `<span class="shards">碎片 ${a.map(m => `<b>${shIcon(m)}${H.MOTIFS[m].n}</b>`).join('')}${'<i></i>'.repeat(Math.max(0, H.SHARD_MAX - a.length))} ${a.length}/${H.SHARD_MAX}</span>${e ? `<span>帶着${e.it}，要去有${H.MOTIFS[e.to].n}的地方</span>` : ''}${doingBar()}`; };
-const doingBar = () => { const i = net.solo ? E.doing(st) : -1; if (i < 0 || st.endless) return ''; const k = CH[i].task, n = k.step.length; return `<span>約好的事「${k.n}」${n ? ` ${st.plot.r.t || 0}/${n}` : ''}</span>`; };
+const doingBar = () => { const i = net.solo ? E.doing(st) : -1; if (i < 0 || st.endless) return ''; const k = CH[i].task, n = k.step.length; return `<span>約好的事「${k.n}」${n ? ` ${Math.min(st.plot.r.t || 0, n - 1)}/${n}` : ''}</span>`; };
 const fullNote = () => `<div class="note full"><b>${E.shardsOf(st).map(shIcon).join('')}兩塊碎片都在手上了</b><p>${st.layer % E.LAYERS ? '下一個分岔口會多出一條路，可以走進另一個故事。走不走由你們決定，不會自動跳過去。' : ''}</p></div>`;
 const shHelp = '<button class="q sm" data-a="shards">碎片有甚麼用？</button>';
 const SHARDS = `<h2>碎片有甚麼用？</h2><ul class="fx"><li>有些做法不屬於眼前的故事，旁邊有一個小圖示。選了它，必定得到一塊碎片，不用擲骰。</li><li>碎片由全隊共用，最多拿 ${H.SHARD_MAX} 塊。集齊之後，下一個分岔口會多一條路：把碎片拼在一起，走進另一個故事。<b>不會自動跳過去</b>，不想走便照常選其他路。</li><li>兩塊碎片來自同一種地方，便必定去到那種地方。來自不同地方，便各有一半機會。替人帶着東西時，必定去到要去的地方。</li><li>走過去之後算是下一稿。這一稿餘下的路和走完時的學習都沒有了，不過縫裡會掉出異物。</li><li>多人時，要過半數在線的人同意才會走過去。</li><li>最後一稿不能走。用剩的碎片，每塊會在首領之前令全隊恢復 1 點生命和自我。</li></ul><button data-a="close">明白</button>`;
