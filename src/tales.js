@@ -2,7 +2,7 @@ import { MORE_CLUES, MORE_REASONS, MORE_EDITS } from './reasons.js';
 import { EDITS } from './words.js';
 import { WAYS } from './ways.js';
 import { MORE_WORLDS } from './worlds.js';
-import { QUEST, LEAN, RECALL, OWN, OWN_MAX } from './quest.js';
+import { QUEST, LEAN, RECALL, OWN, OWN_MAX } from './quest.js'; import { ECHOES } from './echo.js'; import { WORDS } from './accents.js';
 // 角色的世界、入頁的原因與個人任務的文字。只在這裡改字。
 // 代入詞：{名字}、{那個人}、{那件東西}、{小事}、{錯的小事}。玩家填的字一律經 fill() 一次過代入，不會再被當成代入詞。
 export const WORLDS = {
@@ -105,15 +105,20 @@ const dear = (p, k, d) => { const t = taleOf(p); return t.i ? fill(nth(p, DEAR[t
 export function openText(p, i) { const t = taleOf(p), w = WORLDS[t.w], r = REASONS[t.y]; return [(t.w === 'own' && t.x) || w.x, (!t.s ? '' : t.m ? `你記得出門前的最後一件事：${own(t)}` : w.s) + dear(p, 'a', 0), fill(r.open, mapOf(p)), ENTER[i] || ENTER[0]].filter(Boolean).join('\n\n'); }
 export const clueText = (p, i) => fill(REASONS[taleOf(p).y].clue[i], mapOf(p));
 // 個人任務的句子：先填選填題的空位，再填名字等
-const own2 = (p, x) => nest(fill(fill(x, slotsOf(taleOf(p))), mapOf(p))), questOf = p => QUEST[taleOf(p).y];
+const own2 = (p, x, more) => nest(fill(fill(x, slotsOf(taleOf(p))), { ...mapOf(p), ...more })), questOf = p => QUEST[taleOf(p).y];
+// 角色的世界：物和地輪流用；自己寫的世界只用填了的一欄，兩欄都空便不提。i 是句子的位置
+const worldBit = (p, e, i) => { const t = taleOf(p), m = t.w === 'own' ? { ...(t.h && { 物: [t.h] }), ...(t.n && { 地: [t.n] }) } : WORDS[t.w], k = ['物', '地'].filter(k => m[k]), n = (p.q && p.q.o || 0) + i; if (!k.length) return null; const c = k[n % k.length], a = m[c]; return { x: e.w[c], m: { [c]: a[Math.floor(n / k.length) % a.length] } }; };
+// 要找的正是重要的那一個，便不另外再提，免得說成兩個
+const twin = t => HAS_O.includes(t.y) && t.i === t.o;
+const dearBit = (p, d) => { const t = taleOf(p); return t.i && !twin(t) ? d[t.k || 'any'] : ''; };
 export const taskText = (p, g) => { const t = questOf(p).tasks[g]; return { n: t.n, x: own2(p, t.x) }; };
 export const askText = p => { const t = taleOf(p); return own2(p, (t.a && (t.a !== 'own' || t.at) ? RECALL[t.y] + '\n\n' : '') + questOf(p).ask); };
-export const partText = (p, m) => { const z = m.k === 1 ? questOf(p).first[m.v] : questOf(p).second[m.d][m.v]; return { x: own2(p, z.x), o: z.o.map(o => ({ t: own2(p, o.t), ok: own2(p, o.ok) })) }; };
+export const partText = (p, m) => { const z = m.k === 1 ? questOf(p).first[m.v] : questOf(p).second[m.d][m.v]; const c = ECHOES[taleOf(p).y], e = m.k === 1 ? c.first[m.v] : c.second[m.d][m.v], b = m.k === 1 ? worldBit(p, e, m.v) : { x: dearBit(p, e.d) }; return { x: own2(p, b && b.x ? z.x.replace(e.at, a => a + b.x) : z.x, b && b.m), o: z.o.map(o => ({ t: own2(p, o.t), ok: own2(p, o.ok) })) }; };
 // 進度的一句。s 步驟、m 還未找到、d 找到了
 export const stepText = (p, c) => { const t = questOf(p).tasks[p.q.g], i = +c[1]; return own2(p, c === 'd' ? t.done : c[0] === 'm' ? t.miss[i] : t.step[i]); };
-export const leadText = (p, lean) => own2(p, questOf(p).lead[lean > 0 ? 0 : 1][p.q.gd ? 0 : 1]);
-export const temptLine = p => { const t = taleOf(p); return HAS_O.includes(t.y) && t.i === t.o ? '' : dear(p, 'b', 3); };
-export function endText(p, i) { const d = dear(p, 'c', 7); const x = REASONS[taleOf(p).y].end.o[i].x; return (i > 1 ? own2(p, x) : fill(x, mapOf(p))) + (d ? '\n\n' + d : ''); }
+export const leadText = (p, lean) => { const i = lean > 0 ? 0 : 1, b = worldBit(p, ECHOES[taleOf(p).y].lead[i], 3 + i); return own2(p, questOf(p).lead[i][p.q.gd ? 0 : 1] + (b ? b.x : ''), b && b.m); };
+export const temptLine = p => { const t = taleOf(p); return twin(t) ? '' : dear(p, 'b', 3); };
+export function endText(p, i) { const t = taleOf(p), e = dearBit(p, ECHOES[t.y].ends[i]), d = e ? own2(p, e) : dear(p, 'c', 7); const x = REASONS[t.y].end.o[i].x; return (i > 1 ? own2(p, x) : fill(x, mapOf(p))) + (d ? '\n\n' + d : ''); }
 // 全隊看見的誘惑。原因相同的人共用一段
 // 個人故事改字之後的句子，同樣要代入名字和要找的人或東西
 export const temptFill = (ps, x) => fill(x, { 名字: ps.map(p => p.name).join('、'), 那個人: uniq(ps.map(p => taleOf(p).o || '那個人')).join('，又是'), 那件東西: uniq(ps.map(p => taleOf(p).o || '那件東西')).join('和') });
