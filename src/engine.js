@@ -331,7 +331,8 @@ function openSee(s, now) {
   openVote(s, node, now); return true;
 }
 // 最後一幕：代替第五稿的首領。畫面像戰鬥，全部是對話，不擲骰，不會輸。s.duel：i 第幾回合、me 玩家剩下幾格
-export const finalReady = s => plotOn(s) && !s.plot.d && s.layer === LAYERS && s.plot.e >= CH.length && Array.from({ length: 10 }, (_, i) => i).every(i => knows(s, i));
+const FINAL_G = 5; // 最快第幾局
+export const finalReady = s => plotOn(s) && !s.plot.d && s.plot.g >= FINAL_G && s.layer === LAYERS && s.plot.e >= CH.length && Array.from({ length: 10 }, (_, i) => i).every(i => knows(s, i));
 const ROUNDS = P.DUEL.r.length;
 function openDuel(s, now) {
   const D = P.DUEL, u = s.duel || (s.duel = { i: 0, me: 3 }), r = D.r[u.i] || (u.i === ROUNDS ? D.last : D.ask); s.cors = [];
@@ -357,7 +358,7 @@ function openFirst(s, now) { const f = P.FIRST; openVote(s, { type: 'first', n: 
 // 做了第 i 件事所要求的動作。齊了便算做完，收尾留到下一個停頓
 export const doing = s => (s.plot && s.plot.o > s.plot.c ? s.plot.c : -1);
 function step(s, i, node) {
-  if (!plotOn(s) || doing(s) !== i) return; const q = s.plot, k = CH[i].task, n = q.r.t++;
+  if (!plotOn(s) || doing(s) !== i) return; const q = s.plot, k = CH[i].task, n = Math.min(q.r.t++, k.step.length - 1); // v0.30 的舊冒險可能已多做了一次，當作還差一次
   bit(s, node, 'step', k.step[n]); node.fx = [...(node.fx || []), `${k.n} ${n + 1}／${k.step.length}`]; if (n + 1 >= k.step.length) { q.c++; q.r.t = 0; }
 }
 // 最後一件事隨時可以做：營火、攤檔、翻頁
