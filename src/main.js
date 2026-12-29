@@ -206,7 +206,7 @@ const bitsView = nd => (nd.bits || []).map(b => {
   if (b.k === 'page') { const p = P.PAGES[b.i], n = x => x.replaceAll('{名字}', me_().name); return `<div class="sheet"><small>路上拾到一張散頁</small><b>${esc(p.n)}</b><p>${esc(n(p.t))}</p></div>${para(n(p.h))}${p.a ? `<p class="marg">${esc(n(p.a))}</p>` : ''}`; }
   if (b.k === 'task') { const k = CH[b.i].task; return `<div class="note"><b>${b.i < CH_N ? '和迴觀約好的事' : '約好的事'}：${esc(k.n)}</b><br>${esc(k.d)}</div>`; }
   return b.k === 'admin' ? `<p class="marg">${esc(b.x)}</p>` : para(b.x);
-}).join('') + (net.solo && E.canTell(st) ? '<div class="row"><button data-a="tell">${esc(CH[E.doing(st)].task.label || `說說出門之前的事`)}</button></div>' : '');
+}).join('') + (net.solo && E.canTell(st) ? '<div class="row"><button data-a="tell">' + esc(CH[E.doing(st)].task.label || '說說出門之前的事') + '</button></div>' : '');
 const goView = nd => (nd.go ? nd.go.split('\n\n').map(x => para(x)).join('') : '');
 const preView = nd => (nd.pre ? `<p style="margin-top:14px" class="dim">${esc(nd.pre)}</p>` : '');
 // 最後一幕：上面是她剩下的格子，下面是自己的格子，中間只有對話
