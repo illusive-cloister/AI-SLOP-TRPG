@@ -1,5 +1,5 @@
 // 七種入頁原因：線索、誘惑、改字、專屬做法和編輯頁的轉換
-import * as E from '../src/engine.js'; import * as Q from '../src/tales.js'; import { EDITS, WORDS, version } from '../src/words.js'; import { WAYS } from '../src/ways.js'; import { setReason } from '../src/editor.js';
+import * as N_ from '../src/tales.js'; import * as E from '../src/engine.js'; import * as Q from '../src/tales.js'; import { EDITS, WORDS, version } from '../src/words.js'; import { WAYS } from '../src/ways.js'; import { setReason } from '../src/editor.js';
 const ok = (n, x) => { console.log(x ? '✓' : '✗', n); if (!x) process.exitCode = 1; }, Y = Object.keys(Q.REASONS), BAD = /undefined|[{}]|。。|「」/;
 let r = 9; const R = m => { r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff; return (r >> 8) % m; };
 ok('七種原因，每種十句線索，互不重複', Y.length === 7 && Y.every(y => new Set(Q.REASONS[y].clue).size === 10)); ok('舊線索的編號不變', Q.REASONS.seek.clue[2].startsWith('有人在前面哼歌') && Q.REASONS.prove.clue[2].startsWith('你在筆記簿') && Q.REASONS.stray.clue.length === 10);
@@ -17,7 +17,7 @@ const run = (s, on) => { let c = 0, last = -1; while (s.phase !== 'end' && c++ <
   for (const p of s.players.filter(p => !p.ai)) { const a = s.phase === 'vote' ? { type: 'vote', i: nd.type === 'cross' ? 0 : R(Math.min(3, nd.o.filter(o => !o.quit && !o.word).length)) } : s.phase === 'combat' ? { type: 'act', act: 'hit' } : s.phase === 'pick' ? { type: 'pick', i: 0 } : { type: 'ready' }; const t = E.reduce(s, { ...a, id: p.id, now: 5 + c }); if (t) s = t; if (s.node !== nd && s.pid !== last) break; } } return s; };
 // 專屬做法與改字，單人真的走一次
 const way = {}, edit = {}; for (const y of Y) for (let g = 0; g < 14; g++) run(start(1, g + 50, () => y), s => { const nd = s.node; if (T4[y]) { const i = nd.o.findIndex(o => o.who === 'p0'); if (i > 0 && nd.see) { const t = E.reduce(s, { type: 'vote', i, id: 'p0', now: 9 }); if (t.node.type === 'result' && t.node.x === nd.o[i].ok && nd.o.length <= 5) way[y] = (way[y] || 0) + 1; if (g % 2) return t; } }
-  const w = Object.keys(EDITS[nd.id].to)[g % 3]; s = structuredClone(s); s.words = [w]; s.ink = 9; const t = E.reduce(s, { type: 'word', w, id: 'p0', now: 9 }); if (t && t.node.edited && t.node.x === EDITS[nd.id].to[w].ok && !t.words.length) (edit[y] = edit[y] || new Set()).add(w); return t; });
+  const w = Object.keys(EDITS[nd.id].to)[g % 3]; s = structuredClone(s); s.words = [w]; s.ink = 9; const t = E.reduce(s, { type: 'word', w, id: 'p0', now: 9 }); if (t && t.node.edited && !/[{}]/.test(t.node.x) && t.node.x === N_.temptFill(t.players.filter(p => nd.t.includes(p.id)), EDITS[nd.id].to[w].ok) && !t.words.length) (edit[y] = edit[y] || new Set()).add(w); return t; });
 ok('四段新誘惑的專屬做法，符合條件的角色每次都看得見', Object.keys(T4).every(y => way[y] >= 12)); ok('七段誘惑，三個字都真的改得成', Y.every(y => edit[y] && edit[y].size === 3)); if (process.exitCode) console.log(way, edit);
 let four = 0; const F = Object.keys(T4); for (let g = 0; g < 30; g++) { const got = []; const s = run(start(4, g + 900, i => F[i]), s => { got.push(s.node.y); }); if (new Set(got).size === 4 && got.length === 4) four++; else if (s.phase !== 'end') console.log('未走完', s.phase); }
 ok(`四人四種原因，每人都遇到自己的一段（${four}/30）`, four >= 29);

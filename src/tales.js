@@ -101,6 +101,8 @@ export const clueText = (p, i) => fill(REASONS[taleOf(p).y].clue[i], mapOf(p));
 export const temptLine = p => { const t = taleOf(p); return HAS_O.includes(t.y) && t.i === t.o ? '' : dear(p, 'b', 3); };
 export function endText(p, i) { const d = dear(p, 'c', 7); return fill(REASONS[taleOf(p).y].end.o[i].x, mapOf(p)) + (d ? '\n\n' + d : ''); }
 // 全隊看見的誘惑。原因相同的人共用一段
+// 個人故事改字之後的句子，同樣要代入名字和要找的人或東西
+export const temptFill = (ps, x) => fill(x, { 名字: ps.map(p => p.name).join('、'), 那個人: uniq(ps.map(p => taleOf(p).o || '那個人')).join('，又是'), 那件東西: uniq(ps.map(p => taleOf(p).o || '那件東西')).join('和') });
 export function temptNode(y, ps, solo) {
   const t = REASONS[y].t, small = ps.filter(p => taleOf(p).s), mine = small.filter(p => taleOf(p).m), used = [], page = y === 'prove';
   const wrong = uniq(small.filter(p => page || !taleOf(p).m).map(p => (taleOf(p).m ? `${own(taleOf(p))}（完）` : WORLDS[taleOf(p).w].w)));
