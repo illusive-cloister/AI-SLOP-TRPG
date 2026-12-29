@@ -3,12 +3,13 @@ import { validStats, fitStats, fitLines, fitEdits, fitFacts, BIO_MAX } from './e
 import { STARTERS, PLAYABLE, PERSONAS } from './content.js';
 import { LOOK_KEYS, fitLook } from './looks.js';
 import { fitPlot, maxPlot } from './plot.js';
+import { fitMt, joinMt } from './multi.js';
 import { fitRe, joinRe } from './replay.js';
 import { fitCoda } from './acts.js';
 import { clean, fitTale, WORLDS, REASONS } from './tales.js';
 import { fitBooks, fitTodo, fitPacks, oldPages, joinBooks } from './book.js';
 const KEY = 'slop.meta';
-const blank = () => ({ chars: [], cur: null, notes: [], ends: [], runs: 0, wins: 0, hg: 0, best: 0, items: [], keeps: [], opened: [], ops: [], edits: {}, gone: [], plot: {}, nx: 0, coda: {}, books: {}, todo: [], kit: {}, old: 0, oldT: 0, oldTo: '', team: 3 });
+const blank = () => ({ chars: [], cur: null, notes: [], ends: [], runs: 0, wins: 0, hg: 0, best: 0, items: [], keeps: [], opened: [], ops: [], edits: {}, gone: [], plot: {}, nx: 0, coda: {}, books: {}, todo: [], kit: {}, old: 0, oldT: 0, oldTo: '', team: 3, mt: {} });
 const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}), own = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
 // 這個版本不認識的選項（由較新版本的頁面存下）：暫時用預設值顯示，原值收在 later，等認識的版本讀到時還原
 const PICKS = { trait: [k => PLAYABLE.includes(k), 'scribe'], persona: [k => own(PERSONAS, k), 'calm'], skill: [k => STARTERS.includes(k), 'read'], w: [k => own(WORLDS, k), 'own'], y: [k => own(REASONS, k), 'stray'] };
@@ -27,7 +28,7 @@ export function fixChar(c) {
   return o;
 }
 // 整理整份資料：格式不對的欄位用預設值，不認識的欄位原樣保留
-function tidy(x) { const o = { ...blank(), ...obj(x) }, first = !Object.hasOwn(obj(x), 'books'); for (const [k, v] of Object.entries(blank())) if (Array.isArray(v) ? !Array.isArray(o[k]) : typeof v === 'number' && !Number.isFinite(o[k])) o[k] = v; o.chars = o.chars.map(fixChar).filter(Boolean); o.edits = { ...obj(o.edits), ...fitEdits(o.edits) }; o.plot = { ...obj(o.plot), ...fitPlot(o.plot), ...(obj(o.plot).re ? { re: fitRe(o.plot.re) } : {}) }; o.coda = { ...obj(o.coda), ...fitCoda(o.coda) };
+function tidy(x) { const o = { ...blank(), ...obj(x) }, first = !Object.hasOwn(obj(x), 'books'); for (const [k, v] of Object.entries(blank())) if (Array.isArray(v) ? !Array.isArray(o[k]) : typeof v === 'number' && !Number.isFinite(o[k])) o[k] = v; o.chars = o.chars.map(fixChar).filter(Boolean); o.edits = { ...obj(o.edits), ...fitEdits(o.edits) }; o.plot = { ...obj(o.plot), ...fitPlot(o.plot), ...(obj(o.plot).re ? { re: fitRe(o.plot.re) } : {}) }; o.coda = { ...obj(o.coda), ...fitCoda(o.coda) }; o.mt = { ...obj(o.mt), ...fitMt(o.mt) };
   // 行記：第一次讀到舊資料時，把以前的冒險折成篇數，等玩家選一位角色收下
   o.books = fitBooks(o.books); o.todo = fitTodo(o.todo); o.kit = fitPacks(o.kit); if (typeof o.oldTo !== 'string') o.oldTo = ''; if (first) { o.old = oldPages(o); o.oldT = o.runs ? Date.now() : 0; } return o; }
 export let meta = blank();
@@ -48,7 +49,7 @@ const mostCoda = (a, b) => { const o = { ...b }; for (const [k, v] of Object.ent
 export function join(meta, b) {
   b = tidy(b); const gone = union(meta.gone, b.gone).slice(-200), m = new Map();
   for (const c of [...b.chars, ...meta.chars]) { const o = m.get(c.id); if (!gone.includes(c.id) && (!o || (c.t || 0) > (o.t || 0))) m.set(c.id, c); }
-  return { ...b, ...meta, edits: newer(meta.edits, b.edits), chars: [...m.values()], cur: m.has(meta.cur) || /^cast-/.test(meta.cur) ? meta.cur : m.has(b.cur) || /^cast-/.test(b.cur) ? b.cur : null, notes: union(meta.notes, b.notes), ends: union(meta.ends, b.ends), runs: Math.max(meta.runs, b.runs), wins: Math.max(meta.wins, b.wins), hg: Math.max(meta.hg, b.hg), best: Math.max(meta.best, b.best), items: union(meta.items, b.items), keeps: union(meta.keeps, b.keeps), opened: union(meta.opened, b.opened).slice(-40), plot: { ...b.plot, ...meta.plot, ...maxPlot(meta.plot, b.plot), ...((meta.plot || {}).re || (b.plot || {}).re ? { re: joinRe((meta.plot || {}).re, (b.plot || {}).re) } : {}) }, coda: mostCoda(meta.coda, b.coda), ops: meta.ops.length ? meta.ops : b.ops, ...joinBooks(meta, b, gone), gone, last: meta.last || b.last };
+  return { ...b, ...meta, edits: newer(meta.edits, b.edits), chars: [...m.values()], cur: m.has(meta.cur) || /^cast-/.test(meta.cur) ? meta.cur : m.has(b.cur) || /^cast-/.test(b.cur) ? b.cur : null, notes: union(meta.notes, b.notes), ends: union(meta.ends, b.ends), runs: Math.max(meta.runs, b.runs), wins: Math.max(meta.wins, b.wins), hg: Math.max(meta.hg, b.hg), best: Math.max(meta.best, b.best), items: union(meta.items, b.items), keeps: union(meta.keeps, b.keeps), opened: union(meta.opened, b.opened).slice(-40), plot: { ...b.plot, ...meta.plot, ...maxPlot(meta.plot, b.plot), ...((meta.plot || {}).re || (b.plot || {}).re ? { re: joinRe((meta.plot || {}).re, (b.plot || {}).re) } : {}) }, mt: { ...b.mt, ...meta.mt, ...joinMt(meta.mt, b.mt) }, coda: mostCoda(meta.coda, b.coda), ops: meta.ops.length ? meta.ops : b.ops, ...joinBooks(meta, b, gone), gone, last: meta.last || b.last };
 }
 export function merge(b) { if (!b) return; meta = join(meta, b); write(); }
 // 記下這次冒險改過的字
