@@ -4,7 +4,7 @@ import { STATS, TRAITS, PERSONAS, STORIES, EVENTS, MUTS, CORS, SLOTS, EQUIP, REL
 import { WORDS, BAG_MAX, EDIT_INK, WORD_COST, EDITS, MOMENT, GOT, PAST, version, halve } from './words.js';
 import { SEE, WAY, GLANCE } from './origins.js';
 import { WAYS } from './ways.js';
-import { LOOKS, fitLook, lookList, linesFor, fillLook } from './looks.js';
+import { LOOKS, fitLook, lookList, lookWords, lookFits, linesFor, fillLook } from './looks.js';
 import { OPEN, RIGHT, WRONG, FALSE } from './slip.js';
 import { MOTIFS, TAGS, BORROW, PASS, TRACE, KNOWN, CARRY, CARRYING, LEAP, SHARD_MAX, SHARD_COST, ERRAND_WAY, storiesOf, isMotif, errandOf, errandId } from './shards.js';
 import { SEEP } from './seep.js';
@@ -14,7 +14,7 @@ import { HG_DOOR, HG_PHASE, HG_DRIP, HG_GONE, HG_BACK, HG_DRIP_TEAM, HG_NAME, HG
 import { REASONS, ENTER, clean, fitTale, taleOf, temptNode, factsOf, homeOf } from './tales.js';
 import { P, CH, chId, fitPlot, maxPlot, MATE, SEE_ID } from './plot.js';
 
-export const VER = 16; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
+export const VER = 17; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
 export const LAYERS = 5, GOAL = 5; // GOAL：走完一稿需要的探索步數
 export const STAT_MIN = 15, STAT_MAX = 60, STAT_SUM = 200, STAT_CAP = 90;
 export const DIFFS = {
@@ -147,14 +147,13 @@ function pastVersion(s, node) {
 const cast = s => s.players.filter(p => !p.ai && !p.away && !p.down);
 const KINDS3 = ['trait', 'look', 'skill'];
 const least = (s, rec, keys) => { const m = Math.min(...keys.map(k => rec[k] || 0)); return pick(s, keys.filter(k => (rec[k] || 0) === m)); };
-const lookWords = p => Object.fromEntries(lookList(p).map(([k, x]) => [k, x]));
 // 這個人符合條件嗎？符合便回傳 { k 哪一類, n 名稱, words 代入的外貌 }
 function fits(p, cond) {
   for (const c of cond.split('|')) {
     const [k, a, b] = c.split(':');
     if (k === 'trait' && p.trait === a) return { k, n: TRAITS[a].n };
     if (k === 'skill' && skillsOf(p).includes(a)) return { k, n: SKILLS[a].n };
-    if (k === 'look') { const m = lookList(p).find(([f, , cl]) => f === a && (!b || cl === b)); if (m) return { k, n: LOOKS[a].n, f: a, words: { ...lookWords(p), [a]: m[1] } }; }
+    if (k === 'look') { const m = lookFits(p, a, b); if (m) return { k, n: LOOKS[m.f].n, ...m }; }
   }
   return null;
 }
@@ -999,6 +998,7 @@ export function upgrade(old, now) {
     if (!s.words) startWords(s);
     if (!Array.isArray(s.shards)) s.shards = []; // v0.20 或以前：手上沒有碎片
     if (old.ver < 12) { for (const p of s.players) if (p.id === HG.id) outfit(s, p); clampAll(s); } // v0.23 或以前的迴觀：換上專屬特質和裝備
+    if (old.ver < 17) for (const p of s.players) if (p.look && !p.ai) p.look = fitLook(p.look); // v0.31 或以前：髮長和髮型轉為新的分類
     return s;
   }
   if (old.ver !== undefined) return null;

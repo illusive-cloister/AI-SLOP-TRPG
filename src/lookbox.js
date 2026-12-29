@@ -1,4 +1,4 @@
-// 捏角色頁的「外貌」一頁：十三個格子，按下才打開那一格的選項。選項和文字在 looks.js，這裡只負責畫面和填寫。
+// 捏角色頁的「外貌」一頁：十六個格子，按下才打開那一格的選項。選項和文字在 looks.js，這裡只負責畫面和填寫。
 import { LOOKS, LOOK_KEYS, LOOK_MAX, FEAT_MAX, fitWord, fitLook, lookText, lookClass } from './looks.js';
 // open 是打開了的格子；q 是各格未用上的搜尋字，換格或換頁之後仍然保留
 export const pick = { open: '', q: {} };
@@ -10,7 +10,7 @@ export function lookBox(l, esc) {
   const k = pick.open, t = lookText({ look: l });
   return `<div class="cells">${LOOK_KEYS.map(k => `<button data-a="lookopen" data-v="${k}" class="${pick.open === k ? 'on' : ''}" aria-expanded="${pick.open === k}"><small>${LOOKS[k].n}</small><b>${esc(vals(l, k).join('、')) || '不選'}</b></button>`).join('')}<button class="fill" data-a="lookfill"><b>隨機填滿空格</b></button><button data-a="looknone" ${t ? '' : 'disabled'}><b>全部清除</b></button></div>
   ${k ? picker(l, k, esc) : ''}${t ? `<p class="note sm">${esc(t)}。</p>` : ''}
-  <p class="sm">選了的項目，旁人會在故事裡提起，有時還會多出只有你做得到的選擇。沒有選的，故事永遠不會提。不影響強弱。多人時，隊友看得到。</p>`;
+  <p class="sm">選得愈多，旁人愈常在故事裡提起，也愈容易遇到只有這個角色才做得到的選擇。只選喜歡的就好，留空的地方不會被亂猜，日後隨時可以回來補。多人時，隊友看得到。</p>`;
 }
 function picker(l, k, esc) {
   const F = LOOKS[k], v = vals(l, k), own = v.filter(x => !F.o.includes(x)), chip = (x, a, i) => `<button data-a="${a}" data-v="${k}:${i}" data-x="${esc(x)}" class="${v.includes(x) ? 'on' : ''}" aria-pressed="${v.includes(x)}">${esc(x)}</button>`;
@@ -37,6 +37,5 @@ export const lookAct = {
   // 只填 keys 之中空着的格子
   fill(l, keys = LOOK_KEYS) { for (const k of keys) if (!vals(l, k).length) { const o = LOOKS[k].o.filter(x => suits(put(l, k, x))); if (o.length) l = put(l, k, o[Math.floor(Math.random() * o.length)]); } return { look: l }; }
 };
-// 隨機時避免互相矛盾：光頭沒有髮型，短髮紮不起辮子
-const TIED = /馬尾|辮|丸子|髮髻|盤髮|半束|公主頭|披髮|雙角髻/;
-export const suits = l => { const c = lookClass('len', l.len); return !(c === 'bald' && (l.style || l.hair)) && !(c === 'crop' && TIED.test(l.style || '')); };
+// 隨機時避免互相矛盾：光頭不配其他頭髮
+export const suits = l => lookClass('back', l.back) !== 'bald' || !(l.hair || l.front || l.side || l.extra);
