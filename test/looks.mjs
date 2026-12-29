@@ -1,4 +1,4 @@
-// 外貌：沒有選便從不提及、迴觀不參與、光頭不提髮色髮型、自訂文字清理、舊角色舊存檔、重連不變、新出身的規則
+// 外貌：沒有選便從不提及、迴觀不參與、光頭不提髮色髮型、自訂文字清理、舊角色舊存檔、重連不變、新特質的規則
 import * as E from '../src/engine.js'; import * as L from '../src/looks.js'; import { fixChar } from '../src/store.js'; import { EVENTS, HG } from '../src/content.js';
 const ok = (n, x, d = '') => { console.log(x ? '✓' : '✗', n, x ? '' : d); if (!x) process.exitCode = 1; }, copy = x => JSON.parse(JSON.stringify(x)), st = { str: 40, dex: 40, int: 40, wil: 40, cha: 40 };
 const start = (cs, seed, set = {}) => { let s = E.newRoom({ code: cs.length === 1 ? E.SOLO : 'ABCDE', seed, host: 'p0', settings: { intro: false, tutorial: false, timer: 0, ...set } }); cs.forEach((c, i) => { s = E.reduce(s, { type: 'join', id: 'p' + i, char: { name: '名' + i, stats: st, trait: 'watch', persona: 'hot', skill: 'heavy', ...c }, now: 1 }); }); return E.reduce(s, { type: 'start', id: 'p0', now: 2 }); };
@@ -25,10 +25,10 @@ ok(`上一版的存檔可以繼續玩到結束（${done} 個）`, done === 40);
 bad = []; n = 0; run(start([{ look: { hair: '銀白色' } }, { look: { eyes: '金色' } }], 77), s => { if (s.phase === 'lobby' || s.phase === 'end') return; let a = E.reduce(s, { type: 'away', id: 'p0', who: 'p1', val: true, now: 9 }); if (!a || a.pid !== s.pid) return; a = E.reduce(a, { type: 'away', id: 'p0', who: 'p1', val: false, now: 9 }); n++; if (JSON.stringify(a.node) !== JSON.stringify(s.node)) bad.push(1); });
 ok(`斷線再回來，畫面上的句子和選項不變（${n} 次）`, n > 10 && !bad.length);
 
-// 新出身的規則
+// 新特質的規則
 const count = (tr, f, N = 40) => { let c = 0; for (let g = 0; g < N; g++) run(start([{ trait: tr }], g * 19 + 4), s => { c += f(s) ? 1 : 0; }); return c; };
 ok('占卜師：一開始便知道弱點', count('seer', s => s.phase === 'combat' && s.node.round === 1 && !s.node.known) === 0);
-ok('樂師：第一回合有保護', count('bard', s => s.phase === 'combat' && s.node.round === 1 && s.node.turn === 'fast' && !s.node.feed.length && s.node.guard < 2) === 0);
+ok('樂師：第一回合有保護', count('bard', s => s.phase === 'combat' && s.node.round === 1 && s.node.turn === 'fast' && !s.node.feed.length && s.node.guard < 2 && !s.players[0].down) === 0);
 ok('製圖師：每次分岔剛好認得一條路', count('mapper', s => s.node.type === 'path' && !s.players[0].down && s.node.o.filter(o => /認得這條路/.test(o.d)).length !== 1) === 0);
 ok('落難貴族：攤檔便宜 2 滴墨', count('noble', s => s.phase === 'shop' && s.node.goods.some(g => g.k === 'equip' && g.cost !== 5)) === 0);
 ok('鐘錶匠：會撥回時間重擲，每稿最多一次', (() => { let c = 0, b = 0; for (let g = 0; g < 60; g++) { const L0 = {}; run(start([{ trait: 'clock' }], g * 19 + 4), s => { if (s.node.roll && s.node.roll.by === 'clock') { c++; if (L0[s.layer]) b++; L0[s.layer] = 1; } }); } return c > 20 && !b; })());

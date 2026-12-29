@@ -1,6 +1,7 @@
 import { MORE_CLUES, MORE_REASONS, MORE_EDITS } from './reasons.js';
 import { EDITS } from './words.js';
 import { WAYS } from './ways.js';
+import { MORE_WORLDS } from './worlds.js';
 // 角色的世界、入頁的原因與個人任務的文字。只在這裡改字。
 // 代入詞：{名字}、{那個人}、{那件東西}、{小事}、{錯的小事}。玩家填的字一律經 fill() 一次過代入，不會再被當成代入詞。
 export const WORLDS = {
@@ -12,7 +13,8 @@ export const WORLDS = {
   waste: { n: '末日廢土', x: '倒塌的大樓中間，立着一扇完好的門。門縫裡有燈光，還有剛煮好的飯的香氣。方圓百里，已經很久沒有人煮飯了。', s: '你留了半罐罐頭，蓋子朝下扣着。', w: '你留下的罐頭是滿的。' },
   court: { n: '宮廷與歷史', x: '史書多了一頁，記着明天的事，寫得非常通順。你翻到背面，背面是一條走廊。', s: '案上的信停在最後一句，還欠一個字。', w: '案上的信已經寫完了。' },
   ghost: { n: '神怪與幽冥', x: '黃泉路上多了一個岔口。引路的提着燈照了照，搖搖頭，說自己走了八百年，從來沒有見過這一條。', s: '門前的香燒了一半，煙往屋裡飄。', w: '門前的香燒了一半，煙往屋外飄。' },
-  own: { n: '自訂', x: '你面前有一片空白，不大，剛好容得下一個人。', s: '門沒有上鎖，鑰匙還在你的口袋裡。', w: '鑰匙插在門上。' }
+  ...MORE_WORLDS,
+  own: { n: '自己寫', x: '你面前有一片空白，不大，剛好容得下一個人。', s: '門沒有上鎖，鑰匙還在你的口袋裡。', w: '鑰匙插在門上。' }
 };
 export const ENTER = [
   '你往前走了一步。腳下的聲音變了，像踩在很厚的一疊信上。', '有一句話說到一半。你聽着聽着，覺得下一句輪到自己。', '你側身擠過去，衣角被甚麼夾了一下，又放開了。', '顏色先淡下去，然後是氣味，最後是你身後的聲音。', '你回頭看了一眼。來路還在，只是變得很薄。',
@@ -77,10 +79,10 @@ const SAME = '一切都和你記得的一樣。太一樣了。';
 
 export const SMALL_MAX = 40;
 export const clean = (x, n) => [...String(x == null ? '' : x).replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, ' ').trim()].slice(0, n).join('');
-// 角色的來歷。w 世界、x 自訂裂口、s 要不要小事、m 自己寫的小事（空白即跟隨世界）、y 原因、o 尋找的人或東西、i 重要的人或東西、k 它是人（who）、東西（thing）還是沒有說明（空白）。舊角色沒有這些，當作自訂世界、誤入
-export function fitTale(t) { t = t && typeof t === 'object' ? t : {}; return { w: Object.hasOwn(WORLDS, t.w) ? t.w : 'own', x: clean(t.x, 60), s: t.s !== false, y: Object.hasOwn(REASONS, t.y) ? t.y : 'stray', o: clean(t.o, 8), i: clean(t.i, 20), m: clean(t.m, SMALL_MAX), k: t.k === 'who' || t.k === 'thing' ? t.k : '' }; }
+// 角色的來歷。w 世界、x 自訂裂口、s 要不要小事、m 自己寫的小事（空白即跟隨世界）、y 原因、o 尋找的人或東西、i 重要的人或東西、k 它是人（who）、東西（thing）還是沒有說明（空白）、n 自己寫的世界名稱、h 那邊常見的東西（只在 w 是 own 時使用）。舊角色沒有這些，當作自訂世界、誤入
+export function fitTale(t) { t = t && typeof t === 'object' ? t : {}; return { w: Object.hasOwn(WORLDS, t.w) ? t.w : 'own', x: clean(t.x, 60), s: t.s !== false, y: Object.hasOwn(REASONS, t.y) ? t.y : 'stray', o: clean(t.o, 8), i: clean(t.i, 20), m: clean(t.m, SMALL_MAX), k: t.k === 'who' || t.k === 'thing' ? t.k : '', n: clean(t.n, 10), h: clean(t.h, 10) }; }
 // 角色本人的描述不夠兩件時，用來歷補上
-export const factsOf = p => { const t = taleOf(p), a = []; if (t.w !== 'own') a.push(`來自${WORLDS[t.w].n}`); if (t.s && (t.m || t.w !== 'own')) a.push(`記得出門前的事：${(t.m ? own(t) : WORLDS[t.w].s).replace(/。$/, '').replace(/你/g, '自己')}`); return a; };
+export const factsOf = p => { const t = taleOf(p), a = []; if (t.w !== 'own') a.push(`來自${WORLDS[t.w].n}的世界`); else if (t.n) a.push(`來自${t.n}`); if (t.s && (t.m || t.w !== 'own')) a.push(`記得出門前的事：${(t.m ? own(t) : WORLDS[t.w].s).replace(/。$/, '').replace(/你/g, '自己')}`); return a; };
 export const taleOf = p => p.tale || fitTale();
 const fill = (t, m) => t.replace(/\{([^{}]+)\}/g, (a, k) => (k in m ? m[k] : a));
 const uniq = a => [...new Set(a)];

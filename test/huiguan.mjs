@@ -8,7 +8,7 @@ const run = (s, stop) => { let c = 0; while (s && s.phase !== 'end' && !stop(s))
 const heal = s => { for (const p of s.players) if (!p.down) { p.hp = E.maxHp(s, p); p.self = E.maxSelf(s, p); } };
 const fight = (n, g, L = 1) => { let s = start(n, g), c = 0; while (s.phase !== 'end' && !(s.phase === 'combat' && s.layer >= L && !s.node.boss && s.layer < 5)) { if (++c > 3000) throw Error('卡住'); heal(s); s = step(s); } return s.phase === 'end' ? null : s; };
 
-let s = start(1, 1), h = hg(s); ok('出身、武器、裝備、帶入物齊備', h.trait === 'navi' && h.hand === 'patrol' && h.body === 'shawl' && h.charm === 'compass' && s.relics.includes('roster') && ['phase', 'lead', 'circle', 'deja'].every(k => E.skillsOf(h).includes(k)));
+let s = start(1, 1), h = hg(s); ok('特質、武器、裝備、帶入物齊備', h.trait === 'navi' && h.hand === 'patrol' && h.body === 'shawl' && h.charm === 'compass' && s.relics.includes('roster') && ['phase', 'lead', 'circle', 'deja'].every(k => E.skillsOf(h).includes(k)));
 ok('玩家不能自稱領航員', E.reduce(E.newRoom({ code: 'A', seed: 1, host: 'p' }), { type: 'join', id: 'p', now: 1, char: { name: 'x', stats: st, trait: 'navi', persona: 'hot', skill: 'read' } }).players[0].trait === 'scribe');
 ok('門前提示一扇門', s.node.type === 'door' && s.node.lead && s.node.lead.x); { const o = { st: 'int' }, v = E.chance(s, s.players[0], o, 0), t = copy(s); hg(t).down = true; ok('戰鬥以外知識 +10，她倒下便沒有', v - E.chance(t, t.players[0], o, 0) === 10); }
 { let own = 0; for (let g = 0; g < 80; g++) { let s = start(1, g); let c = 0; while (s.phase !== 'end' && c++ < 1500) { if (s.node.goods && s.node.goods.some(x => (C.EQUIP[x.id] || C.RELICS[x.id] || {}).own)) own++; if (s.node.kind === 'equip' && Object.values(s.node.offers).flat().some(id => C.EQUIP[id].own)) own++; heal(s); s = step(s); } } ok('專屬物品不會在戰利品和攤檔出現', !own); }
@@ -33,4 +33,4 @@ ok(`單人：剩一點、戰鬥結束、離隊、下一稿帶着原來的狀態�
 
 // 序章點評名字；舊存檔
 { let s = start(2, 5, 'ABCDE', { tutorial: true }); for (const p of ['p0', 'p1']) s = E.reduce(s, { type: 'vote', id: p, i: 0, now: 5 }); ok('序章說出名字後，她必定點評', HG_NAME.some(x => s.node.x.includes(x.replaceAll('{名字}', s.players.find(p => p.id === s.node.actor).name)))); }
-{ const s = copy(fight(1, 7)); s.ver = 11; const h = hg(s); Object.assign(h, { trait: 'reader', hand: 'axe', head: h.head, learn: ['heavy'] }); delete h.ph; s.relics = []; const u = E.upgrade(s, 9), x = hg(u); ok('舊存檔的她換上新出身和裝備，學會的技能保留', x.trait === 'navi' && x.hand === 'patrol' && x.learn.includes('heavy') && x.learn.includes('phase') && u.relics.includes('roster')); run(u, () => false); ok('舊存檔可以玩到完', true); }
+{ const s = copy(fight(1, 7)); s.ver = 11; const h = hg(s); Object.assign(h, { trait: 'reader', hand: 'axe', head: h.head, learn: ['heavy'] }); delete h.ph; s.relics = []; const u = E.upgrade(s, 9), x = hg(u); ok('舊存檔的她換上新特質和裝備，學會的技能保留', x.trait === 'navi' && x.hand === 'patrol' && x.learn.includes('heavy') && x.learn.includes('phase') && u.relics.includes('roster')); run(u, () => false); ok('舊存檔可以玩到完', true); }

@@ -18,8 +18,9 @@
 - `src/looks.js`：外貌的欄位、選項，以及旁人提到外貌的句子。存檔存的是選項文字，欄位編號不可改（日後紙娃娃也用它）。
 - `src/huiguan.js`：迴觀專屬能力的文字，規則在 `engine.js` 的 `outfit`、`drip`、`phase`。`node test/huiguan.mjs` 檢查她離隊、歸隊和舊存檔。
 - `src/editor.js`：捏角色頁的七個頁籤和「替我捏好其餘的」。`src/lookbox.js`：其中「外貌」一頁。`node test/editor.mjs` 檢查填寫、換頁、儲存和鍵盤操作。
-- `src/ways.js`：因外貌、技能或出身而多出的做法，每個事件每次最多出現一個。`node test/looks.mjs` 檢查外貌、舊存檔和新出身的規則。
-- `src/origins.js`：不同出身留意到的事，以及出身獨有的選項。`node test/origins.mjs` 檢查執行者並量度出現次數。
+- `src/ways.js`：因外貌、技能或特質而多出的做法，每個事件每次最多出現一個。`node test/looks.mjs` 檢查外貌、舊存檔和新特質的規則。
+- `src/worlds.js`：較後加入的角色世界（開場、小事、途中重提）。`src/accents.js`：角色台詞按世界和特質變化的句子與代入詞。加一個世界，要同時補 `accents.js` 的 WORDS 和單人劇情正文的 WORN。`node test/accents.mjs` 檢查有沒有漏。
+- `src/origins.js`：不同特質留意到的事，以及特質獨有的選項。`node test/origins.mjs` 檢查執行者並量度出現次數。
 - `src/stand.js`：玩家上傳的立繪。負責縮小、保留透明、存在裝置（IndexedDB）和顯示。測試是 `node test/stand.mjs`。
 - `src/pack.js`、`src/dict.js`：房間資料的壓縮格式。`dict.js` 一個字也不可改。多人立繪與資料庫規則的測試是 `node test/net-stand.mjs`，需要模擬器。
 - `src/stories/`：新故事，一個檔案一個故事，包括事件、改字、專屬做法、碎片、託付和插圖。加故事時加一個檔案，再在 `index.js` 加一行，並把 `engine.js` 的 `VER` 加一。
