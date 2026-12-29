@@ -16,7 +16,7 @@ export function readyView(x) {
   <section class="rs"><h2>怎樣開始</h2><h3>難度</h3><div class="seg" role="group" aria-label="難度">${Object.entries(x.diffs).map(([k, d]) => `<button ${dis} class="${S.diff == k ? 'on' : ''}" aria-pressed="${S.diff == k}" data-a="set" data-k="diff" data-v="${k}">${d.n}</button>`).join('')}</div><p class="sm">${x.diffs[S.diff].d}</p>
   ${solo ? '' : `<h3>每次選擇的時限</h3><div class="seg" role="group" aria-label="每次選擇的時限">${[30, 60, 90, 0].map(t => `<button ${dis} class="${S.timer === t ? 'on' : ''}" aria-pressed="${S.timer === t}" data-a="set" data-k="timer" data-v="${t}">${t ? t + ' 秒' : '不限時'}</button>`).join('')}</div>`}
   <h3>開場</h3>${tick('o-t', 'tutorial', S.tutorial, dis, '先走一遍教學', '用幾頁說明怎樣選擇、擲骰和戰鬥。')}${tick('o-i', 'intro', S.intro !== false, dis, '播放走進故事前的開場', '看看各人從哪裡來，為甚麼走進去。')}
-  ${tick('o-fx', 'fx', x.fx, '', '播放翻開封面、翻頁和文字浮現', '只影響這部裝置。播放時按一下便會跳過。')}<p class="sm dim">${host ? '以上的選擇會記住，下次不用再選。' : '難度、時限和開場由房主決定。'}</p></section>
+  ${tick('o-fx', 'fx', x.fx, '', '播放翻頁、標題變化和文字浮現', '只影響這部裝置。播放時按一下便會跳過。')}<p class="sm dim">${host ? '以上的選擇會記住，下次不用再選。' : '難度、時限和開場由房主決定。'}</p></section>
   ${solo ? '' : `<section class="rs">${x.chat}</section>`}
   <div class="set-off">${host ? '<button class="go" data-a="start">翻開第一頁</button>' : '<p>等待房主開始。</p>'}</div></main></div></div>`;
 }

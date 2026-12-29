@@ -54,7 +54,7 @@ for (let g = 0; g < 60; g++) {
   let a = s4; for (const [id, i] of [['p0', X(s4)], ['p1', X(s4)], ['p2', 0], ['p3', X(s4) === 1 ? 0 : 1]]) a = vote(a, id, i); if (stay(a)) v.two++; // 四人之中兩人，得票最多但不過半
   a = s4; for (const [id, i] of [['p0', X(s4)], ['p1', X(s4)], ['p2', 0], ['p3', X(s4)]]) a = vote(a, id, i); if (jumped(a)) v.most++;
   a = vote(vote(s4, 'p0', X(s4)), 'p1', X(s4)); a = E.reduce(a, { type: 'timeout', now: 9e9 }); if (a && stay(a)) v.time++;
-  a = E.reduce(s4, { type: 'timeout', now: 9e9 }); if (stay(a)) v.none++;
+  a = E.reduce({ ...s4, deadline: 5 }, { type: 'timeout', now: 9e9 }); if (stay(a)) v.none++;
   const m = copy(s3); m.cors = ['minority']; a = vote(vote(vote(m, 'p0', X(m)), 'p1', 0), 'p2', 0); if (stay(a)) v.minor++;
   // 斷線：在線人數變少，過半數的門檻跟着變；離線的人回來後狀態一致
   a = vote(vote(s3, 'p0', X(s3)), 'p1', X(s3)); a = E.reduce(a, { type: 'away', id: 'p0', who: 'p2', val: true, now: 1e6 }); if (jumped(a)) v.gone++; const b = E.reduce(a, { type: 'join', id: 'p2', char: { name: 'P2', stats: st }, now: 1e6 }); if (b && jumped(b) && past(b).layer === past(a).layer && !b.players.find(p => p.id === 'p2').away) v.back++;

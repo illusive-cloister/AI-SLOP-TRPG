@@ -12,7 +12,7 @@ export const LEAN = { seek: [-1, 1, -1], prove: [-1, -1, 1], stray: [-1, 1, -1],
 export const clueOk = (y, i, a) => y !== 'seek' || !CLUE_FOR[i] || CLUE_FOR[i].includes(Object.hasOwn(NATURES, a) ? a : 'none');
 // 怎樣才算做到。畫面用最直接的說法
 export const HOW = {
-  mark: '在三個不同的故事裡，各繞一次路或歇一次腳。', finish: '把三個故事走到最後，中途不跳到別的故事。', roll: '在三個不同的故事裡，各有一次由你擲骰而且成功。',
+  mark: '在三個不同的故事裡，各繞一次路或歇一次腳。', finish: '把三個故事走到最後，中途不跳到別的故事。', roll: '在三個不同的故事裡，各有一次選了要擲骰的做法，而且成功。',
   edit: '在三個不同的故事裡，各改一次字。改成甚麼都可以。', line: '有些字換上去之後，會多出一條路。找到一個，並且走那條路。', spend: '買東西、改字、加工，合共付出 12 滴墨。'
 };
 export const OWN_MAX = 12;

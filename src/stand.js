@@ -31,16 +31,17 @@ async function join(x, edge) {
   g.putImageData(d, 0, 0); if (!edge) return a;
   f.clearRect(0, 0, W, H); for (const [q, s] of RING) f.drawImage(a, q * 7, s * 7); f.globalCompositeOperation = 'source-in'; f.fillStyle = '#fff'; f.fillRect(0, 0, W, H); f.globalCompositeOperation = 'source-over'; f.drawImage(a, 0, 0); return b;
 }
-// 頭像：由立繪裁出一個正方形，at 是由頂部起計的位置
+// 頭像：由立繪裁出一個正方形。at 是由頂部起計的位置，hx 由左邊起計，hs 是邊長。取景的畫面在 crop.js
+export const flat = x => join(x);
 export const HEAD = 270, HEAD_MAX = H - HEAD, headAt = x => Math.max(0, Math.min(HEAD_MAX, x.top - 14));
-export async function head(x, at) { const a = await join(x), [c, g] = canvas(256, 256); g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256); g.drawImage(a, (W - HEAD) / 2, at, HEAD, HEAD, 0, 0, 256, 256); let q = .86, o; do { o = c.toDataURL('image/jpeg', q); q -= .1; } while (o.length > 30000 && q > .1); return o; }
 
 /* ---------- 存放 ---------- */
 // 一份立繪 = { pics: { calm, hurt, … }, edge, at }。瀏覽器不准存放時，仍然可以在這一次使用
 const all = new Map(), asked = new Set(); let db = null;
 const open = () => db || (db = new Promise((ok, no) => { const r = indexedDB.open('slop.stand', 1); r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => no(r.error || Error('不能存放')); }));
 const run = (mode, f) => open().then(d => new Promise((ok, no) => { const t = d.transaction('s', mode), q = f(t.objectStore('s')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); }));
-export function fixSet(x) { if (!x || typeof x !== 'object' || !x.pics) return null; const pics = {}; for (const k of Object.keys(MOODS)) { const p = x.pics[k]; if (p && okPic(p.c) && okPic(p.m)) pics[k] = { c: p.c, m: p.m, top: Math.max(0, Math.min(H, +p.top || 0)), solid: !!p.solid }; } return pics.calm ? { pics, edge: x.edge !== false, at: Math.max(0, Math.min(HEAD_MAX, +x.at || 0)) } : null; }
+export function fixSet(x) { if (!x || typeof x !== 'object' || !x.pics) return null; const pics = {}; for (const k of Object.keys(MOODS)) { const p = x.pics[k]; if (p && okPic(p.c) && okPic(p.m)) pics[k] = { c: p.c, m: p.m, top: Math.max(0, Math.min(H, +p.top || 0)), solid: !!p.solid }; } return pics.calm ? { pics, edge: x.edge !== false, ...headOf(x) } : null; }
+export const headOf = x => { const hs = Math.max(24, Math.min(W, +x.hs || HEAD)), hx = Number.isFinite(x.hx) ? x.hx : (W - hs) / 2; return { at: Math.max(0, Math.min(H - hs, +x.at || 0)), hx: Math.max(0, Math.min(W - hs, hx)), hs }; }; // 舊的立繪只有 at：照舊置中、照舊大小
 // 讀取某位角色的立繪；第一次會在背景載入，載入後呼叫 done
 export function standOf(id, done) {
   if (all.has(id)) return all.get(id);
@@ -49,6 +50,10 @@ export function standOf(id, done) {
 }
 export const ready = id => new Promise(ok => { if (all.has(id)) ok(); else { standOf(id); let n = 0; const t = setInterval(() => { if (all.has(id) || ++n > 40) { clearInterval(t); ok(); } }, 50); } });
 export async function setStand(id, x) { x = fixSet(x); all.set(id, x); try { await run('readwrite', s => (x ? s.put(x, id) : s.delete(id))); return true; } catch { return !x; } }
+
+// 另外上傳的頭像：{ c 原圖, x, y, s 取景 }，和立繪放在同一處，編號前面加 av:
+export const getAv = id => run('readonly', s => s.get('av:' + id)).then(x => (x && okPic(x.c) && ['x', 'y', 's'].every(k => Number.isFinite(x[k])) ? x : null), () => null);
+export const setAv = (id, x) => run('readwrite', s => (x ? s.put(x, 'av:' + id) : s.delete('av:' + id))).then(() => true, () => !x);
 
 /* ---------- 顯示 ---------- */
 const urls = new Map(); // 合併好的圖

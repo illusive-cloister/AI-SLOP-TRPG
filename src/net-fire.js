@@ -128,7 +128,8 @@ export async function openRoom(code, cb) {
     if (!state || busy || closed || !present[uid]) return;
     const hs = state.players.filter(p => !p.ai), on = hs.filter(p => present[p.id]), rank = on.findIndex(p => p.id === uid); if (rank < 0) return;
     const t = now(); let a = null;
-    if (state.deadline && t > state.deadline + 300 + rank * 2500) a = { type: 'timeout', pid: state.pid };
+    const due = state.deadline || state.hush; // hush：一直沒有人選，而有人在等
+    if (due && t > due + 300 + rank * 2500) a = { type: 'timeout', pid: state.pid };
     for (const p of hs) {
       if (present[p.id]) { delete gone[p.id]; if (p.away && state.phase !== 'lobby') a = a || (p.id === uid || rank === 0 ? { type: 'away', who: p.id, val: false } : null); }
       else { gone[p.id] = gone[p.id] || t; if (state.phase === 'lobby') { if (t - gone[p.id] > 60000) a = a || { type: 'leave', id: p.id }; } else if (!p.away && t - gone[p.id] > 8000 + rank * 2500) a = a || { type: 'away', who: p.id, val: true }; }

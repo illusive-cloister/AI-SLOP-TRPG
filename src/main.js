@@ -17,6 +17,7 @@ import * as B from './book.js';
 import * as D from './diary.js';
 import * as A from './annals.js';
 import { FEATS, award, flagsOf, featItem } from './feats.js';
+import * as X2 from './crop.js';
 import * as X from './fx.js';
 import { readyView, swapView } from './ready.js';
 import { BLANK, BLANK_LEN, BLANK_UI, BLANK_NO, fitBlank, leftBlank } from './blank.js';
@@ -49,7 +50,7 @@ const bar = (n, v, m, c) => `<div class="bar ${c}">${n}<span><i style="width:${M
 const statRow = f => `<div class="stats">${K.map(k => `<span>${C.STATS[k]}<b>${f(k)}</b></span>`).join('')}</div>`;
 const small = x => (okImg(x) ? x : '');
 const newChar = () => ({ id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: '', bio: '', facts: [], color: 1, stats: Object.fromEntries(K.map(k => [k, E.STAT_MIN])), trait: 'scribe', persona: 'calm', skill: 'read', lines: {}, tale: { ...Q.fitTale(), w: 'city' }, t: 0 });
-const edit = c => { const id = c.id; ds = null; dsNew = false; dsMood = 'calm'; ds = S.standOf(id, () => { if (view === 'edit' && draft.id === id && !dsNew) { ds = S.standOf(id); keep(); } }); draft = structuredClone(c); draft.look = fitLook(draft.look); draft.lines = E.fitLines(draft.lines); draft.facts = [...(draft.facts || [])]; draft.tale = Q.fitTale(draft.tale); begin(draft, meta.chars.some(x => x.id === id)); go('edit'); };
+const edit = c => { const id = c.id; ds = null; dsNew = false; dsMood = 'calm'; ds = S.standOf(id, () => { if (view === 'edit' && draft.id === id && !dsNew) { ds = S.standOf(id); keep(); } }); draft = structuredClone(c); draft.look = fitLook(draft.look); draft.lines = E.fitLines(draft.lines); draft.facts = [...(draft.facts || [])]; draft.tale = Q.fitTale(draft.tale); begin(draft, meta.chars.some(x => x.id === id)); go('edit'); cutStart(); };
 const curChar = () => meta.chars.find(c => c.id === meta.cur) || castOf(meta.cur) || meta.chars[0];
 const me_ = () => st && net && st.players.find(p => p.id === net.uid);
 const charFor = c => ({ cid: c.id, name: c.name, bio: c.bio, facts: c.facts, look: c.look, color: c.color, stats: c.stats, trait: c.trait, persona: c.persona, skill: c.skill, lines: c.lines, known: meta.notes, ed: meta.edits, tale: c.tale, op: meta.ops, co: meta.coda, dr: meta.items.includes('~drip'), nx: meta.nx, mt: fitMt(meta.mt), kn: fitPlot(meta.plot).d, ...B.carryOf(meta, c.id, !!(net && net.solo)) });
@@ -60,6 +61,24 @@ async function guard(f) { if (busy) return; busy = true; try { await f(); } catc
 const send = a => guard(async () => { if (net) await net.dispatch(a); });
 
 /* ---------- 立繪 ---------- */
+/* 頭像的取景：o 圖片來源、v 取景、k 正在用哪一種（stand 立繪、own 另外上傳）、own 另外上傳的一張 { c, x, y, s, off } */
+let cu = { o: null, v: null, k: '', own: null, dirty: false }, cuT = 0;
+const cutKinds = () => [...(ds ? ['stand'] : []), ...(cu.own ? ['own'] : [])];
+// 換一個來源。only：只準備畫面，不改變現有的頭像
+async function cutTo(k, only) {
+  const d = draft, c = cu; c.k = k; c.o = null; if (!k) return keep(); try { const o = k === 'stand' ? await X2.ofStand(ds.pics.calm) : await X2.ofUrl(c.own.c); if (draft !== d || cu !== c || c.k !== k) return; c.o = o; c.v = X2.fit(o, k === 'stand' ? { x: ds.hx, y: ds.at, s: ds.hs } : c.own); } catch { return; } if (!only) cutSet(c.v); keep();
+}
+function cutSet(v) {
+  cu.v = v; if (cu.k === 'stand') { ds = { ...ds, at: v.y, hx: v.x, hs: v.s }; dsNew = true; } else { cu.own = { c: cu.own.c, x: v.x, y: v.y, s: v.s }; cu.dirty = true; }
+  X2.paint(cu.o, v); clearTimeout(cuT); cuT = setTimeout(cutOut, 120);
+}
+// 把取景變成頭像。畫面上的和隊友看到的是同一張
+function cutOut() { clearTimeout(cuT); if (!cuT) return; cuT = 0; if (!cu.o || !draft) return; draft.img = X2.output(cu.o, cu.v); const e = $('#headav'); if (e) e.innerHTML = av({ ...draft, name: draft.name || '？' }); }
+// 打開捏人頁：找出上次用的圖。沒有原圖的舊頭像，便用那張小圖本身
+async function cutStart() {
+  const d = draft, c = cu = { o: null, v: null, k: '', own: null, dirty: false }; cuT = 0; const [r] = await Promise.all([S.getAv(d.id), S.ready(d.id)]); if (draft !== d || cu !== c || c.k) return;
+  if (r) c.own = r; else if (d.img && !ds) c.own = { c: d.img, x: 0, y: 0, s: X2.OUT }; const k = c.own && !c.own.off ? 'own' : ds ? 'stand' : ''; if (k) cutTo(k, true);
+}
 let ds = null, dsNew = false, dsMood = 'calm'; // 正在編輯的一份立繪、有沒有改過、正在預覽哪一張
 const GROUND = '<svg class="ground" viewBox="0 0 100 13" preserveAspectRatio="none" aria-hidden="true"><path d="M0 4L24 0L47 4H53L80 .5L100 4V13H0z"/></svg>';
 // 一位角色站在插圖裡。x 是左右位置，talk 是正在說話
@@ -97,16 +116,21 @@ const TITLE = `<b class="brand">AI-slop-trpg<small>${VERSION}</small></b>`;
 // 首頁的 AI 聲明以「角色資料只存在瀏覽器和 Firebase，從不送往 AI 服務」為前提。日後若有改動，必須一併修正那一句
 let typed = new URLSearchParams(location.search).get('room') || ''; // 首頁重畫時保留已輸入的房號
 let news = false; // 更新紀錄有沒有打開
+const newsBox = () => (news ? `<div class="note" id="news"><h3>${VERSION}</h3><ul class="fx sm">${CHANGES[0].l.map(x => `<li>${x}</li>`).join('')}</ul>${CHANGES.length > 1 ? `<details><summary>以前的更新</summary>${CHANGES.slice(1).map(v => `<b class="sm">${v.v}</b><ul class="fx sm">${v.l.map(x => `<li>${x}</li>`).join('')}</ul>`).join('')}</details>` : ''}</div>` : '');
+// 行記是攤開的書，收藏是裝着東西的箱
+const ICO = {
+  diary: '<svg viewBox="0 0 48 40" aria-hidden="true"><path fill="currentColor" d="M2 6 22 10V38L2 33zM46 6 26 10V38L46 33z"/><path fill="var(--red)" d="M32 2h8v18l-4-4-4 4z"/><path fill="var(--bg)" d="M6 14 18 16.500V19L6 16.500zM6 21 18 23.500V26L6 23.500z"/></svg>',
+  book: '<svg viewBox="0 0 48 40" aria-hidden="true"><path fill="var(--red)" d="M24 1 34 12 24 23 14 12z"/><path fill="currentColor" d="M3 17H17L24 25 31 17H45V38H3zM5 7l7 7H5zM43 7v7H36z"/><path fill="var(--bg)" d="M20 29h8v4h-8z"/></svg>'
+};
 function home() {
   const c = curChar(), save = soloSave();
-  return `<div class="wrap home"><header class="top">${TITLE}${cfg ? (me && !me.guest ? `<span class="sm">${esc(me.name || '已登入')}</span><button class="q" data-a="out">登出</button>` : `<button class="q" data-a="in">以 Google 登入</button>`) : ''}</header>
+  return `<div class="wrap home"><header class="top">${TITLE}<nav class="sys" aria-label="系統與帳號"><button class="q" data-a="news" aria-expanded="${news}">更新紀錄</button><button class="q" data-a="opt">設定</button>${cfg ? (me && !me.guest ? `<span class="who1">${esc(me.name || '已登入')}</span><button class="q" data-a="out">登出</button>` : `<button class="q" data-a="in"><span class="long">以 Google </span>登入</button>`) : ''}</nav></header>${newsBox()}
   <div class="folio hm"><div class="leaf"><div class="hold"><div class="pic">${art('home')}</div><div class="who"><h1>有一行空白，剛好放得下你。</h1><p>帶着你的角色，走進被寫壞了的童話與神話。</p></div></div></div>${SPINE}<main class="page">
+  <div class="mine2"><button data-a="diary" data-v="${c ? esc(c.id) : ''}" ${c ? '' : 'disabled'}>${ICO.diary}<span><b>行記</b><small>${c ? '走過的路' : '捏了角色才有'}</small></span></button><button data-a="book">${ICO.book}<span><b>收藏</b><small>故事與紀念品</small></span></button></div>
   <div class="row me">${c ? `${av(c)}<div><b>${esc(c.name)}</b><small>${C.TRAITS[c.trait].n}　${C.PERSONAS[c.persona].n}</small></div>` : '<p>還沒有角色。先捏一個，才可以出發。</p>'}<button data-a="chars">${c ? '更換或編輯' : '捏一個角色'}</button></div>
   ${D.homeNotes(meta, save ? B.runKey(save.born) : '', DX)}
   <div class="boxes"><section><h2>單人冒險</h2><p>你和迴觀一起上路，沒有時限，進度會自動保存。</p>${save ? '<button class="go" data-a="resume">繼續上次冒險</button>' : ''}<button class="${save ? '' : 'go'}" data-a="solo">開始新冒險</button><small class="dim">關於這個地方來歷的內容，只會在單人出現。故事由第一局開始，分幾局慢慢展開。</small></section>
   <section><h2>多人冒險</h2><p>最多 4 位玩家，由一人開房，把房號告訴朋友。迴觀可以作為第五位同行，不佔名額。</p>${cfg ? `<button class="nx" data-a="host">開房</button><form class="row" data-f="join"><input class="grow" type="text" id="roomcode" aria-label="五位房號" placeholder="五位房號" maxlength="5" autocapitalize="characters" autocomplete="off" value="${esc(typed)}"><button>加入</button></form><small class="dim">${!me || me.guest ? '未登入便是訪客，系統會給你一個臨時帳號，並在建立 30 日後自動刪除。訪客的角色和收藏只存在這部裝置；想長期保存或換裝置遊玩，請以 Google 登入。' : '角色設定和收藏會跟着帳號走。頭像圖片不會，換裝置時要重新選一次。'}</small>` : '<p class="dim">這是試玩版，未接上連線服務，暫時只能單人遊玩。</p>'}</section></div>
-  <div class="links">${c ? `<button class="q" data-a="diary" data-v="${esc(c.id)}">行記</button>` : ''}<button class="q" data-a="book">收藏</button><button class="q" data-a="news" aria-expanded="${news}">更新紀錄</button><button class="q" data-a="io">備份與還原</button><button class="q" data-a="opt">設定</button></div>
-  ${news ? `<div class="note" id="news"><h3>${VERSION}</h3><ul class="fx sm">${CHANGES[0].l.map(x => `<li>${x}</li>`).join('')}</ul>${CHANGES.length > 1 ? `<details><summary>以前的更新</summary>${CHANGES.slice(1).map(v => `<b class="sm">${v.v}</b><ul class="fx sm">${v.l.map(x => `<li>${x}</li>`).join('')}</ul>`).join('')}</details>` : ''}</div>` : ''}
   <p class="made sm">這裡大部分的文字和系統，都由 AI 生成。只有你親手創造的角色不是，也不會被送進 AI。</p></main></div></div>`;
 }
 /* ---------- 角色 ---------- */
@@ -117,7 +141,7 @@ function chars() {
 const left = () => left_(draft);
 function editor() {
   const st = U.tab === 'stand', pic = art('candy') + (ds ? standFig(ds, st ? dsMood : 'calm', 50, draft.name || '角色') : card(50, '', false, 'c' + (draft.color | 0))) + GROUND;
-  return editorView(draft, { esc, av, ds, want: want && want.t, pic, stand: st ? standBox() : '' });
+  return editorView(draft, { esc, av, cut: cu.o ? X2.box(cutKinds(), cu.k) : '', want: want && want.t, pic, stand: st ? standBox() : '' });
 }
 let tab = 'tales', did = null, news2 = false; // did：正在看誰的行記
 // 收藏裡的散頁和與迴觀經過的事。重看不會改變進度
@@ -179,6 +203,8 @@ const steps = (n, all, x, w) => `<span class="prog" role="img" aria-label="${x}"
 const progBar = () => st.layer && !['door', 'cross', 'boss'].includes(st.node.type) ? E.acting(st) ? steps(E.actNow(st), E.actCount(st), `這一稿共 ${E.actCount(st)} 幕，現在是第 ${Math.max(1, E.actNow(st))} 幕`, '幕') : steps(st.prog, E.GOAL, `這一稿走了 ${st.prog} 步，共 ${E.GOAL} 步`, '探索') : '';
 // 頂欄：第幾稿、哪個故事、走了幾步
 const where = () => st.node && st.node.type === 'duel' ? TITLE : st.layer ? `<span class="at"><b>${E.draftName(st.layer)}</b><small class="wide">${st.endless ? '無限冒險' : '共五稿'}</small><span>${E.titleOf(st)}</span></span>${E.replaying(st) ? `<small class="dim">${RT.UI.tag}</small>` : ''}${progBar()}${carryLine()}` : TITLE;
+// 新的一稿的標題：（異變）的（故事）．侵蝕
+const layerHead = () => { const [mut, story] = E.titleParts(st), co = st.cors.map(c => C.CORS[c].n).join('、'); return head({ n: '' }).replace('<h2></h2>', `<h2 class="ttl"><span class="mu"><i>${mut}的</i></span><span>${story}</span>${co ? `<span class="co"><i>．${co}</i></span>` : ''}</h2>`); };
 const head = (nd, extra = '') => `<div class="meta sm dim">${mutLine()}<span class="clock" id="clock"></span></div><h2>${esc(nd.n)}</h2>${extra}`;
 const para = (x, seed) => `<p style="margin-top:14px">${esc(x)}</p>`;
 function waiting(map, list) { const w = list.filter(p => map[p.id] === undefined); return net.solo || !w.length ? '' : `<small class="dim">等待：${w.map(p => esc(p.name)).join('、')}</small>`; }
@@ -268,7 +294,7 @@ const whisper = nd => { if (net.solo || nd.type !== 'rest' || !st.players.some(p
 const lastBar = nd => (nd.last ? `<p class="laststep"><b>收尾　${nd.last}／3</b><span>${['先了結你自己走進來的原因。首領停下來了，這件事才輪得到你決定。', '再寫這本書的結尾。這是全隊一起寫的一行。', '最後決定去留。'][nd.last - 1]}</span></p>` : '');
 // 付出東西而且不能還原的選項：按兩次才生效（見 confirm.js）。data-cost 是第二次按之前看到的說明
 const cost = x => (x ? ` data-cost="${esc(x)}"` : '');
-const costV = (nd, o) => cost(o.leap ? `用去${(o.n || 2) === 1 ? '一' : '兩'}塊碎片，離開這個故事，不能回頭` : nd.type !== 'node' || !o.id ? '' : nd.step === 1 ? `交出「${C.RELICS[o.id].n}」，不能取回` : `「${C.RELICS[nd.old].n}」換成「${C.RELICS[o.id].n}」，不能換回`);
+const costV = (nd, o) => cost(o.quit || (nd.type === 'cross' && !o.on) ? '冒險到這裡結束，不能再走下去' : o.leap ? `用去${(o.n || 2) === 1 ? '一' : '兩'}塊碎片，離開這個故事，不能回頭` : nd.type !== 'node' || !o.id ? '' : nd.step === 1 ? `交出「${C.RELICS[o.id].n}」，不能取回` : `「${C.RELICS[nd.old].n}」換成「${C.RELICS[o.id].n}」，不能換回`);
 function voteView() {
   if (st.node.type === 'slip') return slipView(st.node); if (st.node.type === 'duel') return duelView(st.node);
   const nd = st.node, my = me_(), hid = E.hasCor(st, 'hidden'), mine = st.votes[net.uid];
@@ -277,12 +303,11 @@ function voteView() {
     const L = 'ABCDE', names = a => a.map(i => `「${L[i]}」`).join('、'), hg = nd.view[C.HG.id];
     w = `<div class="note"><b>口供不一</b><p>有一個選項被動過手腳，選了會吃虧。${nd.view[net.uid] ? `你認得出，${names(nd.view[net.uid])}的筆跡沒有問題。` : ''}</p>${Object.keys(nd.shown).filter(id => id !== net.uid).map(id => `<p>${esc(st.players.find(p => p.id === id).name)}：「${names(nd.view[id])}沒有問題。」${id === C.HG.id ? '她說得很快，像是早就知道。' : ''}</p>`).join('')}<div class="row">${nd.view[net.uid] && !net.solo ? (nd.shown[net.uid] ? '<small>已向全隊亮出</small>' : '<button data-a="show">亮出我看到的</button>') : ''}${hg && !nd.shown[C.HG.id] ? '<button data-a="showhg">問迴觀看到甚麼</button>' : ''}</div></div>`;
   }
-  const opts = nd.o.map((o, i) => {
+  let rolls = 0; const opts = nd.o.map((o, i) => {
     const ids = Object.keys(st.votes).filter(id => st.votes[id] === i); let pc = '', sub = o.d ? esc(o.leap || o.stay ? o.d : hint(o.d, i)) : '';
     if (o.st) {
-      const who = my && !my.down ? my : E.bestActor(st, o, []);
-      pc = who ? '成功率 ' + odds(E.chance(st, who, o, 0), i) : ''; sub = `<b>要擲骰</b>　${hint(C.STATS[o.st], i)}判定`;
-      if (ids.length && !hid) { const a = E.bestActor(st, o, ids), n = ids.filter(x => x !== a.id && st.players.some(p => p.id === x)).length; sub += `，由${esc(a.name)}執行，成功率 ${odds(E.chance(st, a, o, n), i)}`; }
+      const who = E.bestActor(st, o); rolls = 1; // 由誰擲骰是固定的，未有人投票便已經寫明；成功率隨同意的人數更新，與擲骰時所用的一樣
+      pc = who ? '成功率 ' + odds(E.chance(st, who, o, hid ? 0 : E.backers(st, i, who)), i) : ''; sub = `<b>要擲骰</b>　${net.solo || !who ? '' : `由${who === my ? '你' : esc(who.name)}擲，`}${hint(C.STATS[o.st], i)}判定`;
     }
     if (o.word) { const n = E.voters(st).filter(p => st.votes[p.id] === i).length; sub = `<b>改字</b>　用去${o.word === BLANK ? '空白的字' : `「${o.word}」`}和 ${W.EDIT_INK} 滴墨。${net.solo ? '' : `${hid ? '' : `已有 ${n} 人同意，`}需要 ${E.editNeed(st)} 人。`}${st.purse ? `由${esc(o.by)}付墨。` : ''}`; }
     const own = o.who && st.players.find(p => p.id === o.who); if (own) sub = `<b>${o.by === 'look' ? `因為${esc(o.bn)}` : o.by === 'skill' ? `技能「${esc(o.bn)}」` : `特質「${C.TRAITS[own.trait].n}」`}</b>　由${esc(own.name)}執行`;
@@ -299,7 +324,7 @@ function voteView() {
     if (o.leap) { const n = E.voters(st).filter(p => st.votes[p.id] === i).length; sub = `<b class="shl">${E.shardsOf(st).slice(0, o.n || 2).map(shIcon).join('')}用去${o.n === 1 ? '一' : '兩'}塊碎片</b>　${esc(o.d)}${net.solo ? '' : `${hid ? '' : `已有 ${n} 人同意，`}需要 ${E.editNeed(st)} 人。`}`; }
     return `<button class="${mine === i ? 'on' : ''}${nd.type === 'node' && nd.step === 1 && !i ? ' last' : ''}" data-a="vote" data-v="${i}"${costV(nd, o)}><span>${nd.view && !o.word && !o.past && !o.who && !o.fl && !o.gw && !o.back ? 'ABCDE'[i] + '　' : ''}${o.id && C.RELICS[o.id] ? icon(o.id, 'relic') : ''}${esc(o.word || o.gw || o.rc || o.past || o.who || o.leap || o.stay || o.id ? o.t : mask(o.t, i))}</span><span class="pc">${pc}</span><small class="dim">${sub}</small>${hid ? '' : net.solo ? '' : `<span class="vs">${dots(ids)}</span>`}</button>`;
   }).join('');
-  return (nd.mine ? choiceBody(nd.mine) : '') + (nd.mine ? '' : head(nd)) + (nd.mine ? `<hr class="turn">${head(nd)}` : '') + lastBar(nd) + (nd.pre && nd.fx && nd.fx.length ? `<div class="note owed"><p>${esc(nd.pre)}</p>${nd.fx.map(f => `<b>${esc(f)}</b>`).join('')}</div>` : preView(nd) + (nd.fx && nd.fx.length ? `<ul class="fx">${nd.fx.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : '')) + goView(nd) + (nd.edit && my && Object.hasOwn(W.EDITS, nd.id) ? storyView(nd) : (nd.chose ? `<p class="dim" style="margin:10px 0 0">${nd.how ? esc(nd.how) : ''}你們選了：${esc(nd.chose)}</p>` : '') + para(nd.x) + atView(nd)) + (nd.void ? `<p class="past">${nd.void}</p>` : '') + (nd.type === 'node' ? G.ruleBox(nd) + G.wayBox(GX(), nd) : '') + eatView(nd, my) + bitsView(nd) + taskNote(nd) + whisper(nd) + seeView(nd) + recBox(nd) + seepView(nd) + (nd.type === 'tempt' && nd.t.includes(net.uid) && Q.temptLine(my) ? para(Q.temptLine(my)) : '') + (nd.tip ? `<div class="note sm">${nd.tip}</div>` : '') + corBox() + w + (nd.type === 'path' && st.moved !== undefined && st.prog ? `<small class="dim">${st.moved > 0 ? `剛才前進了 ${st.moved} 步。` : st.moved < 0 ? `剛才後退了 ${-st.moved} 步。` : '剛才繞了一圈，沒有前進。'}走滿 ${E.GOAL} 步便到達這一稿的盡頭。</small>` : '') + (nd.lead && nd.o[nd.lead.i] ? `<div class="say">${av(C.HG)}<div>迴觀望向${['第一', '第二'][nd.lead.i]}扇門：「${esc(nd.lead.x)}」</div></div>` : '') + `<div class="opts">${opts}</div>` + (nd.o.some(o => o.st) ? '<button class="q sm" data-a="how">怎樣判定？</button>' : '') + (nd.o.some(o => o.leap || o.fl === 'shard') ? shHelp : '') + (hid ? '<small class="dim">匿名投票：結束前看不見各人的選擇。</small>' : waiting(st.votes, E.voters(st)));
+  return (nd.mine ? choiceBody(nd.mine) : '') + (nd.mine ? '' : head(nd)) + (nd.mine ? `<hr class="turn">${head(nd)}` : '') + lastBar(nd) + (nd.pre && nd.fx && nd.fx.length ? `<div class="note owed"><p>${esc(nd.pre)}</p>${nd.fx.map(f => `<b>${esc(f)}</b>`).join('')}</div>` : preView(nd) + (nd.fx && nd.fx.length ? `<ul class="fx">${nd.fx.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : '')) + goView(nd) + (nd.edit && my && Object.hasOwn(W.EDITS, nd.id) ? storyView(nd) : (nd.chose ? `<p class="dim" style="margin:10px 0 0">${nd.how ? esc(nd.how) : ''}你們選了：${esc(nd.chose)}</p>` : '') + para(nd.x) + atView(nd)) + (nd.void ? `<p class="past">${nd.void}</p>` : '') + (nd.type === 'node' ? G.ruleBox(nd) + G.wayBox(GX(), nd) : '') + eatView(nd, my) + bitsView(nd) + taskNote(nd) + whisper(nd) + seeView(nd) + recBox(nd) + seepView(nd) + (nd.type === 'tempt' && nd.t.includes(net.uid) && Q.temptLine(my) ? para(Q.temptLine(my)) : '') + (nd.tip ? `<div class="note sm">${nd.tip}</div>` : '') + corBox() + w + (nd.type === 'path' && st.moved !== undefined && st.prog ? `<small class="dim">${st.moved > 0 ? `剛才前進了 ${st.moved} 步。` : st.moved < 0 ? `剛才後退了 ${-st.moved} 步。` : '剛才繞了一圈，沒有前進。'}走滿 ${E.GOAL} 步便到達這一稿的盡頭。</small>` : '') + (nd.lead && nd.o[nd.lead.i] ? `<div class="say">${av(C.HG)}<div>迴觀望向${['第一', '第二'][nd.lead.i]}扇門：「${esc(nd.lead.x)}」</div></div>` : '') + (rolls && !net.solo ? `<p class="sm dim helpr">要擲骰的，由成功率最高的一位去做，與誰投票無關。${E.humans(st).length > 1 ? `其他人每有一位同意，成功率 +${5 + E.relicSum(st, 'assist')}${hid ? '，擲骰時才計算' : ''}。` : ''}</p>` : '') + `<div class="opts">${opts}</div>` + (nd.o.some(o => o.st) ? '<button class="q sm" data-a="how">怎樣判定？</button>' : '') + (nd.o.some(o => o.leap || o.fl === 'shard') ? shHelp : '') + (hid ? '<small class="dim">匿名投票：結束前看不見各人的選擇。</small>' : waiting(st.votes, E.voters(st)));
 }
 // 戰鬥過程逐項播放：記下每一項何時開始，重畫畫面也不會由頭播過
 let play = {}, playKey = '', playEnd = 0, roller = null, nextRow = null;
@@ -311,13 +336,13 @@ function feedView(list, fight) {
   const later = list.filter(x => play[x.q] > t + 15); list = list.filter(x => play[x.q] <= t + 15);
   clearTimeout(nextRow); if (later.length) nextRow = setTimeout(() => { if (view === 'room' && st && st.phase !== 'lobby') render(); }, Math.max(20, play[later[0].q] - t)); else if (fight && playEnd > t) nextRow = setTimeout(() => { if (view === 'room' && st && st.phase === 'combat') render(); }, playEnd - t + 30);
   if (playEnd > t && !roller) roller = setInterval(() => { const n = performance.now(); document.querySelectorAll('.roll').forEach(e => { e.textContent = n > +e.dataset.e ? e.dataset.r : 1 + Math.floor(Math.random() * 100); }); if (n > playEnd + 200) { clearInterval(roller); roller = null; } }, 60);
-  let rd = 0;
+  let rd = 0; const last = Math.max(0, ...list.map(x => x.rd || 0)); // 動作描寫只在最近一個回合顯示，較早的只留結果
   const row = x => {
     const s = play[x.q], d = `animation-delay:${Math.round(s - t)}ms`, d2 = `animation-delay:${Math.round(s - t + 520)}ms`, h = x.rd !== rd && !x.turn ? `<li class="rd sm">第 ${rd = x.rd} 回合</li>` : '';
     if (x.turn) return `<li class="note" style="${d}">${esc(x.turn)}</li>`; if (x.note) return h + `<li style="${d}" class="sm">${esc(x.note)}</li>`;
     if (x.foe) return h + `<li class="foeact" style="${d}"><b>敵人行動：${esc(x.foe)}</b>　攻擊${x.t.map(esc).join('、')}${x.cut ? `，擋下 ${x.cut} 點` : ''}<div class="res" style="${d2}">${x.hit.length > 1 && x.hit.every(h => h.endsWith('毫髮無損')) ? '全部人毫髮無損' : x.hit.map(esc).join('，')}${x.fx.map(f => `<br>${esc(f)}`).join('')}${x.say ? sayBox(x.say) : ''}</div></li>`;
-    const p = st.players.find(q => q.id === x.id) || { name: x.name, color: 0 }, sk = x.sk === 'flee' ? '尋找退路' : C.SKILLS[x.sk].n;
-    return h + `<li style="${d}"><span class="boing" style="${d}">${av(p)}</span><div><b>${esc(x.name)}</b> 使出<b>${sk}</b><small class="dim need1">　${C.STATS[x.st]}判定，需要 ${x.target} 或以下</small><div class="res" style="${d2}"><b class="${x.k}">${E.ROLL_NAMES[x.k]}</b>${x.dmg ? `，傷害 ${x.dmg}${x.weak ? '（擊中弱點）' : ''}` : ''}${x.fx.length ? '。' + x.fx.map(esc).join('，') : ''}</div></div><span class="d ${x.k}"><span class="roll" data-r="${x.r}" data-e="${s + 520}">${s + 520 < t ? x.r : '…'}</span><small class="need2">需要 ${x.target}</small></span></li>`;
+    const mv = x.rd === last ? x.a || (C.SKILLS[x.sk] || {}).x : '', p = st.players.find(q => q.id === x.id) || { name: x.name, color: 0 }, sk = x.sk === 'flee' ? '尋找退路' : C.SKILLS[x.sk].n;
+    return h + `<li style="${d}"><span class="boing" style="${d}">${av(p)}</span><div><b>${esc(x.name)}</b> 使出<b>${sk}</b><small class="dim need1">　${C.STATS[x.st]}判定，需要 ${x.target} 或以下</small>${mv ? `<em class="mv sm">${esc(mv)}</em>` : ''}<div class="res" style="${d2}"><b class="${x.k}">${E.ROLL_NAMES[x.k]}</b>${x.dmg ? `，傷害 ${x.dmg}${x.weak ? '（擊中弱點）' : ''}` : ''}${x.fx.length ? '。' + x.fx.map(esc).join('，') : ''}</div></div><span class="d ${x.k}"><span class="roll" data-r="${x.r}" data-e="${s + 520}">${s + 520 < t ? x.r : '…'}</span><small class="need2">需要 ${x.target}</small></span></li>`;
   };
   const ol = a => (rd = 0, a.length ? `<ol class="feed">${a.map(row).join('')}</ol>` : ''), top = Math.max(0, ...list.map(x => x.rd || 0));
   // 戰鬥後只展開最後兩回合。戰鬥中展開整個回合：由自己上一次行動或這一回合開頭算起（取較早的），一直到最新一項，全部列出；之前的收起
@@ -336,7 +361,7 @@ function onStage() {
 }
 const sayBox = y => { const p = st.players.find(q => q.id === y.id); return p ? `<div class="say">${av(p)}<div>「${esc(y.t)}」</div></div>` : ''; };
 function orderBar() {
-  const nd = st.node, up = E.standing(st), f = up.filter(p => E.isFast(st, p)), s = up.filter(p => !E.isFast(st, p)), chip = p => `<span class="${st.acts[p.id] ? 'done' : ''}">${av(p, true)}${esc(p.name)} ${E.speedOf(st, p)}</span>`;
+  const nd = st.node, up = E.bySpeed(st, E.standing(st)), f = up.filter(p => E.isFast(st, p)), s = up.filter(p => !E.isFast(st, p)), chip = p => `<span class="${nd.turn === 'slow' && f.includes(p) ? 'done' : ''}">${av(p, true)}${esc(p.name)} ${E.speedOf(st, p)}${st.acts[p.id] && st.acts[p.id] !== 'whisper' ? '<b class="pickd">已選</b>' : ''}</span>`;
   return `<div class="order sm" aria-label="行動次序"><b>行動次序（數字是速度）</b><div>${f.length ? `<span class="grp ${nd.turn === 'fast' ? 'now' : ''}">${f.map(chip).join('')}</span><i></i>` : ''}<span class="grp foe1">${esc(nd.n)} ${nd.spd}</span>${s.length ? `<i></i><span class="grp ${nd.turn === 'slow' ? 'now' : ''}">${s.map(chip).join('')}</span>` : ''}</div></div>`;
 }
 // 正在生效的效果，按敵人、全隊、各人分行
@@ -346,14 +371,14 @@ function effView() {
   return `<div class="effs sm"><b>身上的效果</b>${who.map(w => `<div>${name(w)}${all.filter(x => x.w === w).map(x => `<span class="eff"><b>${x.n}</b>${x.d}<small>（${x.t}）</small></span>`).join('')}</div>`).join('')}</div>`;
 }
 function combatView() {
-  const nd = st.node, my = me_(), e = nd.boss ? C.BOSSES[nd.id] : C.ENEMIES[nd.id], A = nd.atk, wait = E.awaited(st), mine = wait.some(p => p.id === net.uid) && !st.acts[net.uid];
+  const nd = st.node, my = me_(), e = nd.boss ? C.BOSSES[nd.id] : C.ENEMIES[nd.id], A = nd.atk, wait = E.awaited(st), mine = wait.some(p => p.id === net.uid), took = mine && st.acts[net.uid];
   const { cut, base: real } = E.foeHit(st), arm = my && E.weaponSkill(my);
   const ks = my ? E.skillsOf(my) : [], cool = k => (my.cd[k] || 0) > nd.round, flee = !nd.boss && nd.id !== 'typo', key = `${st.pid}.${nd.round}`; if (aim.key !== key) aim = { key, k: null };
   const sel = aim.k && (aim.k === 'flee' ? flee : ks.includes(aim.k) && !cool(aim.k)) ? aim.k : ks.find(k => !cool(k)), stat = k => (k === 'flee' ? 'dex' : C.SKILLS[k].st === 'best' ? E.bestStat(st, my) : C.SKILLS[k].st);
   const cell = k => `<button data-a="aim" data-v="${k}" aria-pressed="${k === sel}" class="${k === sel ? 'on' : ''}" ${k !== 'flee' && cool(k) ? 'disabled' : ''}><span><b>${k === 'flee' ? '尋找退路' : C.SKILLS[k].n}</b> <small>${C.STATS[stat(k)]}</small></span><span class="pc">${k === 'flee' ? E.chance(st, my, E.fleeOpt(st, my), 0) + '%' : cool(k) ? (my.cd[k] - nd.round > 1 ? `隔 ${my.cd[k] - nd.round - 1} 回合` : '下回合') : E.chance(st, my, C.SKILLS[k], nd.whisper || 0) + '%'}</span></button>`;
   const info = k => k === 'flee' ? `<b>成功${E.exitsNeeded(st) > 1 ? `滿 ${E.exitsNeeded(st)} 次（現在 ${nd.exits} 次）` : ''}便全隊撤退，沒有戰利品，探索後退 2 步。</b><small class="dim">速度愈快愈容易。</small>` : `<b>${C.SKILLS[k].d}</b>${nd.known && e.weak === stat(k) && C.SKILLS[k].dmg ? '<b class="red">擊中弱點，傷害 +2。</b>' : ''}<small class="dim">${k === arm ? (my.hand ? `武器「${C.EQUIP[my.hand].n}」的技能。` : '這是自己獨有的一招。') : ''}${C.SKILLS[k].x}</small>`;
-  let act = '';
-  if (my && !my.down) act = `<h3>${mine ? '輪到你了，選一招' : st.acts[net.uid] ? '你已經行動，等待其他人' : '你的速度較慢，敵人行動之後才輪到你'}<small class="ownq">你的生命 ${my.hp}/${E.maxHp(st, my)}　自我 ${my.self}/${E.maxSelf(st, my)}</small></h3><div class="opts acts">${ks.map(cell).join('')}${flee ? cell('flee') : ''}</div><div class="aim"><div>${info(sel)}</div><button class="go" data-a="act" data-v="${sel}" ${mine ? '' : 'disabled'}>${mine ? '擲骰' : '等一等'}</button></div><button class="q sm" data-a="how">怎樣判定？</button>`;
+  let act = ''; const nameOf = k => (k === 'flee' ? '尋找退路' : C.SKILLS[k].n);
+  if (my && !my.down) act = `<h3>${took ? `你選了「${nameOf(took)}」，選齊便一起出手` : mine ? '輪到你了，選一招' : E.isFast(st, my) ? '你這回合已經出手，等較慢的隊友' : '你的速度較慢，敵人行動之後才輪到你'}<small class="mine">你的生命 ${my.hp}/${E.maxHp(st, my)}　自我 ${my.self}/${E.maxSelf(st, my)}</small></h3><div class="opts acts">${ks.map(cell).join('')}${flee ? cell('flee') : ''}</div><div class="aim"><div>${info(sel)}</div><button class="go" data-a="act" data-v="${sel}" ${mine && sel !== took ? '' : 'disabled'}>${!mine ? '等一等' : !took ? wait.length > 1 ? '選定' : '擲骰' : sel === took ? '已選好' : '改用這招'}</button></div><button class="q sm" data-a="how">怎樣判定？</button>`;
   else if (my) act = `<div class="opts"><button data-a="act" data-v="whisper" ${st.acts[net.uid] ? 'disabled' : ''}><b>低語</b><small class="dim" style="grid-column:1/-1">你是殘頁，不能行動，但可以令隊友這回合的成功率 +5。</small></button></div>`;
   const log = nd.feed.length ? feedView(nd.feed, true) : ['', ''];
   const next = `<div class="intent"><b>敵人的下一招：${esc(A.n)}</b><span>${A.all ? '全隊' : A.t.map(id => esc(st.players.find(p => p.id === id).name)).join('、')}　${A.kind === 'hp' ? '生命' : '自我'} −${real}${cut ? `（原本 −${A.d}）` : ''}</span></div>`;
@@ -370,7 +395,7 @@ function plate() {
 }
 // 個人任務：只有本人看見的一段。選了之後留在原處顯示結果
 function ownBox(nd) {
-  const p = me_(), m = p && nd.my && nd.my[p.id]; if (!m) return ''; const done = m.r !== undefined, btn = (i, x) => `<button data-a="own" data-v="${i}">${x}</button>`;
+  const p = me_(), m = p && nd.my && nd.my[p.id]; if (!m) return ''; const done = m.r !== undefined, btn = (i, x) => `<button data-a="own" data-v="${i}"${cost(m.k === 'g' ? '選了之後，這一局不能換' : '選了之後不能反悔')}>${x}</button>`;
   const head = `<h3>你自己的事</h3>${net.solo ? '' : '<p class="sm dim">只有你看見，由你自己選。</p>'}`;
   if (m.k === 'g') { const T = tasksOf(p).map(g => ({ g, ...Q.taskText(p, g) })), one = g => `<p>${esc(g.x)}</p><p class="sm"><b>怎樣才算做到</b>　${DOIT[g.g]}</p>`;
     return `<section class="ownq">${head}${done ? `<p class="dim">你答應了自己：${T[m.r].n}</p>${one(T[m.r])}<p class="sm dim">不用另外走路，冒險途中順便便會做到。進度寫在狀態欄。做不完也不要緊。</p>` : `${para(Q.askText(p))}<div class="opts">${T.map((g, i) => btn(i, `<b>${g.n}</b><small>${esc(g.x)}</small><small class="dim">${DOIT[g.g]}</small>`)).join('')}</div>`}</section>`; }
@@ -387,7 +412,7 @@ function resultView() {
   if (st.node.type === 'open') { const p = me_(); return head({ n: st.node.n }) + preView(st.node) + (p ? para(Q.openText(p, p.q.o)) : '') + readyBtn('走進去'); }
   if (st.node.type === 'choice') return choiceView(); if (st.node.type === 'duel') return duelView(st.node);
   const nd = st.node, r = nd.roll, isLayer = nd.type === 'layer', act = r && st.players.find(p => p.id === nd.actor);
-  return head(isLayer ? { ...nd, n: E.titleOf(st) || nd.n } : nd, nd.src ? `<small class="dim">${nd.src}</small>` : '') + (nd.chose ? `<p class="dim" style="margin:10px 0 0">${nd.how ? esc(nd.how) : ''}你們選了：${esc(nd.chose)}</p>` : '') +
+  return (isLayer && C.STORIES[st.story] ? layerHead() : head(nd)) + (nd.src ? `<small class="dim">${nd.src}</small>` : '') + (nd.chose ? `<p class="dim" style="margin:10px 0 0">${nd.how ? esc(nd.how) : ''}你們選了：${esc(nd.chose)}</p>` : '') +
     (r ? `<div class="die ${r.k}"><i id="die">${r.r}</i><div class="grow"><b>${E.ROLL_NAMES[r.k]}</b><br><small class="dim">${esc(act ? act.name : '')}的${C.STATS[nd.st]}判定：擲出 ${r.r}，需要 ${r.target} 或以下${r.k === 'crit' ? `。擲出 ${act && act.trait === 'gambler' ? `10 或以下便是大成功（${C.TRAITS.gambler.n}）` : '5 或以下便是大成功'}` : r.k === 'fumble' ? (r.r > 90 ? `。${act && act.trait === 'gambler' ? '91 或以上' : '96 或以上'}便是大失敗` : '。骰子餓了，重複數字當作大失敗') : ''}${r.re ? `。第一次擲出 ${r.re}，${r.by === 'clock' ? '「分秒不差」把時間撥了回去，' : '已由明日的貝殼'}重擲` : ''}</small>${scale(r.r, r.target, r.k, act && act.trait === 'gambler' ? 10 : 5)}</div></div>` : '') + (nd.feed ? feedView(nd.feed) : '') + (nd.edited ? editedView(nd.edited) : '') + (nd.slip ? slipDone(nd.slip) : '') + (nd.pass ? para(nd.pass) : '') + para(nd.x) + (isLayer && nd.x2 ? `<p class="red at-x">${esc(nd.x2)}</p>` : '') + (nd.back ? para(nd.back) : '') + (nd.carry ? para(nd.carry) : '') + (nd.toting ? para(nd.toting) : '') + bitsView(nd) + seepView(nd) + (nd.x2 && !isLayer ? `<p>${esc(nd.x2)}</p>` : '') + (nd.mem ? memView(nd.mem) : '') + (isLayer ? corBox() + gotView(nd) : '') + (nd.clue && nd.clue[net.uid] !== undefined ? `<div class="note"><b class="sm">只有你看見</b><br>${esc(Q.clueText(me_(), nd.clue[net.uid]))}</div>` : '') + taskNote(nd) + (nd.end ? `<div class="note"><b>${esc(nd.end.n)}</b><br>${esc(nd.end.x)}</div>` : '') + (nd.keep ? `<div class="note keepn">${keepIcon(nd)}<div><b>紀念品：${esc(nd.keep.n)}</b><br>${esc(nd.keep.d)}</div></div>` : '') + (nd.say ? sayBox(nd.say) : '') +
     (nd.fx && nd.fx.length ? `<ul class="fx">${nd.fx.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : '') + (nd.shard && E.shardsOf(st).length >= H.SHARD_MAX ? fullNote() : '') + (nd.note != null ? `<div class="note sm"><b>頁邊註</b><br>${C.NOTES[nd.note]}</div>` : '') + (nd.sheet ? `<div class="note sm"><b>頁邊註</b><br>${sheetText(nd.sheet)}</div>` : '') + ownBox(nd) + readyBtn('繼續', nd.my && me_() && nd.my[net.uid] && nd.my[net.uid].r === undefined);
 }
@@ -409,28 +434,34 @@ function readyBtn(t, wait) { const n = E.humans(st); return `<div class="row" st
 function pickView() {
   if (st.node.kind === 'node') return head(st.node) + G.nodeView(GX()) + waiting(st.ready, E.humans(st));
   const nd = st.node, of = nd.offers[net.uid] || [], done = st.ready[net.uid] !== undefined, my = me_(), dis = done ? 'disabled' : '', on = i => (st.ready[net.uid] === i ? 'on' : '');
-  if (nd.kind === 'choice') { const e = my ? Q.REASONS[Q.taleOf(my).y].end : null; return head({ n: e ? e.n : nd.n }) + lastBar(nd) + (e ? (my.q && my.q.g && my.q.a1 ? para(Q.leadText(my, leanOf(my))) : '') + para(e.x) + `<div class="opts">${of.map((c, i) => [e.o[endAt(c)], i]).map(([o, i]) => `<button data-a="pick" data-v="${i}" ${dis} class="${on(i)}"><b>${o.t}</b></button>`).join('')}</div>` : '') + (net.solo ? '' : '<small class="dim">這是你自己的決定，不用投票。全部人選好之後，會一起揭曉。</small><br>') + waiting(st.ready, E.humans(st)); }
+  if (nd.kind === 'choice') { const e = my ? Q.REASONS[Q.taleOf(my).y].end : null; return head({ n: e ? e.n : nd.n }) + lastBar(nd) + (e ? (my.q && my.q.g && my.q.a1 ? para(Q.leadText(my, leanOf(my))) : '') + para(e.x) + `<div class="opts">${of.map((c, i) => [e.o[endAt(c)], i]).map(([o, i]) => `<button data-a="pick" data-v="${i}"${cost('這是最後的決定，選了便不能改')} ${dis} class="${on(i)}"><b>${o.t}</b></button>`).join('')}</div>` : '') + (net.solo ? '' : '<small class="dim">這是你自己的決定，不用投票。全部人選好之後，會一起揭曉。</small><br>') + waiting(st.ready, E.humans(st)); }
   const at = (st.born % 10) + st.layer + st.players.indexOf(my) * 3, full = nd.kind === 'skill' && my && E.learnFull(my);
   const opt = (i, x, main, sub, extra = '', pay = '') => `<button data-a="pick" data-v="${i}"${cost(pay)} ${dis} class="feel ${on(i)}${full && swap.pid === st.pid && swap.i === i ? ' on' : ''}"><span>${main}</span><small>${sub}</small>${extra}</button>`;
   const list = of.map((id, i) => {
-    if (nd.kind === 'grow') return opt(i, id, F.line(F.GROW[id], at), `<b>${C.STATS[id]} +5</b>　${my.stats[id]} 變成 ${Math.min(E.STAT_CAP, my.stats[id] + 5)}`);
-    if (nd.kind === 'skill') { const x = C.SKILLS[id]; return opt(i, id, F.LEARN[id] || x.x, `學會<b>「${x.n}」</b>（${stName(x.st)}）　${x.d}`); }
-    const e = C.EQUIP[id], old = my[e.k]; return opt(i, id, F.line(F.GEAR[e.k], at), `${icon(id, e.k)}${C.SLOTS[e.k]}<b>「${e.n}」</b>　${e.d}${e.sk ? `。武器技能「${C.SKILLS[e.sk].n}」（${stName(C.SKILLS[e.sk].st)}）：${C.SKILLS[e.sk].d}` : ''}`, `<small class="dim"><em>${e.x}</em>${old ? `<br>會換走「${C.EQUIP[old].n}」（${E.gearIn(my, e.k).d}）${swapNote(my, old)}` : ''}</small>`, old ? `換走身上的「${C.EQUIP[old].n}」${E.fromHome(my, old) ? '，不會有墨' : ''}` : ''); }).join('');
+    if (nd.kind === 'grow') return opt(i, id, F.line(F.GROW[id], at), `<b>${C.STATS[id]} +5</b>　${my.stats[id]} 變成 ${Math.min(E.STAT_CAP, my.stats[id] + 5)}`, '', `提高${C.STATS[id]}，選了便不能換`);
+    if (nd.kind === 'skill') { const x = C.SKILLS[id]; return opt(i, id, F.LEARN[id] || x.x, `學會<b>「${x.n}」</b>（${stName(x.st)}）　${x.d}`, '', full ? '' : `學會「${x.n}」，其餘的便錯過了`); }
+    const e = C.EQUIP[id], old = my[e.k]; return opt(i, id, F.line(F.GEAR[e.k], at), `${icon(id, e.k)}${C.SLOTS[e.k]}<b>「${e.n}」</b>${old ? '' : `　${gearD(e)}`}`, `${cmp(my, id)}<small class="dim"><em>${e.x}</em></small>`, old ? `換走身上的「${C.EQUIP[old].n}」${E.fromHome(my, old) ? '，不會有墨' : ''}` : `拿走「${e.n}」，其餘的便錯過了`); }).join('');
   const why = { grow: '選一項感受，那項能力會永遠提高。', skill: full ? `選一招學起來，以後戰鬥可以使用。你已經學了 ${E.learned(my).length} 招，最多 ${E.LEARN_MAX} 招，再學便要放下一招。` : `選一招學起來，以後戰鬥可以使用。學來的技能最多 ${E.LEARN_MAX} 招。`, equip: '每人可以拿一件，同一類的舊物會被換走。' }[nd.kind];
   const drop = full && !done && swap.pid === st.pid && of[swap.i] ? `<div class="note" id="swap"><b>要放下哪一招，換成「${C.SKILLS[of[swap.i]].n}」？</b><div class="opts">${E.learned(my).map(k => `<button data-a="dropsk" data-v="${k}"${cost(`放下「${C.SKILLS[k].n}」，以後不能再用`)} class="feel"><span>放下「${C.SKILLS[k].n}」</span><small>${C.SKILLS[k].d}</small></button>`).join('')}</div><button class="q" data-a="noswap">再想一想</button></div>` : '';
   const no = { skill: '讓它過去，甚麼也不學', equip: '看一看便好，甚麼也不拿' }[nd.kind];
-  return growView(nd, my) + head(nd) + para(nd.x) + `<p class="sm dim">${why}</p><div class="opts">${list}</div>${drop}${no ? `<button class="q" data-a="pick" data-v="9" ${dis}>${no}</button> ` : ''}${waiting(st.ready, E.humans(st))}`;
+  return growView(nd, my) + head(nd) + para(nd.x) + `<p class="sm dim">${why}</p><div class="opts">${list}</div>${drop}${no ? `<button class="q" data-a="pick" data-v="9"${cost('甚麼也不要，這一次便錯過了')} ${dis}>${no}</button> ` : ''}${waiting(st.ready, E.humans(st))}`;
 }
 // 成長檢定的結果：自己的逐項大字列出，隊友的一行交代
 function growView(nd, my) {
   const rows = nd.rows || []; if (!rows.length) return ''; const mine = rows.filter(r => my && r.id === my.id), rest = st.players.filter(p => p !== my && rows.some(r => r.id === p.id)), ups = mine.filter(r => r.g);
   return `<section class="grown"><h2>${!mine.length ? '隊友的成長' : ups.length ? `你成長了 ${ups.length} 項` : '這一次沒有成長'}</h2><p class="sm">這一稿擲過骰的能力，現在各擲一次。擲出的數字比能力高，便會成長。</p>${mine.map(r => `<div class="gr${r.g ? ' up' : ''}"><i>${r.r}</i><div><b>${C.STATS[r.k]}　${r.g ? `${r.v} → ${r.v + r.g}` : r.v}</b><span>${r.g ? `擲出 ${r.r}，高過 ${r.v}` : r.r > r.v ? '已經到頂' : `擲出 ${r.r}，沒有高過 ${r.v}`}</span></div>${r.g ? `<strong>+${r.g}</strong>` : ''}</div>`).join('')}${rest.map(p => { const g = rows.filter(r => r.id === p.id && r.g); return `<p class="sm"><b>${esc(p.name)}</b>　${g.length ? g.map(r => `${C.STATS[r.k]} +${r.g}`).join('，') : '沒有成長'}</p>`; }).join('')}</section>`;
 }
-const swapNote = (my, old) => (C.EQUIP[old].own ? '' : E.fromHome(my, old) ? `。${GU.backInk}` : '，舊的可以化成 3 滴墨');
+const gearD = e => `${e.d}${e.sk ? `。武器技能「${C.SKILLS[e.sk].n}」（${stName(C.SKILLS[e.sk].st)}）：${C.SKILLS[e.sk].d}` : ''}`;
+// 換裝備之前的比較：現在的一件、新的一件、舊的會怎樣
+function cmp(my, id) {
+  const e = C.EQUIP[id], old = my && my[e.k]; if (!my) return ''; if (!old) return `<span class="cmp"><b>「${C.SLOTS[e.k]}」這一格是空的，不會換走任何東西。</b></span>`;
+  const o = E.gearIn(my, e.k), n = C.EQUIP[old].own ? '專屬物品，換下便沒有了。' : E.fromHome(my, old) ? `「${o.n}」${GU.backInk.replace(/^這一件/, '')}` : `「${o.n}」會化成 ${E.OLD_WORTH} 滴墨${st.purse ? '；有隊友這一格是空的，也可以送給對方' : ''}。`;
+  return `<span class="cmp"><b>會換走身上的「${o.n}」</b><i>現在</i><span>${o.n}　${gearD(o)}</span><i>換成</i><span>${e.n}　${gearD(e)}</span><i>舊的</i><span>${n}</span></span>`;
+}
 const goodOf = g => (g.k === 'heal' ? { n: '熱湯', d: '全隊生命與自我 +3', x: '湯裡浮着幾個字，拼起來是「慢用」。' } : g.k === 'word' ? { n: `一個「${g.id}」字`, d: (st.words || []).length >= W.BAG_MAX && !g.sold ? '字囊已經滿了。' : '放進全隊共用的字囊，可以用來改字。', x: '攤主用紙把它包好，叮囑你們不要倒轉來拿。' } : g.k === 'shard' ? { n: `${shIcon(g.id)}一塊「${H.MOTIFS[g.id].n}」的碎片`, d: E.shardsOf(st).length >= H.SHARD_MAX && !g.sold ? '已經有兩塊了。' : '集齊兩塊，可以在分岔口走進另一個故事。', x: `拿近一點，便感覺到${H.MOTIFS[g.id].hint}。` } : (g.k === 'equip' ? C.EQUIP : C.RELICS)[g.id]);
 function shopView() {
   const nd = st.node;
-  return head(nd) + para(nd.x) + bitsView(nd) + seeView(nd) + `<p><b>${st.purse ? '你的墨滴' : '墨滴'} ${myInk()}</b></p>${st.purse ? inkBtn() : ''}<div class="opts">${nd.goods.map((g, i) => { const x = goodOf(g); return `<button data-a="buy" data-v="${i}" ${g.sold || (!st.purse || g.k === 'equip' ? myInk() < g.cost : false) || (g.k === 'shard' && E.shardsOf(st).length >= H.SHARD_MAX) || (g.k === 'word' && ((st.words || []).length >= W.BAG_MAX || st.words.includes(g.id))) ? 'disabled' : ''}${st.purse && g.k !== 'equip' ? '' : cost(`付 ${g.cost} 滴墨${g.k === 'equip' && me_()?.[C.EQUIP[g.id].k] ? `，換走身上的「${E.gearIn(me_(), C.EQUIP[g.id].k).n}」${E.fromHome(me_(), me_()[C.EQUIP[g.id].k]) ? '。' + GU.backInk : ''}` : ''}`)}><b>${['equip', 'relic'].includes(g.k) ? icon(g.id, g.k === 'equip' ? C.EQUIP[g.id].k : 'relic') : ''}${x.n}</b><span class="pc">${g.sold ? `${esc(g.sold)}已買` : `${g.cost} 滴`}</span><small class="dim" style="grid-column:1/-1">${g.k === 'equip' ? `${x.sk ? `武器，自己使用。技能「${C.SKILLS[x.sk].n}」：${C.SKILLS[x.sk].d}` : `裝備在自己身上（${C.SLOTS[x.k]}）。`}` : g.k === 'relic' ? '全隊共用。' : ''}${x.d}</small><small class="dim" style="grid-column:1/-1"><em>${x.x}</em></small>${G.poolLine(GX(), g)}</button>`; }).join('')}</div>` + (nd.goods.some(g => g.k === 'shard') ? shHelp : '') + (nd.goods.some(g => g.k === 'shard' && g.sold) && E.shardsOf(st).length >= H.SHARD_MAX ? fullNote() : '') + readyBtn('離開攤檔');
+  return head(nd) + para(nd.x) + bitsView(nd) + seeView(nd) + `<p><b>${st.purse ? '你的墨滴' : '墨滴'} ${myInk()}</b></p>${st.purse ? inkBtn() : ''}<div class="opts">${nd.goods.map((g, i) => { const x = goodOf(g); return `<button data-a="buy" data-v="${i}" ${g.sold || (!st.purse || g.k === 'equip' ? myInk() < g.cost : false) || (g.k === 'shard' && E.shardsOf(st).length >= H.SHARD_MAX) || (g.k === 'word' && ((st.words || []).length >= W.BAG_MAX || st.words.includes(g.id))) ? 'disabled' : ''}${st.purse && g.k !== 'equip' ? '' : cost(`付 ${g.cost} 滴墨${g.k === 'equip' && me_()?.[C.EQUIP[g.id].k] ? `，換走身上的「${E.gearIn(me_(), C.EQUIP[g.id].k).n}」${E.fromHome(me_(), me_()[C.EQUIP[g.id].k]) ? '。' + GU.backInk : ''}` : ''}`)}><b>${['equip', 'relic'].includes(g.k) ? icon(g.id, g.k === 'equip' ? C.EQUIP[g.id].k : 'relic') : ''}${x.n}</b><span class="pc">${g.sold ? `${esc(g.sold)}已買` : `${g.cost} 滴`}</span><small class="dim" style="grid-column:1/-1">${g.k === 'equip' ? `${x.sk ? '武器' : C.SLOTS[x.k]}，自己使用。${!g.sold && me_()?.[x.k] ? '' : gearD(x)}` : `${g.k === 'relic' ? '全隊共用。' : ''}${x.d}`}</small>${g.k === 'equip' && !g.sold ? cmp(me_(), g.id) : ''}<small class="dim" style="grid-column:1/-1"><em>${x.x}</em></small>${G.poolLine(GX(), g)}</button>`; }).join('')}</div>` + (nd.goods.some(g => g.k === 'shard') ? shHelp : '') + (nd.goods.some(g => g.k === 'shard' && g.sold) && E.shardsOf(st).length >= H.SHARD_MAX ? fullNote() : '') + readyBtn('離開攤檔');
 }
 const endWrite = () => { const p = me_(), k = B.runKey(st.born); return !p ? '' : meta.todo.some(t => t.b === k) ? D.writeBox(meta, k, DX) : D.wroteBox(meta, k, p.cid, DX); };
 function endView() {
@@ -468,13 +499,12 @@ function game() {
 /* ---------- 畫面更新 ---------- */
 // 同一帳號在另一處接手了這個座位：這一處停下，隨時可以改回來
 const takenView = () => `<div class="wrap"><header class="top">${TITLE}</header><h1 style="margin-top:32px">已在另一處開啟</h1><p style="margin-top:14px">${net.solo ? '你在另一個分頁打開了單人冒險，所以這一頁停下來了。進度沒有遺失。' : '同一個帳號在另一個分頁或另一部裝置進入了這個房間，所以這一頁停下來了。你仍然在隊伍裡，進度沒有遺失。'}</p><div class="row"><button class="go" data-a="here">改回在這裡玩</button><button class="q" data-a="aside">回到首頁</button></div></div>`;
-// 翻到新的一頁：新的一稿先翻開封面，然後文字逐段浮現。剛重新載入或接手的第一頁不播。戰鬥有自己的播放次序
+// 翻到新的一頁：文字逐段浮現；新的一稿，異變會走進標題（見 style.css 的 .ttl）。剛重新載入或接手的第一頁不播。戰鬥有自己的播放次序
 let turned = false;
 // 走進新的事件才翻頁；看結果、分岔口的投票和戰鬥回合都不翻
 const newScene = nd => (st.phase === 'vote' && ['event', 'errand', 'tempt', 'rest', 'first'].includes(nd.type)) || (nd.type === 'node' && nd.step === 1) || nd.kind === 'node' || st.phase === 'shop' || (st.phase === 'combat' && nd.round === 1 && !Object.keys(st.acts || {}).length && !nd.feed.length);
 function turnPage() {
-  const nd = st.node, go = () => { if (view !== 'room' || !$('.stage')) return; if (st.phase !== 'combat') X.start(); X.flow($('.stage')); };
-  if (nd.type === 'layer' && C.STORIES[st.story]) { const [mut, story] = E.titleParts(st); X.cover({ draft: E.draftName(st.layer), name: C.STORIES[st.story].n, src: C.STORIES[st.story].src || '', mut, story, cors: st.cors.map(c => C.CORS[c].n).join('、'), art: art(st.story) }, go); } else { X.skip(); if (newScene(nd)) X.leaf(); go(); }
+  if (newScene(st.node) || st.node.type === 'layer') X.leaf(); if (st.phase !== 'combat') X.start(); X.flow($('.stage'));
 }
 let lastHome = '', shownActs = '';
 // 手機：第二回合起輪到自己時，若招式在畫面以外，捲到剛好看得見「擲骰」。每回合只捲一次，播放完結果才捲
@@ -501,14 +531,14 @@ function render() {
   if (view === 'home' && html === lastHome && $('.home')) return; // 內容一樣便不重畫，以免打斷輸入
   app.innerHTML = html; lastHome = view === 'home' ? html : '';
   if (at >= 0 && $('#roomcode')) { $('#roomcode').focus(); $('#roomcode').setSelectionRange(at, at); }
-  if (say) $('#say') && ($('#say').value = say); if (act) document.getElementById(act)?.focus({ preventScroll: true }); else if (key) $(key)?.focus({ preventScroll: true }); filterLooks(); if ($('#pick')) { $('#look-o').scrollTop = list || 0; $('#pick').scrollTop = box || 0; } scrollChat();
+  if (say) $('#say') && ($('#say').value = say); if (act) document.getElementById(act)?.focus({ preventScroll: true }); else if (key) $(key)?.focus({ preventScroll: true }); if ($('#cut') && cu.o) X2.paint(cu.o, cu.v); filterLooks(); if ($('#pick')) { $('#look-o').scrollTop = list || 0; $('#pick').scrollTop = box || 0; } scrollChat();
 }
 // 墨跡由濃變淡：只在翻到這一頁或換字時播一次，別人投票時不重播
 // 手機改字：把要改的一句移到畫面中間，下面是固定在底部的字
 function seeWet() { if (innerWidth <= 820) $('.stage .wet')?.scrollIntoView({ block: $('#bk') ? 'start' : 'center' }); }
 function ink() { $('.stage .wet')?.classList.add('fresh'); }
 function dice() { const d = $('#die'); if (!d || shownRoll === st.pid || matchMedia('(prefers-reduced-motion:reduce)').matches) return; shownRoll = st.pid; const r = st.node.roll.r; let n = 0; const t = setInterval(() => { const e = $('#die'); if (!e || ++n > 9) { clearInterval(t); if (e) e.textContent = r; } else e.textContent = 1 + Math.floor(Math.random() * 100); }, 55); }
-function clock() { const e = $('#clock'); if (!e || !st) return; e.textContent = st.deadline ? `剩餘 ${Math.max(0, Math.ceil((st.deadline - net.now()) / 1000))} 秒` : ''; }
+function clock() { const e = $('#clock'); if (!e || !st) return; e.textContent = st.deadline ? `剩餘 ${Math.max(0, Math.ceil((st.deadline - net.now()) / 1000))} 秒` : st.settings.timer && !net.solo && E.humans(st).length > 1 && ['vote', 'combat', 'pick'].includes(st.phase) ? '有人選了才開始倒數' : ''; }
 function netLine() { const e = $('#net'); if (e) { e.textContent = online ? '' : '連線中斷，正在重新連接'; e.className = 'sm red'; } }
 function scrollChat() { const e = $('#chat'); if (e) e.scrollTop = e.scrollHeight; }
 setInterval(clock, 500);
@@ -583,7 +613,7 @@ const cheer = (a, old) => { const b = net && !net.solo ? a.filter(f => !f.solo) 
 // 還沒有角色便想出發：先去捏角色，記住原本想做的事，儲存之後接着做
 let want = null;
 function needChar(t, f) { if (curChar()) return true; want = { t, f }; edit(newChar()); return false; }
-function reset() { X.skip(); X.stop(); turned = false; joined = false; st = null; lastPid = -1; chat = []; openPl = null; app.innerHTML = ''; }
+function reset() { X.stop(); turned = false; joined = false; st = null; lastPid = -1; chat = []; openPl = null; app.innerHTML = ''; }
 function solo(resume) { if (resume && resume.born < meta.pz) resume = null; resume = E.withPlot(resume, meta.plot); if (resume) for (const p of resume.players) if (p.id === 'me') p.known = E.fitNotes(meta.notes); reset(); view = 'room'; net = soloNet(onState, resume, prefs().tutorial, prefs().intro); const c = curChar(); if (!resume) { net.dispatch({ type: 'join', char: { ...charFor(c), pl: meta.plot } }); if (fitPlot(meta.plot).rp && meta.team !== 3) net.dispatch({ type: 'settings', set: { hg: !!(meta.team & 1), mate: !!(meta.team & 2) } }); } render(); scrollTo(0, 0); }
 async function enter(code) {
   reset(); view = 'room'; render(); scrollTo(0, 0); const c = curChar();
@@ -615,10 +645,11 @@ const act = {
   reload: () => location.reload(), home: () => go('home'), back: () => { settle(); if (view === 'edit' && (dsNew || snap(draft) !== U.was)) modal('<h2>還未儲存</h2><p style="margin-top:12px">現在離開，剛才的改動便會消失。</p><div class="row"><button class="go" data-a="savechar">儲存角色</button><button data-a="backyes">不儲存，離開</button><button class="q" data-a="close">繼續捏</button></div>'); else act.backyes(); }, backyes: () => { modal(''); want = null; go(meta.chars.length ? 'chars' : 'home'); }, chars: () => { want = null; if (!meta.chars.length && !CAST.length) edit(newChar()); else go('chars'); }, book: () => go('book'),
   new: () => (meta.chars.length >= MAX ? toast(`最多保存 ${MAX} 位角色。想再捏，請先刪除一位。`) : edit(newChar())), edit: v => edit({ ...meta.chars.find(c => c.id === v), img: imgs[v] || '' }), hop: v => { const e = $(`#r-${v}`); e.scrollIntoView(); e.querySelector('h2').focus({ preventScroll: true }); }, use: v => { meta.cur = v; saveMeta(); render(); },
   del: v => { const c = meta.chars.find(x => x.id === v); modal(`<h2>刪除${esc(c.name)}？</h2><p style="margin-top:12px">刪除後無法復原。${B.pages(B.bookOf(meta, v)) ? `${esc(c.name)}的行記也會一併刪除，裡面有 ${B.pages(B.bookOf(meta, v))} 篇${Object.keys(B.oldPast(meta, v)).length ? `，另有 ${Object.keys(B.oldPast(meta, v)).length} 段舊頁` : ''}。` : ''}</p><div class="row"><button class="go" data-a="delyes" data-v="${esc(v)}">刪除</button><button data-a="close">取消</button></div>`); },
-  delyes: v => { meta.chars = meta.chars.filter(c => c.id !== v); meta.gone.push(v); B.drop(meta, v); setImg(v, ''); S.setStand(v, null); if (meta.cur === v) meta.cur = null; saveMeta(); modal(''); render(); }, close: () => modal(''),
+  delyes: v => { meta.chars = meta.chars.filter(c => c.id !== v); meta.gone.push(v); B.drop(meta, v); setImg(v, ''); S.setStand(v, null); S.setAv(v, null).catch(() => {}); if (meta.cur === v) meta.cur = null; saveMeta(); modal(''); render(); }, close: () => modal(''),
   skill: v => { draft.skill = v; chose('skill'); keep(); }, how: () => modal(HOW), shards: () => modal(SHARDS), tab: v => { tab = v; keep(); }, news: () => { news = !news; keep(); if (news) $('#news').scrollIntoView({ block: 'nearest' }); },
-  color: v => { draft.color = +v; chose('color'); keep(); }, trait: v => { draft.trait = v; chose('trait'); keep(); }, persona: v => { draft.persona = v; chose('persona'); keep(); }, noimg: () => { draft.img = ''; keep(); },
-  gmood: v => { dsMood = v; keep(); }, nog: v => { dsNew = true; if (v === 'calm') ds = null; else { ds = { ...ds, pics: { ...ds.pics } }; delete ds.pics[v]; } keep(); },
+  color: v => { draft.color = +v; chose('color'); keep(); }, trait: v => { draft.trait = v; chose('trait'); keep(); }, persona: v => { draft.persona = v; chose('persona'); keep(); }, noimg: () => { clearTimeout(cuT); cuT = 0; draft.img = ''; cu = { o: null, v: null, k: '', own: null, dirty: true }; if (ds) cutTo('stand', true); else keep(); },
+  cut: v => { const [k, n] = v.split(':'); if (cu.o) cutSet(X2.fromBar(cu.o, cu.v, k, Math.max(0, Math.min(100, X2.toBars(cu.o, cu.v)[k] + n * 5)))); }, cutof: v => { if (cu.own) { cu.own = { ...cu.own, off: v === 'stand' ? 1 : 0 }; cu.dirty = true; } cutTo(v); }, cutre: () => { if (cu.o) cutSet(cu.k === 'stand' ? X2.fit(cu.o, { x: (S.W - S.HEAD) / 2, y: S.headAt(ds.pics.calm), s: S.HEAD }) : X2.start(cu.o)); },
+  gmood: v => { dsMood = v; keep(); }, nog: v => { dsNew = true; if (v === 'calm') { ds = null; if (cu.k === 'stand') { clearTimeout(cuT); cuT = 0; cutTo(cu.own ? 'own' : ''); } } else { ds = { ...ds, pics: { ...ds.pics } }; delete ds.pics[v]; } keep(); },
   more: v => { chose('stats'); if (left() >= 5 && draft.stats[v] < E.STAT_MAX) draft.stats[v] += 5; keep(); }, less: v => { chose('stats'); if (draft.stats[v] > E.STAT_MIN) draft.stats[v] = Math.max(E.STAT_MIN, draft.stats[v] - 5); keep(); },
   lookopen: v => { settle(); pick.open = pick.open === v ? '' : v; keep(); if (pick.open) $('#pick').focus({ preventScroll: true }); if (pick.open && innerWidth > 820) $('#pick').scrollIntoView({ block: 'nearest' }); }, lookdone: () => shut(),
   look: v => { const [k, i] = lookOf(v); looks(lookAct.toggle(draft.look, k, LOOKS[k].o[i]), k); keep(); }, lookoff: v => { const [k, i] = lookOf(v), x = draft.look[k]; looks(lookAct.toggle(draft.look, k, Array.isArray(x) ? x[i] : x), k); keep(); }, lookno: v => { looks(lookAct.none(draft.look, v), v); keep(); }, lookown: v => { looks(lookAct.own(draft.look, v, $('#look-q').value), v); keep(); },
@@ -630,7 +661,7 @@ const act = {
   addline: v => { const a = draft.lines[v] && draft.lines[v].length ? draft.lines[v] : ['']; if (a.length < E.LINE_MAX) a.push(''); draft.lines[v] = a; keep(); $(`#l-${v}-${a.length - 1}`)?.focus(); },
   update: () => { const u = new URL(location.href); u.searchParams.set('u', Date.now().toString(36)); location.replace(u); }, later: () => { Up.snooze(); notice(); },
   savechar: () => { settle(); draft.name = draft.name.trim(); if (!draft.name) { act.etab('id'); $('#c-name').focus(); return toast('請先替角色取一個名字。'); } if (left() >= 5) return modal(`<h2>還有 ${left()} 點未分配</h2><p style="margin-top:12px">沒有分配的點數不會保留到冒險裡，角色會比較吃虧。</p><div class="row"><button class="go" data-a="etab" data-v="stat">返回分配</button><button data-a="saveyes">照樣儲存</button></div>`); act.saveyes(); },
-  saveyes: () => { modal(''); draft.t = Date.now(); if (!setImg(draft.id, draft.img)) toast('圖片太大，這部裝置未能保存。'); delete draft.img; if (dsNew) S.setStand(draft.id, ds).then(ok => { if (!ok) toast('這部裝置未能保存立繪，關閉這一頁後便會消失。'); }); if (!U.own) draft.tale.m = ''; draft.look = fitLook(draft.look); draft.lines = E.fitLines(draft.lines); draft.facts = E.fitFacts(draft.facts); draft.tale = Q.fitTale(draft.tale); const i = meta.chars.findIndex(c => c.id === draft.id); if (i >= 0) meta.chars[i] = draft; else meta.chars.push(draft); meta.cur = draft.id; saveMeta(); cheer(tally()); const w = want; want = null; go(!w && meta.chars.length > 1 ? 'chars' : 'home'); if (w) w.f(); },
+  saveyes: () => { cutOut(); if (cu.dirty) S.setAv(draft.id, cu.own); modal(''); draft.t = Date.now(); if (!setImg(draft.id, draft.img)) toast('圖片太大，這部裝置未能保存。'); delete draft.img; if (dsNew) S.setStand(draft.id, ds).then(ok => { if (!ok) toast('這部裝置未能保存立繪，關閉這一頁後便會消失。'); }); if (!U.own) draft.tale.m = ''; draft.look = fitLook(draft.look); draft.lines = E.fitLines(draft.lines); draft.facts = E.fitFacts(draft.facts); draft.tale = Q.fitTale(draft.tale); const i = meta.chars.findIndex(c => c.id === draft.id); if (i >= 0) meta.chars[i] = draft; else meta.chars.push(draft); meta.cur = draft.id; saveMeta(); cheer(tally()); const w = want; want = null; go(!w && meta.chars.length > 1 ? 'chars' : 'home'); if (w) w.f(); },
   io: () => modal(`<h2>備份與還原</h2><p style="margin-top:12px">複製這段文字並收好。日後貼回來，便可還原角色與收藏。立繪太大，不包括在內，請自己保留原圖。</p><textarea id="io" rows="7">${esc(JSON.stringify({ ...meta, imgs }))}</textarea><div class="row" style="margin-top:12px"><button data-a="iocopy">複製</button><button class="go" data-a="ioload">用框內文字還原</button><button class="q" data-a="close">關閉</button></div>`),
   iocopy: async () => { try { await navigator.clipboard.writeText($('#io').value); toast('已複製。'); } catch { $('#io').select(); toast('請按 Ctrl+C 或長按複製。'); } },
   ioload: () => { try { const d = JSON.parse($('#io').value); if (!Array.isArray(d.chars)) throw 0; d.chars = d.chars.map(fixChar).filter(Boolean); d.gone = []; for (const c of d.chars) if (d.imgs && okImg(d.imgs[c.id])) setImg(c.id, d.imgs[c.id]); delete d.imgs; meta.gone = meta.gone.filter(g => !d.chars.some(c => c.id === g)); merge(d); saveMeta(); modal(''); render(); toast('已還原。'); } catch { toast('這段文字不完整，無法還原。'); } },
@@ -643,9 +674,9 @@ const act = {
   swapme: () => modal(swapView(meta.chars, CAST, me_()?.cid, net.solo, { esc, av, max: MAX, trait: c => C.TRAITS[c.trait].n })),
   swapto: v => { modal(''); const c = meta.chars.find(c => c.id === v) || castOf(v), n = net; if (!c || c.id === me_()?.cid) return; meta.cur = v; saveMeta(); guard(async () => { if (!await n.dispatch({ type: 'join', char: { ...charFor(c), ...(n.solo ? { pl: meta.plot } : {}) } })) throw new Error('未能更換角色，請再試一次。'); if (!n.solo) { await S.ready(c.id); await n.joined(small(imgs[c.id]), S.outgoing(S.standOf(c.id))); } render(); }); },
   swapnew: () => { modal(''); quit().catch(() => {}); want = { t: '回到出發之前', f: () => solo() }; edit(newChar()); },
-  opt: () => modal(`<h2>設定</h2><label class="ck"><input type="checkbox" data-set="fx" ${X.fxOn() ? 'checked' : ''}><span><b>播放翻開封面、翻頁和文字浮現</b><small class="dim">只影響這部裝置。播放時按一下便會跳過。</small></span></label><button class="go" data-a="close">完成</button>`), start: () => send({ type: 'start' }),
+  opt: () => modal(`<h2>設定</h2><label class="ck"><input type="checkbox" data-set="fx" ${X.fxOn() ? 'checked' : ''}><span><b>播放翻頁、標題變化和文字浮現</b><small class="dim">只影響這部裝置。播放時按一下便會跳過。</small></span></label><div class="row"><button class="go" data-a="close">完成</button><button data-a="io">備份與還原</button></div>`), start: () => send({ type: 'start' }),
   copy: async () => { const u = `${location.origin}${location.pathname}?room=${st.code}`; try { await navigator.clipboard.writeText(u); toast('邀請連結已複製。'); } catch { toast(`房號：${st.code}`); } },
-  ask: () => modal(`<h2>離開冒險？</h2><p style="margin-top:12px">${net.solo ? '進度已經保存，可以在首頁繼續。' : '你離開後，角色會由系統代行，墨滴會平均分給其餘的人。用同一部裝置再輸入房號，便可以回來，但墨滴由零開始。只是暫時離開，直接關上這一頁便可以，墨滴會替你留着。'}</p><div class="row"><button class="go" data-a="leave">離開</button><button data-a="close">留下</button></div>`), leave: () => { modal(''); quit().catch(() => {}); },
+  ask: () => modal(`<h2>離開冒險？</h2><p style="margin-top:12px">${net.solo ? '進度已經保存，可以在首頁繼續。' : `${st.phase === 'end' ? '冒險已經結束。最後一人離開後，這個房間便會刪除。' : `這個房間還在進行中，大約會保留 24 小時。這段時間之內，用同一部裝置輸入房號 <b>${esc(st.code)}</b>，便可以回來。</p><p>按「離開」之後，角色會由系統代行，墨滴會平均分給其餘的人，回來時由零開始。只是暫時離開，直接關上這一頁便可以，墨滴會替你留着。`}`}</p><div class="row"><button class="go" data-a="leave">離開</button><button data-a="close">留下</button></div>`), leave: () => { modal(''); quit().catch(() => {}); },
   wet: () => { const v = edNow(); if (v.open && !v.w) v.open = false; else v.open = true; keep(); if (v.open) seeWet(); }, try: v => { edNow().w = v; keep(); ink(); if (v === BLANK) $('#bk')?.focus({ preventScroll: true }); seeWet(); }, unwet: () => { ed = { key: edKey(), open: false, w: null }; keep(); $('.wet')?.focus(); },
   swapask: v => modal(D.askBox(meta, v, DX)), takeit: v => { const i = v.indexOf(':'), b = v.slice(0, i), x = v.slice(i + 1); if (x[0] === 'g' && meta.back.v && meta.back.v !== x.slice(2)) return modal(D.takeAsk(meta, v, DX)); act.takeyes(v); }, takeyes: v => { const i = v.indexOf(':'), id = v.slice(i + 3), t = meta.take.find(t => t.b === v.slice(0, i)); if (!B.take(meta, v.slice(0, i), v.slice(i + 1))) return; saveMeta(); modal(''); keep(); if (v[i + 1] === 'g') toast(D.homeLine(meta, t, id)); }, takelate: v => modal(`<div class="scroll">${D.takeBox(meta, v, DX)}</div>`),
   arm: () => modal(D.armBox(meta, DX)), armyes: v => { const c = myChar(); if (B.pickArm(meta, v, c && c.id)) { saveMeta(); modal(''); sync(true); keep(); } },
@@ -679,11 +710,12 @@ document.addEventListener('toggle', e => { const d = e.target; if (d.dataset?.p)
 // 親手寫字：輸入法未完成時不可改動輸入框，也不可重畫畫面，否則拼到一半的字會不見
 let ime = false, late = false;
 function inkBlank(el) { const v = edNow(), t = fitBlank(el.value); v.tx = t; v.no = ''; if (el.value !== t) el.value = t; const w = $('.stage .wet'); if (w) { w.textContent = t || nowWord(st.node); w.classList.toggle('new', !!t); } $('#bkn').textContent = leftText(t); }
+X2.gestures(() => view === 'edit' && cu.o && [cu.o, cu.v], cutSet);
 document.addEventListener('compositionstart', e => { if (e.target.id === 'bk') ime = true; });
 document.addEventListener('compositionend', e => { if (e.target.id !== 'bk') return; ime = false; inkBlank(e.target); if (late) { late = false; keep(); } });
 document.addEventListener('keydown', e => { if (e.target.id === 'bk' && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); act.rewrite(); } });
 document.addEventListener('input', e => { if (e.target.id === 'bk') { if (!e.isComposing && !ime) inkBlank(e.target); return; } const d = e.target.dataset, v = e.target.value; if (e.target.id === 'roomcode') { typed = v; return; }
-  if (e.target.id === 'g-at' && ds) { const c = draft, at = +v; ds = { ...ds, at }; dsNew = true; S.head(ds.pics.calm, at).then(x => { if (draft === c && ds && ds.at === at) { c.img = x; $('#headav').innerHTML = av({ ...c, name: c.name || '？' }); } }).catch(() => {}); }
+  if (d.cut && cu.o) return cutSet(X2.fromBar(cu.o, cu.v, d.cut, +v));
   if (d.q) { pick.q[d.q] = v; filterLooks(); }
   if (d.d === 'name') $('#who-n').textContent = v.trim() || '未取名';
   if (d.fact) draft.facts[+d.fact] = v;
@@ -691,8 +723,8 @@ document.addEventListener('input', e => { if (e.target.id === 'bk') { if (!e.isC
   if (d.s) { chose('stats'); const room = left() + draft.stats[d.s], x = Math.min(+v, Math.floor(room / 5) * 5); draft.stats[d.s] = x; e.target.value = x; $(`#v-${d.s}`).textContent = x; $('#left').textContent = `還有 ${left()} 點`; $('#pd').textContent = presetText(draft); document.querySelectorAll('[data-a=preset]').forEach((b, i) => b.classList.toggle('on', same(draft, E.PRESETS[i]))); for (const k of K) { $(`#m-${k}`).disabled = draft.stats[k] <= E.STAT_MIN; $(`#p-${k}`).disabled = draft.stats[k] >= E.STAT_MAX || left() < 5; } } });
 document.addEventListener('change', e => { const t = e.target; if (t.dataset.set === 'fx') return X.setFx(t.checked); if (t.dataset.set) { if (['tutorial', 'intro', 'guide'].includes(t.dataset.set)) prefer(t.dataset.set, t.checked); if (['hg', 'mate'].includes(t.dataset.set)) { const b = t.dataset.set === 'hg' ? 1 : 2; meta.team = t.checked ? meta.team | b : meta.team & ~b; saveMeta(); } } if (t.dataset.set) send({ type: 'settings', set: { [t.dataset.set]: t.checked } });
   if (t.id === 'g-edge') { ds = { ...ds, edge: t.checked }; dsNew = true; keep(); }
-  if (t.dataset.g && t.files[0]) { const k = t.dataset.g, d = draft; toast('正在處理圖片……'); S.pack(t.files[0]).then(async p => { if (view !== 'edit' || draft !== d || (k !== 'calm' && !ds)) return; ds = ds ? { ...ds, pics: { ...ds.pics, [k]: p } } : { pics: { [k]: p }, edge: true, at: 0 }; dsNew = true; dsMood = k; if (k === 'calm') { ds.at = S.headAt(p); d.img = await S.head(p, ds.at); } toast(''); keep(); }).catch(() => toast('這個檔案打不開，或者整張都是透明的，請換一張圖片。')); }
-  if (t.id === 'c-img' && t.files[0]) { const u = URL.createObjectURL(t.files[0]), im = new Image(); im.onload = () => { const c = document.createElement('canvas'), n = 256, k = Math.min(im.width, im.height); c.width = c.height = n; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, n, n); x.drawImage(im, (im.width - k) / 2, 0, k, k, 0, 0, n, n); let q = 0.86; do { draft.img = c.toDataURL('image/jpeg', q); q -= 0.1; } while (draft.img.length > 30000 && q > 0.1); URL.revokeObjectURL(u); keep(); }; im.onerror = () => toast('這個檔案打不開，請換一張圖片。'); im.src = u; } });
+  if (t.dataset.g && t.files[0]) { const k = t.dataset.g, d = draft; toast('正在處理圖片……'); S.pack(t.files[0]).then(async p => { if (view !== 'edit' || draft !== d || (k !== 'calm' && !ds)) return; ds = ds ? { ...ds, pics: { ...ds.pics, [k]: p } } : { pics: { [k]: p }, edge: true, at: 0 }; dsNew = true; dsMood = k; if (k === 'calm') { Object.assign(ds, { at: S.headAt(p), hx: undefined, hs: S.HEAD }); ds = { ...ds, ...S.headOf(ds) }; if (cu.own) { cu.own = { ...cu.own, off: 1 }; cu.dirty = true; } await cutTo('stand'); cutOut(); } toast(''); keep(); }).catch(() => toast('這個檔案打不開，或者整張都是透明的，請換一張圖片。')); }
+  if (t.id === 'c-img' && t.files[0]) { const d = draft, c = cu; X2.ofFile(t.files[0]).then(async o => { if (view !== 'edit' || draft !== d || cu !== c) return; c.own = { c: o.src, ...X2.start(o) }; await cutTo('own'); cutOut(); keep(); }).catch(() => toast('這個檔案打不開，請換一張圖片。')); } });
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target.dataset.f;
   if (f === 'chat') { const i = $('#say'), x = i.value.trim(); if (x) { i.value = ''; net.chat(me_()?.name || '？', x).catch(() => toast('訊息未能送出。')); } }
   if (f === 'join') { const c = $('#roomcode').value.trim().toUpperCase();

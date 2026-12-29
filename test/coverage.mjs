@@ -1,7 +1,7 @@
 // 覆蓋檢查：每個可捏的選項有多少句文字、多少個事件用到、一局平均被提到幾次。每次增加內容都要跑一次。
 // 用法：node test/coverage.mjs [局數]。角色多了新欄位而沒有在這裡登記，會直接報錯；有選項從來沒有被提到，也會報錯。
 import * as E from '../src/engine.js'; import * as C from '../src/content.js'; import * as Q from '../src/tales.js'; import * as O from '../src/origins.js'; import * as L from '../src/looks.js'; import { leanOf } from '../src/task.js'; import { QUEST } from '../src/quest.js'; import { WAYS } from '../src/ways.js'; import { SEEP } from '../src/seep.js'; import * as A from '../src/accents.js';
-const N = +process.argv[2] || 240, len = x => Object.values(x).flat().length, ev = f => C.EVENTS.filter(f).length;
+const N = +process.argv[2] || 720, len = x => Object.values(x).flat().length, ev = f => C.EVENTS.filter(f).length;
 // opts 選項；lines 句數；events 用到它的事件數；hit(node, p, s) 這一幕有沒有因為 p 的這個選項而出現文字
 const real = c => c.replace(/^look:(len|style)/, (_, k) => 'look:' + L.ALIAS[k]), conds = w => w.c.split('|').map(real), way = f => Object.values(WAYS).flat().filter(w => conds(w).some(f)).length, wayEv = f => Object.values(WAYS).filter(a => a.some(w => conds(w).some(f))).length;
 // min：最少句數、最少專屬事件數、一局平均最少提到幾次。低於任何一項便不通過。要放寬必須寫明原因（why）

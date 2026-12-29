@@ -1,5 +1,7 @@
 // 需要先啟動 Firebase 模擬器。三位玩家真連線試改字：預覽只有自己看見、提議、斷線不自動改字、重連後補票成立
 import { unpack } from '../src/pack.js'; import { chromium } from 'playwright-core'; import http from 'node:http'; import { readFileSync } from 'node:fs';
+// 要按兩次才生效的按鈕
+const twice = async l => { await l.click(); await new Promise(r => setTimeout(r, 420)); await l.click(); };
 const srv = http.createServer((q, r) => { const f = q.url.split('?')[0]; try { const b = readFileSync('docs' + (f === '/' ? '/index.html' : f)); r.setHeader('content-type', f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : 'text/html'); r.end(b); } catch { r.statusCode = 404; r.end(); } }).listen(5056);
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--no-proxy-server'] }), errs = [], ok = (n, x) => { console.log(x ? '✓' : '✗', n); if (!x) process.exitCode = 1; };
 const mk = async i => { const c = await b.newContext({ viewport: i ? { width: 390, height: 780 } : { width: 1100, height: 900 } }), p = await c.newPage(); p.on('pageerror', e => errs.push(i + ' ' + e));
@@ -12,7 +14,7 @@ await P[0].waitForFunction(() => document.body.textContent.includes('3/4'));
 for (const k of ['tutorial', 'intro']) { const e = P[0].locator(`[data-set=${k}]`); if (await e.count() && await e.isChecked()) await e.click(); }
 const until = async f => { for (let i = 0; i < 150; i++) { const s = await db(); if (f(s)) return s; await new Promise(r => setTimeout(r, 200)); } throw Error('等不到'); };
 await until(s => !s.settings.tutorial && !s.settings.intro); await P[0].click('[data-a=start]');
-for (const p of P) await p.click('.stage [data-a=vote][data-v="0"]'); for (const p of P) await p.click('.stage [data-a=own]'); for (const p of P) await p.click('.stage [data-a=ready]');
+for (const p of P) await p.click('.stage [data-a=vote][data-v="0"]'); for (const p of P) await twice(p.locator('.stage [data-a=own]').first()); for (const p of P) await p.click('.stage [data-a=ready]');
 let s = await until(s => s.node.edit); for (const p of P) await p.locator('.wet').waitFor();
 await P[1].click('.wet'); await P[1].locator('.edit button.tile:not(:disabled)').first().click(); const pre = await P[1].locator('.wet').innerText();
 await P[1].screenshot({ path: '/tmp/w-net-preview.png' }); await new Promise(r => setTimeout(r, 300));

@@ -40,14 +40,17 @@
 - `src/ready.js`：出發之前的一頁（隊伍、行裝、怎樣開始）。上次的選擇存在 `meta.pre`。
 - `src/confirm.js`：付出東西的操作要按兩次。按鈕加上 `data-cost`（寫明會付出甚麼）便會自動生效。
 - `src/icons.js`：裝備、異物和紀念品的圖示。沒有圖示的新物件會用該類別的底加一個小菱形。
-- `test/v45.mjs`：碎片提問、岔路、按兩次確認、缺字、封面和翻頁的檢查（先建置單人版）。
+- `test/v45.mjs`：碎片提問、岔路、按兩次確認、缺字、標題和翻頁的檢查（先建置單人版）。
 - `src/annals.js`：走過的故事、看過的結尾和改寫（`meta.tl`，只會變多）。`src/feats.js`：成就，新增一項只要在 `FEATS` 加一行；與單人故事有關的要加 `solo`，未達成時不顯示名稱。
-- `src/fx.js`：翻開封面和文字逐段浮現。每頁只播一次，不影響遊戲狀態。`node test/v43.mjs`（先建置單人版）和 `node test/v43-net.mjs`（要先啟動模擬器並建置）檢查以上各項。
+- `src/fx.js`：翻頁、標題變化和文字逐段浮現。每頁只播一次，不影響遊戲狀態。`node test/v43.mjs`（先建置單人版）和 `node test/v43-net.mjs`（要先啟動模擬器並建置）檢查以上各項。
 - `src/book.js`：局外成長（行記、經歷、舊頁、帶出門和帶回來的東西）的規則與存檔合併；`src/book-text.js` 和 `src/growth.js` 是文字，`src/diary.js` 是畫面。成長的是經歷和選擇，不加能力值。新增一種常備的東西：在 `KITS` 加一行，再在 `engine.js` 的 `useKits` 寫效果；新的紀念品在 `KEEP` 會自動分到一種用處。`node test/v46.mjs` 和 `node test/v46-net.mjs`（要模擬器）檢查改字、用上經歷、帶出門的東西和舊存檔。迴觀和單人連續故事的事件不可成為經歷。`node test/book.mjs` 檢查規則、舊存檔、兩部裝置合併與斷線；`node test/book-net.mjs`（要先啟動模擬器並建置）檢查多人。
 - `src/replay.js`：重看單人故事的規則與存檔合併（另一份進度，原有進度不變）；`src/replay-data.js` 是介面用字，已打亂，用 `tools/plot-pack.mjs` 產生。測試：`test/replay.mjs`。
 - `src/trace-text.js`：故事認得你。帶着某個故事的經歷再走進去時的句子，每個故事十句以上，寫留下來的東西，不可和正文矛盾；規則在 `engine.js` 的 `knownDoor`、`traceOf`。加故事時在這裡加一組。`node test/knows.mjs` 檢查。
 - `src/main.js`、`src/art.js`、`src/style.css`：畫面與插圖。
 - `src/config.js`：Firebase 設定。頭像小圖只在房間內、主人連線期間存在，斷線由資料庫自動刪除。
+- `src/moves.js`：戰鬥紀錄裡三種基本動作的描寫，每組十二句。其他招式用 `src/content.js` 裡自己的一句。
+- `src/crop.js`：頭像取景（拖動、兩指縮放、滑桿、重設），立繪和另外上傳的圖片共用。原圖只存在玩家的裝置。
+- `test/v48.mjs`（先建置單人版）、`test/v48-net.mjs`（要先啟動模擬器並建置）：出手次序、判定者、倒數、墨量、按兩次確認、換裝備的比較、頭像取景。
 - `src/changes.js`：版本號與更新紀錄。每版加一條，不寫劇透，最後一句是廢話。
 - `test/notes.mjs`：頁邊註累積與單人限定內容。次序就是收藏編號，只可改字。
 - `src/update.js`：檢查新版本。建置時會在 `docs/version.json` 寫入由內容計算的編號，與玩家手上的不同便顯示更新提示。

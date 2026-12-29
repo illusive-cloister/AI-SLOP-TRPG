@@ -1,6 +1,6 @@
 // 墨滴和空白的字歸誰。單人只有一份，放在 s.ink、s.blank；多人（s.purse）每人一份，放在 p.ink、p.blank。
 // 任何時候，墨的總數都等於 inkSum(s)：各人手上的，加上攤檔碟子裡還未湊夠的
-export const TIMES = [1, 1, 1.25, 1.5, 1.75]; // 故事給的墨，按在場真人數目乘上去，然後平均分
+export const TIMES = [1, 1, 0.85, 0.8, 0.8]; // 故事給的墨，按在場真人數目乘上去，然後平均分
 export const OLD_WORTH = 3; // 換下來的舊裝備化成幾滴墨
 const people = s => s.players.filter(p => !p.ai);
 const here = s => { const a = people(s).filter(p => !p.away); return a.length ? a : people(s); }; // 全部人都斷線時，照樣算給全部人
