@@ -87,6 +87,8 @@ const uniq = a => [...new Set(a)];
 // 自己寫的小事：裡面的引號改成『』，結尾沒有標點便補上句號
 const own = t => { const m = t.m.replace(/「/g, '『').replace(/」/g, '』'); return m && !/[。！？!?…～~』）)]$/.test(m) ? m + '。' : m; };
 const mapOf = p => { const t = taleOf(p); return { 名字: p.name, 那個人: t.o || '那個人', 那件東西: t.o || '那件東西', 重要: t.i, 小事: !t.s ? '' : t.m ? `你又想起出門前的那件事：${own(t)}` : WORLDS[t.w].s }; };
+// 這個人從哪裡來：自己寫的小事；沒有寫便用世界的一句；選了不要，便用走進來的那一段
+export const homeOf = p => { const t = taleOf(p), w = WORLDS[t.w]; return !t.s ? (t.w === 'own' && t.x) || w.x : t.m ? own(t) : w.s; };
 // 各組句子都有十句，由入頁一句的編號推算，所以同樣會避開最近幾次冒險用過的
 const nth = (p, a, d) => a[((p.q && p.q.o || 0) + d) % a.length];
 const dear = (p, k, d) => { const t = taleOf(p); return t.i ? fill(nth(p, DEAR[t.k || 'any'][k], d), mapOf(p)) : ''; };

@@ -9,6 +9,7 @@ import * as Up from './update.js';
 import * as Q from './tales.js';
 import * as W from './words.js';
 import * as H from './shards.js';
+import { P, CH, fitPlot, PLOT_KEYS } from './plot.js';
 import { watchText } from './wrap.js';
 import { LOOKS, lookText, fitLook } from './looks.js';
 import { lookAct, pick, filterLooks } from './lookbox.js';
@@ -36,7 +37,7 @@ const newChar = () => ({ id: 'c' + Date.now().toString(36) + Math.random().toStr
 const edit = c => { const id = c.id; ds = null; dsNew = false; dsMood = 'calm'; ds = S.standOf(id, () => { if (view === 'edit' && draft.id === id && !dsNew) { ds = S.standOf(id); keep(); } }); draft = structuredClone(c); draft.look = fitLook(draft.look); draft.lines = E.fitLines(draft.lines); draft.facts = [...(draft.facts || [])]; draft.tale = Q.fitTale(draft.tale); begin(draft, meta.chars.some(x => x.id === id)); go('edit'); };
 const curChar = () => meta.chars.find(c => c.id === meta.cur) || castOf(meta.cur) || meta.chars[0];
 const me_ = () => st && net && st.players.find(p => p.id === net.uid);
-const charFor = c => ({ cid: c.id, name: c.name, bio: c.bio, facts: c.facts, look: c.look, color: c.color, stats: c.stats, trait: c.trait, persona: c.persona, skill: c.skill, lines: c.lines, known: meta.notes, ed: meta.edits, tale: c.tale, op: meta.ops, dr: meta.items.includes('~drip') });
+const charFor = c => ({ cid: c.id, name: c.name, bio: c.bio, facts: c.facts, look: c.look, color: c.color, stats: c.stats, trait: c.trait, persona: c.persona, skill: c.skill, lines: c.lines, known: meta.notes, ed: meta.edits, tale: c.tale, op: meta.ops, dr: meta.items.includes('~drip'), nx: meta.nx });
 // 同一位角色、同一套來歷看過開場之後，預設略過
 const openKey = c => `${c.id}:${c.tale.w}:${c.tale.y}`, unseen = () => !meta.opened.includes(openKey(curChar()));
 async function guard(f) { if (busy) return; busy = true; try { await f(); } catch (e) { console.error(e); toast(e.code === 'auth/popup-closed-by-user' ? '登入視窗已關閉。' : e.code === 'auth/popup-blocked' ? '瀏覽器擋住了登入視窗，請允許彈出視窗後再試。' : e.code ? `連線出了問題（${e.code}）。` : e.message || '出了一點問題，請再試一次。'); } busy = false; }
@@ -85,7 +86,7 @@ function home() {
   return `<div class="wrap home"><header class="top">${TITLE}${cfg ? (me && !me.guest ? `<span class="sm">${esc(me.name || '已登入')}</span><button class="q" data-a="out">登出</button>` : `<button class="q" data-a="in">以 Google 登入</button>`) : ''}</header>
   <div class="folio hm"><div class="leaf"><div class="hold"><div class="pic">${art('home')}</div><div class="who"><h1>有一行空白，剛好放得下你。</h1><p>帶着你的角色，走進被寫壞了的童話與神話。</p></div></div></div>${SPINE}<main class="page">
   <div class="row me">${c ? `${av(c)}<div><b>${esc(c.name)}</b><small>${C.TRAITS[c.trait].n}　${C.PERSONAS[c.persona].n}</small></div>` : '<p>還沒有角色。先捏一個，才可以出發。</p>'}<button data-a="chars">${c ? '更換或編輯' : '捏一個角色'}</button></div>
-  <div class="boxes"><section><h2>單人冒險</h2><p>你和迴觀兩個人上路，沒有時限，進度會自動保存。</p>${save ? '<button class="go" data-a="resume">繼續上次冒險</button>' : ''}<button class="${save ? '' : 'go'}" data-a="solo">開始新冒險</button><small class="dim">關於這個地方來歷的內容，只會在單人出現。完整的主線故事仍在編寫，尚未推出。</small></section>
+  <div class="boxes"><section><h2>單人冒險</h2><p>你和迴觀兩個人上路，沒有時限，進度會自動保存。</p>${save ? '<button class="go" data-a="resume">繼續上次冒險</button>' : ''}<button class="${save ? '' : 'go'}" data-a="solo">開始新冒險</button><small class="dim">關於這個地方來歷的內容，只會在單人出現。故事由第一局開始，分幾局慢慢展開。最後一段仍在製作。</small></section>
   <section><h2>多人冒險</h2><p>最多 4 位玩家，由一人開房，把房號告訴朋友。迴觀可以作為第五位同行，不佔名額。</p>${cfg ? `<button class="nx" data-a="host">開房</button><form class="row" data-f="join"><input class="grow" type="text" id="roomcode" aria-label="五位房號" placeholder="五位房號" maxlength="5" autocapitalize="characters" autocomplete="off" value="${esc(typed)}"><button>加入</button></form><small class="dim">${!me || me.guest ? '未登入便是訪客，系統會給你一個臨時帳號，並在建立 30 日後自動刪除。訪客的角色和收藏只存在這部裝置；想長期保存或換裝置遊玩，請以 Google 登入。' : '角色設定和收藏會跟着帳號走。頭像圖片不會，換裝置時要重新選一次。'}</small>` : '<p class="dim">這是試玩版，未接上連線服務，暫時只能單人遊玩。</p>'}</section></div>
   <div class="links"><button class="q" data-a="book">收藏</button><button class="q" data-a="news" aria-expanded="${news}">更新紀錄</button><button class="q" data-a="io">備份與還原</button></div>
   ${news ? `<div class="note" id="news"><h3>${VERSION}</h3><ul class="fx sm">${CHANGES[0].l.map(x => `<li>${x}</li>`).join('')}</ul>${CHANGES.length > 1 ? `<details><summary>以前的更新</summary>${CHANGES.slice(1).map(v => `<b class="sm">${v.v}</b><ul class="fx sm">${v.l.map(x => `<li>${x}</li>`).join('')}</ul>`).join('')}</details>` : ''}</div>` : ''}
@@ -102,10 +103,18 @@ function editor() {
   return editorView(draft, { esc, av, ds, want: want && want.t, pic, stand: st ? standBox() : '' });
 }
 let tab = 'ends';
+// 收藏裡的散頁和與迴觀經過的事。重看不會改變進度
+const sheetHas = id => (id[0] === 'c' ? fitPlot(meta.plot).o : fitPlot(meta.plot).pg) > +id.slice(1);
+function sheet(id) {
+  const i = +id.slice(1), c = curChar(), n = x => esc(x.replaceAll('{名字}', c ? c.name : '你').replaceAll('{來處}', () => (c ? Q.homeOf(c) : '')));
+  if (id[0] === 'p') { const p = P.PAGES[i]; return `<details><summary><b>${p.n}</b></summary><p>${n(p.t)}</p><p>${n(p.h)}</p>${p.a ? `<p class="marg">${n(p.a)}</p>` : ''}</details>`; }
+  const x = CH[i], m = fitPlot(meta.plot); return `<details><summary><b>${x.n}</b></summary><p>${n(x.x)}</p>${m.e > i ? `<p>${n(x.end)}</p>` : `<p class="dim">約好的事「${x.task.n}」還未做完。${x.task.d}</p>`}${m.nt > i ? `<p class="marg">${n(x.note)}</p>` : ''}</details>`;
+}
 function book() {
   const E1 = { 無結局: '一路把故事修好的人，會走到同一扇門前。', 圓滿: '一路把故事修好的人，會走到同一扇門前。', 此處無誤: '一路改寫故事的人，遲早會被發現。', 紅筆易主: '一路改寫故事的人，遲早會被發現。' }, has = id => meta.items.includes(id);
   const item = (id, x, how) => `<li>${has(id) ? `<b>${x.n}</b>　<span class="dim">${x.d}</span><br><em>${x.x}</em>` : `<span class="dim">▢▢▢▢　${how}</span>`}</li>`;
   const T = { ends: ['結局', Object.keys(E1), e => meta.ends.includes(e), e => `<li>${meta.ends.includes(e) ? `<b>${e}</b>` : `<span class="dim">▢▢▢▢　${E1[e]}</span>`}</li>`], keeps: ['紀念品', [...Q.KEEPS, ...H.ERRAND_KEEPS], k => meta.keeps.includes(k.id), k => `<li>${meta.keeps.includes(k.id) ? `<b>${k.n}</b><br><em>${k.d}</em>` : `<span class="dim">▢▢▢▢　${k.how}</span>`}</li>`], notes: ['頁邊註', C.NOTES.map((_, i) => i), i => meta.notes.includes(i), i => `<li>${meta.notes.includes(i) ? C.NOTES[i] : '<span class="dim">▢▢▢▢　翻到新的一稿時，依次出現。'+(C.NOTES_SOLO.includes(i)?'只在單人冒險中出現。':'')+'</span>'}</li>`],
+    sheets: ['散頁', [...CH.map((_, i) => 'c' + i), ...P.PAGES.map((_, i) => 'p' + i)], sheetHas, id => `<li>${sheetHas(id) ? sheet(id) : `<span class="dim">▢▢▢▢　${id[0] === 'c' ? '單人冒險中，與迴觀同行便會遇到。' : '單人冒險中，在路上拾到。'}</span>`}</li>`],
     relics: ['異物', Object.keys(C.RELICS).filter(id => !C.RELICS[id].own), has, id => item(id, C.RELICS[id], '事件、攤檔或裂縫中取得。')], ...Object.fromEntries(Object.entries(C.SLOTS).map(([k, n]) => [k, [n, Object.keys(C.EQUIP).filter(id => C.EQUIP[id].k === k && !C.EQUIP[id].own), has, id => item(id, C.EQUIP[id].sk ? { ...C.EQUIP[id], d: `${C.EQUIP[id].d}。技能「${C.SKILLS[C.EQUIP[id].sk].n}」：${C.SKILLS[C.EQUIP[id].sk].d}` } : C.EQUIP[id], '戰勝敵人、事件或攤檔中取得，使用過便會記下。')]])) };
   const c = T[tab];
   return `<div class="wrap"><header class="top"><b>收藏</b><button class="q" data-a="home">返回</button></header><p style="margin-top:16px">冒險 ${meta.runs} 次，寫下結局 ${meta.wins} 次。${meta.best > 5 ? `無限冒險最遠到${E.draftName(meta.best)}。` : ''}</p><div class="chips">${Object.entries(T).map(([k, x]) => `<button class="${tab === k ? 'on' : ''}" data-a="tab" data-v="${k}">${x[0]} ${x[1].filter(x[2]).length}/${x[1].length}</button>`).join('')}</div><ul class="fx">${c[1].map(c[3]).join('')}</ul></div>`;
@@ -144,7 +153,8 @@ function waiting(map, list) { const w = list.filter(p => map[p.id] === undefined
 /* ---------- 碎片 ---------- */
 // 圖示、名稱和聲音全部來自 shards.js 的資料表，新增種類不用改這裡
 const shIcon = m => `<svg class="shi" viewBox="0 0 24 24" aria-hidden="true"><path d="${H.MOTIFS[m].i}"/></svg>`;
-const shardBar = () => { const a = E.shardsOf(st), e = st.errand && H.errandOf(st.errand); return `<span class="shards">碎片 ${a.map(m => `<b>${shIcon(m)}${H.MOTIFS[m].n}</b>`).join('')}${'<i></i>'.repeat(Math.max(0, H.SHARD_MAX - a.length))} ${a.length}/${H.SHARD_MAX}</span>${e ? `<span>帶着${e.it}，要去有${H.MOTIFS[e.to].n}的地方</span>` : ''}`; };
+const shardBar = () => { const a = E.shardsOf(st), e = st.errand && H.errandOf(st.errand); return `<span class="shards">碎片 ${a.map(m => `<b>${shIcon(m)}${H.MOTIFS[m].n}</b>`).join('')}${'<i></i>'.repeat(Math.max(0, H.SHARD_MAX - a.length))} ${a.length}/${H.SHARD_MAX}</span>${e ? `<span>帶着${e.it}，要去有${H.MOTIFS[e.to].n}的地方</span>` : ''}${doingBar()}`; };
+const doingBar = () => { const i = net.solo ? E.doing(st) : -1; if (i < 0 || st.endless) return ''; const k = CH[i].task, n = k.step.length; return `<span>約好的事「${k.n}」${n ? ` ${st.plot.r.t || 0}/${n}` : ''}</span>`; };
 const fullNote = () => `<div class="note full"><b>${E.shardsOf(st).map(shIcon).join('')}兩塊碎片都在手上了</b><p>${st.layer % E.LAYERS ? '下一個分岔口會多出一條路，可以走進另一個故事。走不走由你們決定，不會自動跳過去。' : ''}</p></div>`;
 const shHelp = '<button class="q sm" data-a="shards">碎片有甚麼用？</button>';
 const SHARDS = `<h2>碎片有甚麼用？</h2><ul class="fx"><li>有些做法不屬於眼前的故事，旁邊有一個小圖示。選了它，必定得到一塊碎片，不用擲骰。</li><li>碎片由全隊共用，最多拿 ${H.SHARD_MAX} 塊。集齊之後，下一個分岔口會多一條路：把碎片拼在一起，走進另一個故事。<b>不會自動跳過去</b>，不想走便照常選其他路。</li><li>兩塊碎片來自同一種地方，便必定去到那種地方。來自不同地方，便各有一半機會。替人帶着東西時，必定去到要去的地方。</li><li>走過去之後算是下一稿。這一稿餘下的路和走完時的學習都沒有了，不過縫裡會掉出異物。</li><li>多人時，要過半數在線的人同意才會走過去。</li><li>最後一稿不能走。用剩的碎片，每塊會在首領之前令全隊恢復 1 點生命和自我。</li></ul><button data-a="close">明白</button>`;
@@ -179,6 +189,13 @@ function editBox(nd, e, v) {
 // 某個角色因為出身而留意到的事，全隊都看見
 const seepView = nd => { const p = nd.seep && st.players.find(p => p.id === nd.seep.id); return p ? `<div class="see">${av(p, true)}<p><small class="dim">來自${esc(p.name)}的世界</small><br>${esc(nd.seep.x)}</p></div>` : ''; };
 const seeView = nd => { const p = nd.see && st.players.find(p => p.id === nd.see.id); return p ? `<div class="see">${av(p, true)}<p><small class="dim">${nd.see.k === 'look' ? `旁人眼中的${esc(p.name)}` : `${esc(p.name)}${nd.see.k === 'skill' ? '' : `（${C.TRAITS[p.trait].n}）`}留意到`}</small><br>${esc(nd.see.x)}</p></div>` : ''; };
+// 單人劇情附在各個場面上的段落：收尾、散頁、頁邊字、路上的話、交託的事
+const bitsView = nd => (nd.bits || []).map(b => {
+  if (b.k === 'page') { const p = P.PAGES[b.i], n = x => x.replaceAll('{名字}', me_().name); return `<div class="sheet"><small>路上拾到一張散頁</small><b>${esc(p.n)}</b><p>${esc(n(p.t))}</p></div>${para(n(p.h))}${p.a ? `<p class="marg">${esc(n(p.a))}</p>` : ''}`; }
+  if (b.k === 'task') { const k = CH[b.i].task; return `<div class="note"><b>和迴觀約好的事：${esc(k.n)}</b><br>${esc(k.d)}</div>`; }
+  return b.k === 'admin' ? `<p class="marg">${esc(b.x)}</p>` : para(b.x);
+}).join('') + (net.solo && E.canTell(st) ? '<div class="row"><button data-a="tell">說說出門之前的事</button></div>' : '');
+const preView = nd => (nd.pre ? `<p style="margin-top:14px" class="dim">${esc(nd.pre)}</p>` : '');
 function voteView() {
   if (st.node.type === 'slip') return slipView(st.node);
   const nd = st.node, my = me_(), hid = E.hasCor(st, 'hidden'), mine = st.votes[net.uid];
@@ -203,7 +220,7 @@ function voteView() {
     if (o.leap) { const n = E.voters(st).filter(p => st.votes[p.id] === i).length; sub = `<b class="shl">${E.shardsOf(st).map(shIcon).join('')}用去兩塊碎片</b>　${esc(o.d)}${net.solo ? '' : `${hid ? '' : `已有 ${n} 人同意，`}需要 ${E.editNeed(st)} 人。`}`; }
     return `<button class="${mine === i ? 'on' : ''}" data-a="vote" data-v="${i}"><span>${nd.view && !o.word && !o.past && !o.who && !o.fl ? 'ABCDE'[i] + '　' : ''}${esc(o.word || o.past || o.who || o.leap ? o.t : mask(o.t, i))}</span><span class="pc">${pc}</span><small class="dim">${sub}</small>${hid ? '' : net.solo ? '' : `<span class="vs">${dots(ids)}</span>`}</button>`;
   }).join('');
-  return head(nd) + (nd.edit && my && Object.hasOwn(W.EDITS, nd.id) ? storyView(nd) : para(nd.x)) + seeView(nd) + seepView(nd) + (nd.type === 'tempt' && nd.t.includes(net.uid) && Q.temptLine(my) ? para(Q.temptLine(my)) : '') + (nd.at ? `<p><em style="font-style:normal" class="red">${esc(nd.at)}</em></p>` : '') + (nd.tip ? `<div class="note sm">${nd.tip}</div>` : '') + corBox() + w + (nd.type === 'path' && st.moved !== undefined && st.prog ? `<small class="dim">${st.moved > 0 ? `剛才前進了 ${st.moved} 步。` : st.moved < 0 ? `剛才後退了 ${-st.moved} 步。` : '剛才繞了一圈，沒有前進。'}走滿 ${E.GOAL} 步便到達這一稿的盡頭。</small>` : '') + (nd.lead && nd.o[nd.lead.i] ? `<div class="say">${av(C.HG)}<div>迴觀望向${['第一', '第二'][nd.lead.i]}扇門：「${esc(nd.lead.x)}」</div></div>` : '') + `<div class="opts">${opts}</div>` + (nd.o.some(o => o.st) ? '<button class="q sm" data-a="how">怎樣判定？</button>' : '') + (nd.o.some(o => o.leap || o.fl === 'shard') ? shHelp : '') + (hid ? '<small class="dim">匿名投票：結束前看不見各人的選擇。</small>' : waiting(st.votes, E.voters(st)));
+  return head(nd) + preView(nd) + (nd.edit && my && Object.hasOwn(W.EDITS, nd.id) ? storyView(nd) : para(nd.x)) + bitsView(nd) + seeView(nd) + seepView(nd) + (nd.type === 'tempt' && nd.t.includes(net.uid) && Q.temptLine(my) ? para(Q.temptLine(my)) : '') + (nd.at ? `<p><em style="font-style:normal" class="red">${esc(nd.at)}</em></p>` : '') + (nd.tip ? `<div class="note sm">${nd.tip}</div>` : '') + corBox() + w + (nd.type === 'path' && st.moved !== undefined && st.prog ? `<small class="dim">${st.moved > 0 ? `剛才前進了 ${st.moved} 步。` : st.moved < 0 ? `剛才後退了 ${-st.moved} 步。` : '剛才繞了一圈，沒有前進。'}走滿 ${E.GOAL} 步便到達這一稿的盡頭。</small>` : '') + (nd.lead && nd.o[nd.lead.i] ? `<div class="say">${av(C.HG)}<div>迴觀望向${['第一', '第二'][nd.lead.i]}扇門：「${esc(nd.lead.x)}」</div></div>` : '') + `<div class="opts">${opts}</div>` + (nd.o.some(o => o.st) ? '<button class="q sm" data-a="how">怎樣判定？</button>' : '') + (nd.o.some(o => o.leap || o.fl === 'shard') ? shHelp : '') + (hid ? '<small class="dim">匿名投票：結束前看不見各人的選擇。</small>' : waiting(st.votes, E.voters(st)));
 }
 // 戰鬥過程逐項播放：記下每一項何時開始，重畫畫面也不會由頭播過
 let play = {}, playKey = '', playEnd = 0, roller = null, nextRow = null;
@@ -271,11 +288,11 @@ function plate() {
   return `<div class="plate"><div><b>${esc(nd.n)}</b><span>生命 ${nd.hp}/${nd.mhp}</span></div><div class="foe"><i style="width:${nd.hp / nd.mhp * 100}%"></i></div></div>${GROUND}${p ? `<div class="cap"><b>${esc(p.name)}</b>　${how}</div>` : ''}`;
 }
 function resultView() {
-  if (st.node.type === 'open') { const p = me_(); return head({ n: st.node.n }) + (p ? para(Q.openText(p, p.q.o)) : '') + readyBtn('走進去'); }
+  if (st.node.type === 'open') { const p = me_(); return head({ n: st.node.n }) + preView(st.node) + (p ? para(Q.openText(p, p.q.o)) : '') + readyBtn('走進去'); }
   if (st.node.type === 'choice') return choiceView();
   const nd = st.node, r = nd.roll, isLayer = nd.type === 'layer', act = r && st.players.find(p => p.id === nd.actor);
   return head(isLayer ? { ...nd, n: E.titleOf(st) || nd.n } : nd, nd.src ? `<small class="dim">${nd.src}</small>` : '') + (nd.chose ? `<p class="dim" style="margin:10px 0 0">${nd.how ? esc(nd.how) : ''}你們選了：${esc(nd.chose)}</p>` : '') +
-    (r ? `<div class="die ${r.k}"><i id="die">${r.r}</i><div class="grow"><b>${E.ROLL_NAMES[r.k]}</b><br><small class="dim">${esc(act ? act.name : '')}的${C.STATS[nd.st]}判定：擲出 ${r.r}，需要 ${r.target} 或以下${r.k === 'crit' ? `。擲出 ${act && act.trait === 'gambler' ? '10 或以下便是大成功（賭徒）' : '5 或以下便是大成功'}` : r.k === 'fumble' ? (r.r > 90 ? `。${act && act.trait === 'gambler' ? '91 或以上' : '96 或以上'}便是大失敗` : '。骰子餓了，重複數字當作大失敗') : ''}${r.re ? `。第一次擲出 ${r.re}，${r.by === 'clock' ? '鐘錶匠把時間撥回去，' : '已由明日的貝殼'}重擲` : ''}</small>${scale(r.r, r.target, r.k, act && act.trait === 'gambler' ? 10 : 5)}</div></div>` : '') + (nd.feed ? feedView(nd.feed) : '') + (nd.edited ? editedView(nd.edited) : '') + (nd.slip ? slipDone(nd.slip) : '') + (nd.pass ? para(nd.pass) : '') + para(nd.x) + (nd.back ? para(nd.back) : '') + (nd.carry ? para(nd.carry) : '') + (nd.toting ? para(nd.toting) : '') + seepView(nd) + (nd.x2 ? `<p class="${isLayer ? 'red' : ''}">${esc(nd.x2)}</p>` : '') + (isLayer ? corBox() + gotView(nd) : '') + (nd.clue && nd.clue[net.uid] !== undefined ? `<div class="note"><b class="sm">只有你看見</b><br>${esc(Q.clueText(me_(), nd.clue[net.uid]))}</div>` : '') + (nd.end ? `<div class="note"><b>${esc(nd.end.n)}</b><br>${esc(nd.end.x)}</div>` : '') + (nd.keep ? `<div class="note"><b>紀念品：${esc(nd.keep.n)}</b><br>${esc(nd.keep.d)}</div>` : '') + (nd.say ? sayBox(nd.say) : '') +
+    (r ? `<div class="die ${r.k}"><i id="die">${r.r}</i><div class="grow"><b>${E.ROLL_NAMES[r.k]}</b><br><small class="dim">${esc(act ? act.name : '')}的${C.STATS[nd.st]}判定：擲出 ${r.r}，需要 ${r.target} 或以下${r.k === 'crit' ? `。擲出 ${act && act.trait === 'gambler' ? '10 或以下便是大成功（賭徒）' : '5 或以下便是大成功'}` : r.k === 'fumble' ? (r.r > 90 ? `。${act && act.trait === 'gambler' ? '91 或以上' : '96 或以上'}便是大失敗` : '。骰子餓了，重複數字當作大失敗') : ''}${r.re ? `。第一次擲出 ${r.re}，${r.by === 'clock' ? '鐘錶匠把時間撥回去，' : '已由明日的貝殼'}重擲` : ''}</small>${scale(r.r, r.target, r.k, act && act.trait === 'gambler' ? 10 : 5)}</div></div>` : '') + (nd.feed ? feedView(nd.feed) : '') + (nd.edited ? editedView(nd.edited) : '') + (nd.slip ? slipDone(nd.slip) : '') + (nd.pass ? para(nd.pass) : '') + para(nd.x) + (nd.back ? para(nd.back) : '') + (nd.carry ? para(nd.carry) : '') + (nd.toting ? para(nd.toting) : '') + bitsView(nd) + seepView(nd) + (nd.x2 ? `<p class="${isLayer ? 'red' : ''}">${esc(nd.x2)}</p>` : '') + (isLayer ? corBox() + gotView(nd) : '') + (nd.clue && nd.clue[net.uid] !== undefined ? `<div class="note"><b class="sm">只有你看見</b><br>${esc(Q.clueText(me_(), nd.clue[net.uid]))}</div>` : '') + (nd.end ? `<div class="note"><b>${esc(nd.end.n)}</b><br>${esc(nd.end.x)}</div>` : '') + (nd.keep ? `<div class="note"><b>紀念品：${esc(nd.keep.n)}</b><br>${esc(nd.keep.d)}</div>` : '') + (nd.say ? sayBox(nd.say) : '') +
     (nd.fx && nd.fx.length ? `<ul class="fx">${nd.fx.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : '') + (nd.shard && E.shardsOf(st).length >= H.SHARD_MAX ? fullNote() : '') + (nd.note != null ? `<div class="note sm"><b>頁邊註</b><br>${C.NOTES[nd.note]}</div>` : '') + readyBtn('繼續');
 }
 // 改字的結果：原句在前，舊的詞劃去，新的詞站在旁邊
@@ -301,11 +318,11 @@ function pickView() {
 }
 function shopView() {
   const nd = st.node;
-  return head(nd) + para(nd.x) + seeView(nd) + `<p><b>墨滴 ${st.ink}</b></p><div class="opts">${nd.goods.map((g, i) => { const x = g.k === 'heal' ? { n: '熱湯', d: '全隊生命與自我 +3', x: '湯裡浮着幾個字，拼起來是「慢用」。' } : g.k === 'word' ? { n: `一個「${g.id}」字`, d: (st.words || []).length >= W.BAG_MAX && !g.sold ? '字囊已經滿了。' : '放進全隊共用的字囊，可以用來改字。', x: '攤主用紙把它包好，叮囑你們不要倒轉來拿。' } : g.k === 'shard' ? { n: `${shIcon(g.id)}一塊「${H.MOTIFS[g.id].n}」的碎片`, d: E.shardsOf(st).length >= H.SHARD_MAX && !g.sold ? '已經有兩塊了。' : '集齊兩塊，可以在分岔口走進另一個故事。', x: `拿近一點，便感覺到${H.MOTIFS[g.id].hint}。` } : (g.k === 'equip' ? C.EQUIP : C.RELICS)[g.id]; return `<button data-a="buy" data-v="${i}" ${g.sold || st.ink < g.cost || (g.k === 'shard' && E.shardsOf(st).length >= H.SHARD_MAX) || (g.k === 'word' && ((st.words || []).length >= W.BAG_MAX || st.words.includes(g.id))) ? 'disabled' : ''}><b>${x.n}</b><span class="pc">${g.sold ? `${esc(g.sold)}已買` : `${g.cost} 滴`}</span><small class="dim" style="grid-column:1/-1">${g.k === 'equip' ? `${x.sk ? `武器，自己使用。技能「${C.SKILLS[x.sk].n}」：${C.SKILLS[x.sk].d}` : `裝備在自己身上（${C.SLOTS[x.k]}）。`}` : g.k === 'relic' ? '全隊共用。' : ''}${x.d}</small><small class="dim" style="grid-column:1/-1"><em>${x.x}</em></small></button>`; }).join('')}</div>` + (nd.goods.some(g => g.k === 'shard') ? shHelp : '') + (nd.goods.some(g => g.k === 'shard' && g.sold) && E.shardsOf(st).length >= H.SHARD_MAX ? fullNote() : '') + readyBtn('離開攤檔');
+  return head(nd) + para(nd.x) + bitsView(nd) + seeView(nd) + `<p><b>墨滴 ${st.ink}</b></p><div class="opts">${nd.goods.map((g, i) => { const x = g.k === 'heal' ? { n: '熱湯', d: '全隊生命與自我 +3', x: '湯裡浮着幾個字，拼起來是「慢用」。' } : g.k === 'word' ? { n: `一個「${g.id}」字`, d: (st.words || []).length >= W.BAG_MAX && !g.sold ? '字囊已經滿了。' : '放進全隊共用的字囊，可以用來改字。', x: '攤主用紙把它包好，叮囑你們不要倒轉來拿。' } : g.k === 'shard' ? { n: `${shIcon(g.id)}一塊「${H.MOTIFS[g.id].n}」的碎片`, d: E.shardsOf(st).length >= H.SHARD_MAX && !g.sold ? '已經有兩塊了。' : '集齊兩塊，可以在分岔口走進另一個故事。', x: `拿近一點，便感覺到${H.MOTIFS[g.id].hint}。` } : (g.k === 'equip' ? C.EQUIP : C.RELICS)[g.id]; return `<button data-a="buy" data-v="${i}" ${g.sold || st.ink < g.cost || (g.k === 'shard' && E.shardsOf(st).length >= H.SHARD_MAX) || (g.k === 'word' && ((st.words || []).length >= W.BAG_MAX || st.words.includes(g.id))) ? 'disabled' : ''}><b>${x.n}</b><span class="pc">${g.sold ? `${esc(g.sold)}已買` : `${g.cost} 滴`}</span><small class="dim" style="grid-column:1/-1">${g.k === 'equip' ? `${x.sk ? `武器，自己使用。技能「${C.SKILLS[x.sk].n}」：${C.SKILLS[x.sk].d}` : `裝備在自己身上（${C.SLOTS[x.k]}）。`}` : g.k === 'relic' ? '全隊共用。' : ''}${x.d}</small><small class="dim" style="grid-column:1/-1"><em>${x.x}</em></small></button>`; }).join('')}</div>` + (nd.goods.some(g => g.k === 'shard') ? shHelp : '') + (nd.goods.some(g => g.k === 'shard' && g.sold) && E.shardsOf(st).length >= H.SHARD_MAX ? fullNote() : '') + readyBtn('離開攤檔');
 }
 function endView() {
   const nd = st.node, z = st.stats;
-  return `<h2>${nd.win ? `結局：${esc(nd.n)}` : '未完'}</h2>` + para(nd.win ? (nd.fell ? `你們倒在${E.draftName(nd.deep)}，倒在沒有頁碼的地方。不過，結局早已寫下，沒有人可以把它擦掉。` : '書合上了。有人在書脊旁邊，輕輕放下一枚書籤。') : '墨水在這裡斷了。系統沒有替這次冒險寫下結局，只在頁邊留了一行小字：「待續？」') + (nd.win && !nd.fell && st.players.some(p => p.id === C.HG.id) ? `<div class="say">${av(C.HG)}<div>「結束了呢，」迴觀沒有跟着你們走，「我再留一會。說不定，最後一頁會有我的名字。」</div></div>` : '') +
+  return `<h2>${nd.win ? `結局：${esc(nd.n)}` : '未完'}</h2>` + para(nd.win ? (nd.fell ? `你們倒在${E.draftName(nd.deep)}，倒在沒有頁碼的地方。不過，結局早已寫下，沒有人可以把它擦掉。` : '書合上了。有人在書脊旁邊，輕輕放下一枚書籤。') : '墨水在這裡斷了。系統沒有替這次冒險寫下結局，只在頁邊留了一行小字：「待續？」') + (nd.clean ? para(nd.clean) : nd.win && !nd.fell && st.players.some(p => p.id === C.HG.id) ? `<div class="say">${av(C.HG)}<div>「結束了呢，」迴觀沒有跟着你們走，「我再留一會。說不定，最後一頁會有我的名字。」</div></div>` : '') +
     `<ul class="fx"><li>走到${st.layer ? E.draftName(st.layer) : '序章'}，經過 ${st.seen.length} 個故事${z.leaps ? `，走進縫裡 ${z.leaps} 次` : ''}</li><li>修補 ${st.tend.m} 次，改寫 ${st.tend.r} 次</li><li>擲骰 ${z.rolls} 次，成功 ${z.ok} 次，大成功 ${z.crit} 次，大失敗 ${z.fumble} 次</li><li>戰鬥 ${z.fights} 場</li></ul><div class="row">${st.host === net.uid ? '<button class="go" data-a="again">再來一局</button>' : '<span>等待房主再開一局，或</span>'}<button data-a="leave">回到首頁</button></div>`;
 }
 function logView() {
@@ -381,13 +398,15 @@ function onState(s) {
   if (was && was.phase === 'end' && s.phase === 'lobby') app.innerHTML = '';
   if (s.phase !== 'lobby') { const n = s.notes.filter(i => !meta.notes.includes(i)); if (n.length) { meta.notes.push(...n); saveMeta(); } }
   const mp = s.players.find(p => net && p.id === net.uid), got = [...s.relics, ...(mp ? Object.keys(C.SLOTS).map(k => mp[k]).filter(Boolean) : [])].filter(i => !meta.items.includes(i)); if (got.length) { meta.items.push(...got); saveMeta(); }
+  if (s.phase !== 'lobby' && meta.nx && meta.last !== s.born) { meta.nx = 0; saveMeta(); } // 只交代一次
+  if (net && net.solo && s.plot && PLOT_KEYS.some(k => s.plot[k] > (meta.plot[k] || 0))) { for (const k of PLOT_KEYS) meta.plot[k] = Math.max(meta.plot[k] || 0, s.plot[k]); saveMeta(); }
   if (mp && mp.dr && !meta.items.includes('~drip')) { meta.items.push('~drip'); saveMeta(); } // 看過一次知覺滴漏，下次便用別的句子
   const kp = (s.keeps || []).filter(k => !meta.keeps.includes(k) && H.ERRAND_KEEPS.some(x => x.id === k)); if (mp && kp.length) { meta.keeps.push(...new Set(kp)); saveMeta(); }
   if (mp && mp.q && s.phase !== 'lobby') {
     const k = mp.q.e !== undefined ? Q.taleOf(mp).y + mp.q.e : null, c = curChar(); if (k && !meta.keeps.includes(k)) { meta.keeps.push(k); saveMeta(); }
     if (s.node && s.node.type === 'open' && c && c.id === mp.cid && openedAt !== s.born) { openedAt = s.born; if (unseen()) meta.opened.push(openKey(c)); meta.ops = [...meta.ops, mp.q.o].slice(-5); saveMeta(); }
   }
-  if (s.phase === 'end' && recorded !== s.born && !(meta.last === s.born)) { recorded = s.born; meta.last = s.born; meta.runs++; meta.best = Math.max(meta.best, s.layer); if (s.players.some(p => p.id === C.HG.id)) meta.hg++; if (s.node.win) { meta.wins++; if (!meta.ends.includes(s.node.n)) meta.ends.push(s.node.n); } saveMeta(); }
+  if (s.phase === 'end' && recorded !== s.born && !(meta.last === s.born)) { recorded = s.born; meta.last = s.born; meta.runs++; meta.best = Math.max(meta.best, s.layer); if (s.players.some(p => p.id === C.HG.id)) meta.hg++; meta.nx = E.cleanEnd(s.node) ? 1 : 0; if (s.node.win) { meta.wins++; if (!meta.ends.includes(s.node.n)) meta.ends.push(s.node.n); } saveMeta(); }
   // 在大廳短暫離線太久而被移除的人，重新連上時自動回到房間
   if (net && s.phase !== 'lobby' && s.done && mp) keepEdits(s.done);
   if (joined && net && !net.taken && s.phase === 'lobby' && !me_()) { const n = net, c = curChar(); n.dispatch({ type: 'join', char: charFor(c) }).then(ok => ok && n.joined(small(imgs[c.id]), S.outgoing(S.standOf(c.id)))).catch(() => {}); }
@@ -397,7 +416,7 @@ function onState(s) {
 let want = null;
 function needChar(t, f) { if (curChar()) return true; want = { t, f }; edit(newChar()); return false; }
 function reset() { joined = false; st = null; lastPid = -1; chat = []; openPl = null; app.innerHTML = ''; }
-function solo(resume) { if (resume) for (const p of resume.players) if (p.id === 'me') p.known = E.fitNotes(meta.notes); reset(); view = 'room'; net = soloNet(onState, resume, !meta.runs, resume ? true : unseen()); const c = curChar(); if (!resume) net.dispatch({ type: 'join', char: charFor(c) }); render(); }
+function solo(resume) { resume = E.withPlot(resume, meta.plot); if (resume) for (const p of resume.players) if (p.id === 'me') p.known = E.fitNotes(meta.notes); reset(); view = 'room'; net = soloNet(onState, resume, !meta.runs, resume ? true : unseen()); const c = curChar(); if (!resume) net.dispatch({ type: 'join', char: { ...charFor(c), pl: meta.plot } }); render(); }
 async function enter(code) {
   reset(); view = 'room'; render(); const c = curChar();
   try {
@@ -456,7 +475,7 @@ const act = {
   ask: () => modal(`<h2>離開冒險？</h2><p style="margin-top:12px">${net.solo ? '進度已經保存，可以在首頁繼續。' : '你離開後，角色會由系統代行。用同一部裝置再輸入房號，便可以回來。'}</p><div class="row"><button class="go" data-a="leave">離開</button><button data-a="close">留下</button></div>`), leave: () => { modal(''); quit().catch(() => {}); },
   wet: () => { const v = edNow(); if (v.open && !v.w) v.open = false; else v.open = true; keep(); }, try: v => { edNow().w = v; keep(); ink(); $('.edit')?.scrollIntoView({ block: 'nearest' }); }, unwet: () => { ed = { pid: st.pid, open: false, w: null }; keep(); $('.wet')?.focus(); },
   rewrite: () => { const w = edNow().w; if (w) send({ type: 'word', w, pid: st.pid }); }, agree: () => act.rewrite(),
-  vote: v => send({ type: 'vote', i: +v, pid: st.pid }), aim: v => { aim = { ...aim, k: v }; keep(); }, act: v => send({ type: 'act', act: v, pid: st.pid }), pick: v => send({ type: 'pick', i: +v, pid: st.pid }), buy: v => send({ type: 'buy', i: +v, pid: st.pid }), ready: () => send({ type: 'ready', pid: st.pid }), show: () => send({ type: 'show', pid: st.pid }), showhg: () => send({ type: 'show', who: C.HG.id, pid: st.pid }), again: () => send({ type: 'again' })
+  vote: v => send({ type: 'vote', i: +v, pid: st.pid }), aim: v => { aim = { ...aim, k: v }; keep(); }, act: v => send({ type: 'act', act: v, pid: st.pid }), pick: v => send({ type: 'pick', i: +v, pid: st.pid }), buy: v => send({ type: 'buy', i: +v, pid: st.pid }), ready: () => send({ type: 'ready', pid: st.pid }), show: () => send({ type: 'show', pid: st.pid }), showhg: () => send({ type: 'show', who: C.HG.id, pid: st.pid }), tell: () => send({ type: 'tell', pid: st.pid }), again: () => send({ type: 'again' })
 };
 function keep() { const y = scrollY; render(); scrollTo(0, y); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) act[b.dataset.a]?.(b.dataset.v, b.dataset); });

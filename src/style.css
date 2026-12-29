@@ -196,3 +196,5 @@ header.top{border-bottom-width:4px}
 .need2{display:none}.eff small{margin-inline-start:0}
 @media(max-width:820px){.fight .need1{display:none}.fight .d{height:auto;min-height:0;padding:3px 0;line-height:1.25}.fight .need2{display:block;font-size:12px;font-weight:400;line-height:1.2}header.top:has(#where){flex-wrap:nowrap}#where{flex:1;min-width:0}header.top:has(#where) .q{flex:none}}
 .mine{display:none}@media(max-width:820px){.fight .mine{display:block;font-weight:400;color:var(--dim);line-height:1.4}}
+/* 散頁與頁邊的字 */
+.sheet{border:2px solid var(--ink);border-top-width:8px;background:var(--soft);padding:12px 16px;margin:16px 0 0;max-width:34em}.sheet small{display:block;color:var(--dim)}.sheet p{margin:8px 0 0}.marg{border-inline-start:4px solid var(--red);padding-inline-start:12px;font-size:15px;line-height:1.6;margin-top:14px}.fx details summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
