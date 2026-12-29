@@ -23,7 +23,7 @@ EQUIP.zpin = { n: Z.charm.n, k: 'charm', own: true, st: { wil: 5 }, d: Z.charm.d
 RELICS[Z.relic.id] = { n: Z.relic.n, own: true, turn: 1, d: Z.relic.d, x: Z.relic.x };
 export const MATE = { id: Z.id, name: Z.n, intro: Z.pick, look: Z.look, ai: true, color: 0, trait: Z.trait.id, persona: 'mate', stats: Z.stats, skill: Z.skill.id, gear: { hand: W.id, body: 'zcoat', charm: 'zpin' }, learn: [], relic: Z.relic.id };
 // 跨局的進度，全部只會變大，所以兩部裝置的進度取較大者便可。g 玩過幾局、o 看過幾件事、c 做完幾件、e 看過幾段收尾、nt 其後的頁邊字、pg 散頁、cb 與 ca 結局的首次反應、d 走過最後一幕、f 其後第一次開場、sv 看過最後的一件
-const CAP = { g: 9999, o: CH.length, c: CH.length, e: CH.length, nt: CH.length, pg: P.PAGES.length, cb: 1, ca: 1, d: 1, f: 1, sv: 1 };
+const CAP = { g: 9999, o: CH.length, c: CH.length, e: CH.length, nt: CH.length, pg: P.PAGES.length, cb: 1, ca: 1, d: 1, f: 1, sv: 1, rp: 1 };
 export const PLOT_KEYS = Object.keys(CAP);
 export const fitPlot = x => Object.fromEntries(PLOT_KEYS.map(k => [k, x && Number.isInteger(x[k]) ? Math.max(0, Math.min(CAP[k], x[k])) : 0]));
 export const maxPlot = (a, b) => { const x = fitPlot(a), y = fitPlot(b); return Object.fromEntries(PLOT_KEYS.map(k => [k, Math.max(x[k], y[k])])); };
