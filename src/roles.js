@@ -19,7 +19,7 @@ function role(c, x) {
   const doll = x.stand(c) || (c.pic ? `<img class="fig" style="left:50%" src="${esc(c.pic)}" alt="" loading="lazy">` : `<div class="doll c${c.color | 0}" aria-hidden="true">${img ? `<img src="${img}" alt="">` : `<span>${esc([...(c.name || '？')][0])}</span>`}</div>`);
   return `<li class="role${on ? ' on' : ''}"><div class="pose">${back(c.color | 0)}${doll}</div>
   <div class="tell"><h3>${esc(c.name)}</h3>${own ? '' : `<p class="by">創作者　<b>${esc(c.by)}</b></p>`}<p class="kind"><span>${x.trait(c)}</span><span>${x.persona(c)}</span></p>${c.bio ? `<p class="say2">${esc(c.bio)}</p>` : ''}${x.stats(c)}</div>
-  <div class="does">${on ? '<span class="now">使用中</span>' : `<button class="nx" data-a="use" data-v="${v}" aria-label="選用${esc(c.name)}">選用</button>`}${own ? `<button data-a="edit" data-v="${v}" aria-label="編輯${esc(c.name)}">編輯</button><button data-a="del" data-v="${v}" aria-label="刪除${esc(c.name)}">刪除</button>` : ''}</div></li>`;
+  <div class="does">${on ? '<span class="now">使用中</span>' : `<button class="nx" data-a="use" data-v="${v}" aria-label="選用${esc(c.name)}">選用</button>`}<button data-a="diary" data-v="${v}" aria-label="${esc(c.name)}的行記">行記</button>${own ? `<button data-a="edit" data-v="${v}" aria-label="編輯${esc(c.name)}">編輯</button><button data-a="del" data-v="${v}" aria-label="刪除${esc(c.name)}">刪除</button>` : ''}</div></li>`;
 }
 export function rolesView(own, cast, x) {
   const full = own.length >= MAX;
