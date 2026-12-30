@@ -7,7 +7,7 @@ for (const k of KS) {
   if (Object.keys(C.MUTS).some(m => !A.mut[m])) bad.push(k + ' 異變'); if (A.end.mess.length < 10) bad.push(k + ' 結尾不足十段');
   for (const [p, a] of [...['fight', 'rest', 'shop'].map(p => [p, A.paths[p]]), ...A.acts.slice(1).map(a => [a.id, A.paths.to[a.id]])]) if (new Set(a).size < 10) bad.push(k + ' ' + p);
   const marks = A.acts.map(a => [...a.marks, ...Object.values(a.editMark)].filter(Boolean)), Z = A.acts.length - 1, S = A.acts[Z].since; if (!S || !S.none || !A.end.since.none || !A.end.since.edit) bad.push(k + ' 欠預設句');
-  for (const x of Object.keys(S || {})) if (x !== 'none' && !marks.slice(0, Z).flat().includes(x)) bad.push(`${k} 沒有人留下的記號 ${x}`);
+  for (const x of Object.keys(S || {})) if (x !== 'none' && x !== 'tally' /* 看穿着留下的記號，v59 測試另查 */ && !marks.slice(0, Z).flat().includes(x)) bad.push(`${k} 沒有人留下的記號 ${x}`);
   for (const x of Object.keys(A.end.since)) if (!['none', 'edit', 'fight', ...marks[Z]].includes(x)) bad.push(`${k} 結尾用了沒有的記號 ${x}`);
   for (const x of A.end.mess) if (x.no && !marks.flat().includes(x.no)) bad.push(`${k} 排除了沒有的記號 ${x.no}`);
   evs.forEach((e, i) => {

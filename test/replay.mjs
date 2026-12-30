@@ -16,7 +16,7 @@ function run(s, meta, o = {}) { let c = 0, last = -1; const seen = { x: [], proj
   while (s.phase !== 'end' && c++ < 2500) {
     if (s.pid !== last) { last = s.pid; const nd = s.node; if (nd.type === 'duel') seen.duel++; if (nd.ch !== undefined && s.phase === 'vote') seen.ch++; seen.x.push(nd.x || ''); if (nd.pre) seen.pre.push(nd.pre); for (const b of nd.bits || []) if (b.k === 'proj') seen.proj.push(b.x); }
     if (o.stop && o.stop(s)) break;
-    for (const p of s.players) { p.down = false; p.hp = 99; p.self = 99; } if (s.phase === 'combat' && s.node.atk) s.node.atk.d = 1; // 只看劇情，不讓人倒下
+    for (const p of s.players) { p.down = false; p.hp = 9999; p.self = 9999; } if (s.phase === 'combat' && s.node.atk) s.node.atk.d = 1; if (s.phase === 'combat' && !E.awaited(s).length) s.node.turn = E.isFast(s, s.players.find(p => p.id === 'me')) ? 'fast' : 'slow'; // 只看劇情，不讓人倒下
     if (E.canTell(s)) s = E.reduce(s, { type: 'tell', id: 'me', pid: s.pid }) || s; const nd = s.node; let a;
     if (E.doing(s) === 1 && nd.edit && nd.o && !nd.o.some(x => x.word) && s.ink >= 3) for (const w of s.words) { const t = E.reduce(s, { type: 'word', w, id: 'me', now: 2 }); if (t) { s = t; break; } }
     if (s.phase === 'vote') { const n = s.node.o, w = n.findIndex(x => x.word); let can = n.map((_, i) => i).filter(i => !n[i].quit); a = { type: 'vote', i: w >= 0 && E.doing(s) === 1 ? w : can[R(can.length)] }; }

@@ -1,6 +1,7 @@
 // 故事內容。想改文字，只需要改這個檔案。
 import { mergeInto } from './stories/index.js';
 import * as FT from './fight-text.js';
+import { GEAR15 as G15 } from './set-text.js';
 import { DATA } from './acts/index.js';
 export const STATS = { str: '體魄', dex: '靈巧', int: '知識', wil: '意志', cha: '魅力' };
 
@@ -125,7 +126,23 @@ export const EQUIP = {
   ticket: { n: '賓客的號碼牌', k: 'charm', d: '知識 +5，魅力 +5', st: { int: 5, cha: 5 },
     x: '號碼是零。司儀說，零號賓客一向坐在主家席，只是從來沒有出席過。' },
   whistle: { n: '柳葉哨', k: 'charm', d: '速度 +10，自我上限 +1', spd: 10, mself: 1,
-    x: '吹出來的是別人的家鄉。聽見的人都說像自己的。' }
+    x: '吹出來的是別人的家鄉。聽見的人都說像自己的。' },
+  // v0.59 補齊十二套的十五件，文字在 set-text.js
+  nightcap: { ...G15.nightcap, k: 'head', d: '生命上限 +2，自我上限 +1', mhp: 2, mself: 1 },
+  pebble: { ...G15.pebble, k: 'charm', d: '知識 +5，速度 +5', st: { int: 5 }, spd: 5 },
+  furcoat: { ...G15.furcoat, k: 'body', d: '生命上限 +3，自我上限 +1', mhp: 3, mself: 1 },
+  shardpin: { ...G15.shardpin, k: 'charm', d: '靈巧 +5，自我上限 +1', st: { dex: 5 }, mself: 1 },
+  softshoes: { ...G15.softshoes, k: 'feet', d: '靈巧 +10', st: { dex: 10 } },
+  tideboots: { ...G15.tideboots, k: 'feet', d: '體魄 +5，生命上限 +2', st: { str: 5 }, mhp: 2 },
+  coalface: { ...G15.coalface, k: 'head', d: '魅力 +10', st: { cha: 10 } },
+  darkcap: { ...G15.darkcap, k: 'head', d: '靈巧 +5，速度 +10', st: { dex: 5 }, spd: 10 },
+  airsandals: { ...G15.airsandals, k: 'feet', d: '速度 +15', spd: 15 },
+  satchel: { ...G15.satchel, k: 'charm', d: '體魄 +5，生命上限 +2', st: { str: 5 }, mhp: 2 },
+  braid: { ...G15.braid, k: 'head', d: '生命上限 +4', mhp: 4 },
+  laddershoes: { ...G15.laddershoes, k: 'feet', d: '意志 +5，速度 +5', st: { wil: 5 }, spd: 5 },
+  combcrown: { ...G15.combcrown, k: 'head', d: '戰鬥傷害 +1，自我上限 −1', dmg: 1, mself: -1 },
+  laces: { ...G15.laces, k: 'body', d: '魅力 +5，速度 +10', st: { cha: 5 }, spd: 10 },
+  mastcoat: { ...G15.mastcoat, k: 'body', d: '體魄 +5，意志 +5', st: { str: 5, wil: 5 } }
 };
 
 // 異物：全隊共用

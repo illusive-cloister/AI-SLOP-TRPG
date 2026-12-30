@@ -1,4 +1,5 @@
 // 〈紅斗篷〉加寫的一幕、規矩現象、特殊節點，以及營火、攤檔、戰鬥的專用句。欄位說明見 README.md
+import { WEAR } from '../../set-text.js';
 export const KEY = 'hood', ORDER = ['hood3', 'hood4', 'hood2', 'hood1'];
 export const GO = {
   hood3: '樹林稍稍讓開，露出一個岔口。孩子放慢腳步，把籃子抱到胸前。「牠會在那裡等我，」孩子說，「每次都說想跟我比賽。」'
@@ -27,6 +28,7 @@ export const ACTS = [
 ];
 // 加進最後一幕的進場句，鍵要等於新一幕的所有記號
 export const SINCE = {
+  tally: WEAR.hood4.since,
   pins: '孩子把新縫的口袋按了又按，裡面有幾根別針輕輕地響。',
   fence: '遠處有把聲音還在數數，數到二百零七，頓了頓，問好了沒有。',
   shake: '門邊放着一張摺好的紙，歪歪斜斜地寫着「欠一頓飯」，底下是一個爪印。',

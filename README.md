@@ -50,6 +50,7 @@
 - `src/trace-text.js`：故事認得你。帶着某個故事的經歷再走進去時的句子，每個故事十句以上，寫留下來的東西，不可和正文矛盾；規則在 `engine.js` 的 `knownDoor`、`traceOf`。加故事時在這裡加一組。`node test/knows.mjs` 檢查。
 - `src/main.js`、`src/art.js`、`src/style.css`：畫面與插圖。
 - `src/config.js`：Firebase 設定。頭像小圖只在房間內、主人連線期間存在，斷線由資料庫自動刪除。
+- `src/sets.js`、`src/set-text.js`、`src/set-view.js`：套裝的規則和數字、文字、畫面。每個故事一套，加新故事時補一項。
 - `src/moves.js`：戰鬥紀錄裡三種基本動作的描寫，每組十二句。其他招式用 `src/content.js` 裡自己的一句。
 - `src/crop.js`：頭像取景（拖動、兩指縮放、滑桿、重設），立繪和另外上傳的圖片共用。原圖只存在玩家的裝置。
 - `test/v48.mjs`（先建置單人版）、`test/v48-net.mjs`（要先啟動模擬器並建置）：出手次序、判定者、倒數、墨量、按兩次確認、換裝備的比較、頭像取景。

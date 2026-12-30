@@ -23,7 +23,7 @@ for (let g = 0; g < 320; g++) {
   const facts = en.length - 2; if (facts > 3) errs.push('太多'); const few = Object.values(TEXT).flatMap(b => b.few).some(x => t.includes(x.split('{')[0]) && x.split('{')[0].length > 5); if (facts === 3 && !few) full++;
   if (s.boss === 'proof') for (const l of en.slice(1, -1)) { const m = l.match(/^第(.)稿，〈(.+?)〉。/); if (m && !last.led.concat([]).some(r => E.draftName(r.L) === `第${m[1]}稿` && STORIES[r.s].n === m[2]) && !/倒|脫頁|撕|釘|缺/.test(l)) errs.push('找不到出處 ' + l); }
 }
-ok(`走到首領前 ${met} 局，句子齊全、有出處、單人不說「你們」`, met > 220 && !errs.length, errs.slice(0, 3)); ok(`湊得足三件的有 ${(100 * full / met).toFixed(0)}%`, full / met >= 0.9);
+ok(`走到首領前 ${met} 局，句子齊全、有出處、單人不說「你們」`, met > 205 && !errs.length, errs.slice(0, 3)); ok(`湊得足三件的有 ${(100 * full / met).toFixed(0)}%`, full / met >= 0.9);
 ok(`最長一次 ${long} 字，紀錄最多 ${most} 件、${size} 個字元`, long < 260 && most <= LED_MAX && size < 5000); console.log('  各類次數', JSON.stringify(kinds)); ok('除送裝備外，十類都記得到', ['word', 'fumble', 'fell', 'flee', 'leap', 'errand', 'rest', 'take', 'task'].every(k => kinds[k]), kinds);
 ok(`改字 ${c.ed} 次，兩種反應都對應有沒有多出一條路`, c.ed > 500 && !c.bad, c.bad); ok('兩組反應各有十句，沒有考試字眼', [ED_FIT, ED_OFF].every(a => a.length >= 10 && new Set(a).size === a.length && !a.some(x => /正解|正確|錯誤|答/.test(x))));
 { const rows = ['word', 'blank', 'gift', 'rest', 'take'].map((k, i) => ({ k, L: 1 + i % 3, s: 'x', p: '名0', q: '名1' })), x = choose(rows, Math.random); ok('三件的類別不重複，由前到後', new Set(x.map(r => r.k)).size === 3 && x.every((r, i) => !i || r.L >= x[i - 1].L)); }

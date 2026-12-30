@@ -1,6 +1,6 @@
 // 行記、行囊、舊頁和帶東西回來的畫面。只回傳文字，不改資料。x 是 main.js 交來的工具：esc、av
 import * as B from './book.js';
-import { STORIES, EQUIP, SLOTS } from './content.js';
+import { STORIES, EQUIP, SLOTS } from './content.js'; import { setBox } from './set-view.js';
 import { UI, GEAR, BLANK_DIARY } from './growth.js';
 import { MOTIFS } from './shards.js';
 import { icon as art } from './icons.js';
@@ -34,7 +34,7 @@ export function askBox(m, v, x) {
 const slotOf = id => EQUIP[id].k;
 export function takeBox(m, k, x) {
   const t = (m.take || []).find(t => t.b === k); if (!t) return ''; const row = (v, ic, n, d) => `<button data-a="takeit" data-v="${x.esc(`${k}:${v}`)}"${v[0] === 'g' && m.back.v && m.back.v !== v.slice(2) ? '' : ` data-cost="帶走「${x.esc(n)}」，其餘的留在書裡"`}><b>${ic}${x.esc(n)}</b><small>${d}</small></button>`;
-  return `<div class="write"><h3>${UI.take}</h3><p>${UI.takeD}${UI.backD}</p><div class="opts">${t.g.map(id => row('g:' + id, art(id, slotOf(id)), EQUIP[id].n, `${SLOTS[slotOf(id)]}。${EQUIP[id].d}`)).join('')}</div><button class="q" data-a="takeit" data-v="${x.esc(k)}:" data-cost="${UI.takeNo}，全部留在書裡">${UI.takeNo}</button></div>`;
+  return `<div class="write"><h3>${UI.take}</h3><p>${UI.takeD}${UI.backD}</p><div class="opts">${t.g.map(id => row('g:' + id, art(id, slotOf(id)), EQUIP[id].n, `${SLOTS[slotOf(id)]}。${EQUIP[id].d}${setBox(id)}`)).join('')}</div><button class="q" data-a="takeit" data-v="${x.esc(k)}:" data-cost="${UI.takeNo}，全部留在書裡">${UI.takeNo}</button></div>`;
 }
 export const takeAsk = (m, v, x) => { const id = v.slice(v.indexOf(':') + 3), a = EQUIP[id].n, b = EQUIP[m.back.v].n; return `<h2>${UI.take}</h2><p style="margin-top:12px">${UI.takeAsk.replace('{換}', () => a).replace('{裝備}', () => b)}</p><div class="row"><button class="go" data-a="close">${UI.askNo}</button><button data-a="takeyes" data-v="${x.esc(v)}">選「${a}」</button></div>`; };
 export const homeLine = (m, t, id) => GEAR.home[(parseInt(t.b, 36) || 0) % GEAR.home.length].replaceAll('{名字}', () => nameIn(m, t.c, () => null)).replaceAll('{裝備}', EQUIP[id].n);
@@ -82,7 +82,7 @@ export function packView(m, c, mates, open, x, solo) {
   return `<section class="rs pack"><h2>帶甚麼出門</h2>${arm}
   <p class="nowkit" aria-live="polite"><i><span>裝備</span><b>${gear ? x.esc(gear.n) : '空着'}</b></i><i><span>紀念品</span><b>${K ? x.esc(B.keepName(q.kp)) : '空着'}</b></i></p>
   <p class="sm">裝備和紀念品各佔一格，可以同時帶。${none ? `<b>現在兩格都空着，這一局的行記會多寫一篇。</b>` : '兩格都空着的話，這一局的行記多寫一篇。'}</p>
-  <h3>裝備</h3><div class="opts">${pick('empty', !gear, icon('empty'), '不帶裝備', '這一格空着。')}${back ? pick('back:' + back, !!gear, art(back, slotOf(back)), EQUIP[back].n, `${SLOTS[slotOf(back)]}。${EQUIP[back].d}<br><span class="dim">${UI.backD}</span>`) : ''}</div>${back ? '' : '<p class="sm dim">還沒有帶回來的裝備。寫下結局之後，可以選一件帶回來。</p>'}
+  <h3>裝備</h3><div class="opts">${pick('empty', !gear, icon('empty'), '不帶裝備', '這一格空着。')}${back ? pick('back:' + back, !!gear, art(back, slotOf(back)), EQUIP[back].n, `${SLOTS[slotOf(back)]}。${EQUIP[back].d}${setBox(back)}<br><span class="dim">${UI.backD}</span>`) : ''}</div>${back ? '' : '<p class="sm dim">還沒有帶回來的裝備。寫下結局之後，可以選一件帶回來。</p>'}
   <h3>紀念品　<small class="dim">${UI.keepNote}</small></h3>${kept}<div class="opts">${pick('nokeep', !K, icon('empty'), '不帶紀念品', '這一格空着。')}${big.map(y => pick('keep:' + y.id, K === y, art(y.id, 'keep'), y.n, B.keepText(y) + num(y))).join('')}</div>${shards.length ? `<p class="sm shl"><b>帶着一塊碎片出發</b>　可以較早走進另一個故事。</p><div class="chips" role="group" aria-label="帶着哪一種碎片出發">${shards.map(y => `<button data-a="kit" data-v="keep:${x.esc(y.id)}" class="${K === y ? 'on' : ''}" aria-pressed="${K === y}">${art(y.id, 'keep')}${MOTIFS[y.to].n}</button>`).join('')}</div>` : ''}${all.length ? '' : '<p class="sm dim">還沒有紀念品。送到託付的東西，或者走到第五稿之後了結自己的事，便會得到。</p>'}${hide ? '<p class="sm dim">有些紀念品只可在多人冒險帶，所以沒有列出。</p>' : ''}
   <h3>經歷　<small class="dim">${n ? `${on.length}／${n} 段` : ''}</small></h3>${!n ? '<p class="sm dim">走完第一稿，寫下第一篇行記之後，便可以帶一段經歷出門。</p>' : !xs.length ? '<p class="sm dim">行記裡還沒有可以帶出門的經歷。每局結束時，可以選一件做過的事寫下來。</p>' : `<details class="mems" data-p="mems" ${open === 'mems' ? 'open' : ''}><summary>${on.length ? on.map(([, r]) => `<span class="got1"><b>${x.esc(B.recTitle(r))}</b><small class="dim">${story(r)}</small></span>`).join('') : '<span class="dim">這一局不帶</span>'}<small class="dim">按此更換</small></summary><p class="sm">最多帶 ${n} 段。${UI.carryD}</p><div class="opts">${xs.map(([k, r]) => `<button data-a="bring" data-v="${x.esc(k)}" aria-pressed="${q.x.includes(k)}" class="${q.x.includes(k) ? 'on' : ''}"><b>${x.esc(B.recTitle(r))}</b><span class="pc">${story(r)}</span><small class="dim">${B.recTip(r)}</small></button>`).join('')}</div></details>`}</section>`;
 }
