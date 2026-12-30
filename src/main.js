@@ -88,8 +88,8 @@ const GROUND = '<svg class="ground" viewBox="0 0 100 13" preserveAspectRatio="no
 // 一位角色站在插圖裡。x 是左右位置，talk 是正在說話
 const figure = (src, x, cls, alt, talk) => src ? `<img class="fig ${cls}${talk ? ' talk' : ''}" style="left:${x}%" src="${src}" alt="${esc(alt)}">` : '';
 const card = (x, name, talk, cls = 'hg', many) => `<div class="fig blank ${cls}${many ? ' many' : ''}${talk ? ' talk' : ''}" style="left:${x}%"><span>${esc(name)}</span></div>`;
-const standFig = (set, mood, x, name, talk) => { const [p, cls] = S.pick(set, mood); return figure(S.urlOf(p, set.edge, () => { if (view === 'edit') keep(); else if (view === 'room' || view === 'chars') render(); }), x, cls, `${name}，${S.MOODS[mood][0]}`, talk); };
-const moodOf = p => { const nd = st.node; return p.down ? 'down' : p.self < E.maxSelf(st, p) / 2 ? 'low' : p.hp < E.maxHp(st, p) / 2 ? 'hurt' : (nd.roll && nd.roll.k === 'crit' && nd.actor === p.id) || (nd.type === 'result' && nd.from === 'combat' && nd.say) || (nd.type === 'end' && nd.win) ? 'happy' : 'calm'; };
+const standFig = (set, mood, x, name, talk) => { const [k, fx, cls] = S.pick(set.pics, mood); return figure(S.urlOf(set.pics[k], set.edge, () => { if (view === 'edit') keep(); else if (view === 'room' || view === 'chars') render(); }, fx), x, cls, `${name}，${S.moodName(mood)}`, talk); };
+const moodOf = p => { const nd = st.node; if (p.down) return { down: 1 }; const m = { low: p.self < E.maxSelf(st, p) / 2, hurt: p.hp < E.maxHp(st, p) / 2 }; return m.low || m.hurt ? m : { happy: (nd.roll && nd.roll.k === 'crit' && nd.actor === p.id) || (nd.type === 'result' && nd.from === 'combat' && nd.say) || (nd.type === 'end' && nd.win) }; };
 // 每人的位置，按同場人數分佈
 const SPOTS = { 1: [50], 2: [27, 74], 3: [20, 50, 80], 4: [15, 38, 62, 85], 5: [14, 32, 50, 68, 86] };
 // 有人放了立繪，全隊才會站出來；沒有立繪的人用寫着名字的素色卡。單人時玩家在左，迴觀在右
@@ -101,9 +101,9 @@ function cast(hgMood, now, lob) {
   const at = now && list.length < 3 ? [21, 45] : SPOTS[Math.min(5, list.length)] || SPOTS[5], many = list.length > 2;
   return list.slice(0, 5).map((p, i) => {
     const talk = now ? now === p.id : say === p.id, x = at[i]; if (p.ai) { const f = portrait(p.id, hgMood || 'calm'); return f ? `<div class="fig${talk ? ' talk' : ''}" style="left:${x}%">${f}</div>` : card(x, p.name, talk, 'hg', many); }
-    const set = sets.get(p.id), mood = lob ? 'calm' : moodOf(p); if (!set) return card(x, p.name, talk, 'c' + (p.color | 0) + (p.down ? ' as-down' : ''), many);
+    const set = sets.get(p.id), mood = lob ? {} : moodOf(p); if (!set) return card(x, p.name, talk, 'c' + (p.color | 0) + (p.down ? ' as-down' : ''), many);
     if (p === own) return standFig(set, mood, x, p.name, talk);
-    const k = set.pics[mood] ? mood : 'calm', got = S.farPic(set.pics[k], () => net.getStand(p.id, k), redraw);
+    const k = S.pick(set.pics, mood)[0], got = S.farPic(set.pics[k], () => net.getStand(p.id, k), redraw);
     return got ? standFig({ edge: set.edge, pics: { [k]: got, ...(k === 'calm' ? {} : { calm: got }) } }, mood, x, p.name, talk) : card(x, p.name, talk, 'c' + (p.color | 0), many);
   }).join('') + (now ? '' : GROUND);
 }
@@ -144,11 +144,11 @@ function home() {
 /* ---------- 角色 ---------- */
 function chars() {
   const redraw = () => { if (view === 'chars') render(); };
-  return rolesView(meta.chars, CAST, { esc, cur: curChar(), img: c => (okImg(imgs[c.id]) ? imgs[c.id] : ''), trait: c => C.TRAITS[c.trait].n, persona: c => C.PERSONAS[c.persona].n, stats: c => statRow(k => T.statsOf(meta, c)[k]), stand: c => { const set = c.cast ? null : S.standOf(c.id, redraw); return set ? standFig(set, 'calm', 50, c.name) : ''; } });
+  return rolesView(meta.chars, CAST, { esc, cur: curChar(), img: c => (okImg(imgs[c.id]) ? imgs[c.id] : ''), trait: c => C.TRAITS[c.trait].n, persona: c => C.PERSONAS[c.persona].n, stats: c => statRow(k => T.statsOf(meta, c)[k]), stand: c => { const set = c.cast ? null : S.standOf(c.id, redraw); return set ? standFig(set, {}, 50, c.name) : ''; } });
 }
 const left = () => left_(draft, T.poolOf(meta, draft));
 function editor() {
-  const st = U.tab === 'stand', pic = art('candy') + (ds ? standFig(ds, st ? dsMood : 'calm', 50, draft.name || '角色') : card(50, '', false, 'c' + (draft.color | 0))) + GROUND;
+  const st = U.tab === 'stand', pic = art('candy') + (ds ? standFig(ds, st ? { [dsMood]: 1 } : {}, 50, draft.name || '角色') : card(50, '', false, 'c' + (draft.color | 0))) + GROUND;
   return editorView(draft, { esc, av, cut: cu.o ? X2.box(cutKinds(), cu.k) : '', want: want && want.t, pic, stand: st ? standBox() : '', pool: T.poolOf(meta, draft) });
 }
 let from = null; // 由哪一頁走進樹的一頁，返回時回到原來的位置
