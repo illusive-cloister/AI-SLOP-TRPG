@@ -2,7 +2,7 @@
 import * as B from './book.js';
 import { STORIES, EQUIP, SLOTS } from './content.js';
 import { UI, GEAR } from './growth.js';
-import { MOTIFS } from './shards.js'; import * as Q from './tales.js';
+import { MOTIFS } from './shards.js';
 import { icon as art } from './icons.js';
 import { WORDS } from './words.js';
 const story = r => `〈${STORIES[B.recStory(r)].n}〉`;
@@ -48,17 +48,20 @@ export function homeNotes(m, now, x) {
 }
 export const oldBox = (m, x) => `<h2>由誰收下這 ${m.old} 篇？</h2><p style="margin-top:12px">舊的紀錄沒有寫明是哪位角色的冒險，所以由你決定。只可以選一次。</p><div class="opts">${m.chars.map(c => `<button data-a="giveold" data-v="${x.esc(c.id)}"><b>${x.esc(c.name)}</b><small class="dim">現在有 ${B.pages(B.bookOf(m, c.id))} 篇</small></button>`).join('')}</div><button class="q" data-a="close">遲些再選</button>`;
 
+const NODE = '<svg class="nk" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 22 12 12 22 2 12z"/></svg>';
 // 一本行記
 export function diaryView(m, c, x, news, tree = '', who = '', at = 'rec', tag = '') {
   const b = B.bookOf(m, c.id), n = B.pages(b), next = B.LEVELS.find(([k]) => k > n), xs = Object.entries(b.x).reverse(), old = B.oldEdits(m, c), full = xs.length >= B.X_MAX, past = Object.values(B.oldPast(m, c.id)).reverse();
   const field = (id, label, v, max, ph) => `<label class="gap" for="${id}"><b>${label}</b>　<small class="dim">最多 ${max} 字</small></label><input type="text" id="${id}" maxlength="${max}" value="${x.esc(v)}" placeholder="${ph}" autocomplete="off">`;
+  // 書脊：篇數到了便自己長出來的節，不用點數。題名和後記就在那一節填寫
+  const save = `<div class="row"><button data-a="sign" data-v="${x.esc(c.id)}">儲存</button></div>`, more = { 7: () => field('dy-ti', '題名', b.ti, B.TITLE_MAX, '替這本行記取一個名字') + save, 42: () => field('dy-ps', '後記', b.ps, B.NOTE_MAX, '寫下結局時會出現的一句話') + save };
+  const trunk = () => `<section class="shelf"><div class="tree trunk"><section><h4>脊骨　<small class="dim">隨篇數自己長出來，不用選</small></h4><ol>${B.LEVELS.map(([k, t]) => `<li class="${n >= k ? 'on' : ''}">${NODE}<div><b>${t}</b><small class="${n >= k ? 'red' : 'dim'}">${n >= k ? `${k} 篇時長出` : `到 ${k} 篇便長出，還差 ${k - n} 篇`}</small>${n >= k && more[k] ? more[k]() : ''}</div></li>`).join('')}</ol></section></div></section>`;
   return `<div class="wrap dy"><header class="top"><b>行記</b><button class="q" data-a="home">返回</button></header>
   <div class="row pl">${x.av(c)}<div><h2>${n >= 7 && b.ti ? `《${x.esc(b.ti)}》` : `${x.esc(c.name)}的行記`}</h2><p>${n ? `${n} 篇` : '還是空白的。'}${next ? `　<small class="dim">到 ${next[0]} 篇時，${next[1]}。</small>` : ''}</p></div></div>
   ${n ? '' : '<p>每走完一稿，行記便多一篇；寫下結局再多幾篇，難度愈高愈多。中途倒下，已經寫好的也不會消失。</p>'}
   ${who}
-  <div class="chips tabs1" role="group" aria-label="行記的分頁">${[['rec', '經歷', `${xs.length}/${B.X_MAX}`], ...(tree ? [['tree', '成長樹', tag]] : []), ['old', UI.old, past.length], ['ti', '題名與篇數', '']].map(([k, t, m]) => `<button data-a="dtab" data-v="${k}" class="${at === k ? 'on' : ''}" aria-pressed="${at === k}"><b>${t}</b>${m === '' ? '' : ` <small>${m}</small>`}</button>`).join('')}</div>
-  ${at === 'tree' ? tree || `<p>${x.esc(c.name)}沒有行記可以長。</p>` : at === 'old' ? `<p class="sm">${past.length ? UI.oldD : UI.oldNone}</p>${past.length ? `<ul class="fx">${past.map(r => `<li><b>${x.esc(B.recTitle(r))}</b>　<span class="dim">${story(r)}</span><br>${x.esc(B.recText(r, c.name))}</li>`).join('')}</ul>` : ''}` : at === 'ti' ? `${n >= 7 ? field('dy-ti', '題名', b.ti, B.TITLE_MAX, '替這本行記取一個名字') : ''}${n >= 42 ? field('dy-ps', '後記', b.ps, B.NOTE_MAX, '寫下結局時會出現的一句話') : ''}${n >= 7 ? `<div class="row"><button data-a="sign" data-v="${x.esc(c.id)}">儲存</button></div>` : ''}
-  <h3>篇數</h3><ul class="fx sm">${B.LEVELS.map(([k, t]) => `<li>${n >= k ? `<b>${k} 篇</b>　${t}` : `<span class="dim">${k} 篇　${t}</span>`}</li>`).join('')}</ul>` : `${news ? `<div class="note">${UI.oldNews}</div>` : ''}<p class="sm">${UI.carry}。${UI.carryD}</p>
+  <div class="chips tabs1 t3" role="group" aria-label="行記的分頁">${[['rec', '經歷', `${xs.length}/${B.X_MAX}`], ['tree', '書脊', tag], ['old', UI.old, past.length]].map(([k, t, m]) => `<button data-a="dtab" data-v="${k}" class="${at === k ? 'on' : ''}" aria-pressed="${at === k}"><b>${t}</b>${m === '' ? '' : ` <small>${m}</small>`}</button>`).join('')}</div>
+  ${at === 'tree' ? `${tree ? '' : `<p class="sm">${x.esc(c.name)}沒有旁枝可以長。書脊照樣會隨篇數長高。</p>`}${trunk()}${tree}` : at === 'old' ? `<p class="sm">${past.length ? UI.oldD : UI.oldNone}</p>${past.length ? `<ul class="fx">${past.map(r => `<li><b>${x.esc(B.recTitle(r))}</b>　<span class="dim">${story(r)}</span><br>${x.esc(B.recText(r, c.name))}</li>`).join('')}</ul>` : ''}` : `${news ? `<div class="note">${UI.oldNews}</div>` : ''}<p class="sm">${UI.carry}。${UI.carryD}</p>
   ${xs.length ? `<ul class="fx">${xs.map(([, r]) => `<li><b>${x.esc(B.recTitle(r))}</b>　<span class="dim">${story(r)}</span><br>${x.esc(B.recText(r, c.name))}<br><small class="dim">${B.recTip(r)}</small></li>`).join('')}</ul>` : '<p class="dim">還沒有。每局結束時，可以選一件做過的事寫下來。</p>'}
   ${old.length && !full ? `<h3>以前改過的字</h3><p class="sm">這些字是用「${x.esc(c.name)}」這個名字改的，可以補寫進來。</p><div class="opts">${old.map(([ev, r]) => `<button data-a="writeold" data-v="${x.esc(c.id)}:${ev}"><b>${x.esc(B.recTitle(r))}</b><span class="pc">${story(r)}</span><small class="dim">寫進行記</small></button>`).join('')}</div>` : ''}`}</div>`;
 }
@@ -66,23 +69,20 @@ export function diaryView(m, c, x, news, tree = '', who = '', at = 'rec', tag = 
 // 甚麼也不帶的圖示（24×24，只用三角形和方形）
 const ICON = { empty: 'M4 7h16v14H4zM6 9v10h12V9zM9 3h6v4H9z' };
 const icon = k => `<svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="${ICON[k] || ICON.empty}"/></svg>`;
-const K0 = B.KITS.empty, split = a => { const o = new Map(); for (const y of a) { const n = y.to ? `往${MOTIFS[y.to].n}的地方` : Q.keepGroup(y.id); o.set(n, [...(o.get(n) || []), y]); } return [...o]; };
-const KIND = [['shard', '帶着碎片出發'], ['self', '穩住自我'], ['hp', '擋一擋傷'], ['word', '自己選一個字']];
-// 出發之前：帶哪些經歷、哪一件東西。mates 是其他玩家帶的
+const K0 = B.KITS.empty;
+// 出發之前：帶哪些經歷、哪一件裝備、哪一件紀念品。mates 是其他玩家帶的
 export function packView(m, c, mates, open, x, solo) {
-  const b = B.bookOf(m, c.id), n = B.slots(B.pages(b)), q = B.packOf(m, c.id, solo), xs = Object.entries(b.x).reverse(), on = xs.filter(([k]) => q.x.includes(k)), K = q.k === 'keep' ? B.keepOf(q.v) : B.KITS[q.k], back = m.back.v;
-  const one = B.oneOf(q), same = one && mates.find(p => B.oneOf(p.kit) === one), arm = B.armList(m).length ? `<div class="note"><b>${UI.arm}</b><p class="sm">${UI.armD}</p><button data-a="arm">挑一件</button></div>` : '';
-  const pick = (v, ic, t, d, ok = true) => { const hit = q.k + (q.k === 'back' || q.k === 'keep' ? ':' + q.v : '') === v; return `<button data-a="kit" data-v="${x.esc(v)}" aria-pressed="${hit}" class="${hit ? 'on' : ''}" ${ok ? '' : 'disabled'}><b>${ic}${x.esc(t)}</b><small>${d}</small></button>`; };
-  // 紀念品按用處分四類；一類多過八件，再按去處或原因分開，不用一頁拉到底
-  const keeps = m.keeps.map(B.keepOf).filter(k => k && (solo || !k.solo)), kinds = KIND.map(([k, t]) => [k, t, keeps.filter(y => y.kind === k)]).filter(([, , a]) => a.length), own = q.k === 'keep' ? K : null, g = x.kg || {}, at = kinds.find(([k]) => k === (g.k || (own || {}).kind)) || kinds[0];
-  const subs = at && at[2].length > 8 ? split(at[2]) : null, cur1 = subs && (subs.find(([n]) => n === g.s) || (!g.s && own && subs.find(([, a]) => a.includes(own))) || subs[0]), show = at ? subs ? cur1[1] : at[2] : [];
-  const chip = (v, on, t) => `<button data-a="kg" data-v="${v}" class="${on ? 'on' : ''}" aria-pressed="${on}">${t}</button>`, group = !at ? '' : `<div class="chips" role="group" aria-label="紀念品的用處">${kinds.map(([k, t, a]) => chip(k, k === at[0], `${t} ${a.length}`)).join('')}</div>${subs ? `<div class="chips sub" role="group" aria-label="再分小類">${subs.map(([n, a]) => chip(`${at[0]}:${n}`, n === cur1[0], `${n} ${a.length}`)).join('')}</div>` : ''}<div class="opts">${show.map(y => pick('keep:' + y.id, art(y.id, 'keep'), y.n, B.keepText(y) + (solo && y.multi ? UI.keepMulti : ''), B.keepOk(y.id, solo))).join('')}</div>`;
-  const text = q.k === 'back' ? [EQUIP[q.v].d + '。', UI.backD] : q.k === 'keep' ? [B.keepText(K), `${K.d}`] : [K.d, K.x], list = q.k === 'word' || (q.k === 'keep' && K.kind === 'word') ? WORDS : null, cur = q.k === 'word' ? q.v : q.w;
-  return `<section class="rs pack"><h2>帶甚麼出門</h2>${arm}<h3>${UI.things}　<small class="dim">${UI.thingsD}</small></h3>
-  <p class="nowkit" aria-live="polite"><span>現在選了</span><b>${x.esc(q.k === 'back' ? EQUIP[q.v].n : q.k === 'keep' ? K.n + (q.w ? `「${q.w}」` : '') : K.n)}</b></p>
-  <div class="note kitd"><p>${text[0]}</p><p class="sm dim">${text[1]}</p>${list ? `<div class="chips" role="group" aria-label="選一個字">${list.map(v => `<button data-a="kitv" data-v="${v}" class="${cur === v ? 'on' : ''}" aria-pressed="${cur === v}">「${v}」</button>`).join('')}</div>` : ''}${same ? `<p class="sm red">${x.esc(same.name)}也帶了這一種。它加在全隊身上，兩份只算一份。</p>` : ''}</div>
-  <div class="opts">${pick('empty', icon('empty'), K0.n, K0.d)}</div>
-  ${back ? `<h4>${UI.gBack}</h4><div class="opts">${pick('back:' + back, art(back, slotOf(back)), EQUIP[back].n, `${SLOTS[slotOf(back)]}。${EQUIP[back].d}`)}</div>` : ''}
-  ${group ? `<h4>${UI.gKeep}　<small class="dim">${UI.keepNote}</small></h4>${group}` : ''}
+  const b = B.bookOf(m, c.id), n = B.slots(B.pages(b)), q = B.packOf(m, c.id, solo), xs = Object.entries(b.x).reverse(), on = xs.filter(([k]) => q.x.includes(k)), back = m.back.v, gear = q.k === 'back' ? EQUIP[q.v] : null, K = q.kp ? B.keepOf(q.kp.v) : null, none = !gear && !K;
+  const one = B.oneOf(q.kp), same = one && mates.find(p => B.oneOf(p.kp) === one), arm = B.armList(m).length ? `<div class="note"><b>${UI.arm}</b><p class="sm">${UI.armD}</p><button data-a="arm">挑一件</button></div>` : '';
+  const pick = (v, hit, ic, t, d, ok = true) => `<button data-a="kit" data-v="${x.esc(v)}" aria-pressed="${hit}" class="${hit ? 'on' : ''}" ${ok ? '' : 'disabled'}><b>${ic}${x.esc(t)}</b><small>${d}</small></button>`;
+  // 同一種用處的紀念品只列一件。碎片的去處較多，排成一行小按鈕
+  const all = B.sorts(m).filter(k => solo ? !k.multi : !k.solo), hide = solo && B.sorts(m).some(k => k.multi), big = ['self', 'hp', 'word'].flatMap(k => all.filter(y => y.kind === k)), shards = all.filter(k => k.kind === 'shard'), num = k => { const n = B.sameSort(m, k.id).length; return n > 1 ? `<br><span class="dim">這一款有 ${n} 件，在收藏可以換另一件作代表。</span>` : ''; };
+  const words = K && K.kind === 'word' ? `<div class="chips" role="group" aria-label="選一個字">${WORDS.map(v => `<button data-a="kitv" data-v="${v}" class="${q.kp.w === v ? 'on' : ''}" aria-pressed="${q.kp.w === v}">「${v}」</button>`).join('')}</div>` : '';
+  const kept = !K ? '' : `<div class="note kitd"><p>${B.keepText(K)}</p><p class="sm dim">${K.d}</p>${words}${same ? `<p class="sm red">${x.esc(same.name)}也帶了這一種。它加在全隊身上，兩份只算一份。</p>` : ''}</div>`;
+  return `<section class="rs pack"><h2>帶甚麼出門</h2>${arm}
+  <p class="nowkit" aria-live="polite"><i><span>裝備</span><b>${gear ? x.esc(gear.n) : '空着'}</b></i><i><span>紀念品</span><b>${K ? x.esc(B.keepName(q.kp)) : '空着'}</b></i></p>
+  <p class="sm">裝備和紀念品各佔一格，可以同時帶。${none ? `<b>現在兩格都空着，這一局的行記會多寫一篇。</b>` : '兩格都空着的話，這一局的行記多寫一篇。'}</p>
+  <h3>裝備</h3><div class="opts">${pick('empty', !gear, icon('empty'), '不帶裝備', '這一格空着。')}${back ? pick('back:' + back, !!gear, art(back, slotOf(back)), EQUIP[back].n, `${SLOTS[slotOf(back)]}。${EQUIP[back].d}<br><span class="dim">${UI.backD}</span>`) : ''}</div>${back ? '' : '<p class="sm dim">還沒有帶回來的裝備。寫下結局之後，可以選一件帶回來。</p>'}
+  <h3>紀念品　<small class="dim">${UI.keepNote}</small></h3>${kept}<div class="opts">${pick('nokeep', !K, icon('empty'), '不帶紀念品', '這一格空着。')}${big.map(y => pick('keep:' + y.id, K === y, art(y.id, 'keep'), y.n, B.keepText(y) + num(y))).join('')}</div>${shards.length ? `<p class="sm shl"><b>帶着一塊碎片出發</b>　可以較早走進另一個故事。</p><div class="chips" role="group" aria-label="帶着哪一種碎片出發">${shards.map(y => `<button data-a="kit" data-v="keep:${x.esc(y.id)}" class="${K === y ? 'on' : ''}" aria-pressed="${K === y}">${art(y.id, 'keep')}${MOTIFS[y.to].n}</button>`).join('')}</div>` : ''}${all.length ? '' : '<p class="sm dim">還沒有紀念品。送到託付的東西，或者走到第五稿之後了結自己的事，便會得到。</p>'}${hide ? '<p class="sm dim">有些紀念品只可在多人冒險帶，所以沒有列出。</p>' : ''}
   <h3>經歷　<small class="dim">${n ? `${on.length}／${n} 段` : ''}</small></h3>${!n ? '<p class="sm dim">走完第一稿，寫下第一篇行記之後，便可以帶一段經歷出門。</p>' : !xs.length ? '<p class="sm dim">行記裡還沒有可以帶出門的經歷。每局結束時，可以選一件做過的事寫下來。</p>' : `<details class="mems" data-p="mems" ${open === 'mems' ? 'open' : ''}><summary>${on.length ? on.map(([, r]) => `<span class="got1"><b>${x.esc(B.recTitle(r))}</b><small class="dim">${story(r)}</small></span>`).join('') : '<span class="dim">這一局不帶</span>'}<small class="dim">按此更換</small></summary><p class="sm">最多帶 ${n} 段。${UI.carryD}</p><div class="opts">${xs.map(([k, r]) => `<button data-a="bring" data-v="${x.esc(k)}" aria-pressed="${q.x.includes(k)}" class="${q.x.includes(k) ? 'on' : ''}"><b>${x.esc(B.recTitle(r))}</b><span class="pc">${story(r)}</span><small class="dim">${B.recTip(r)}</small></button>`).join('')}</div></details>`}</section>`;
 }

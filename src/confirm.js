@@ -1,8 +1,9 @@
-// 按兩次才生效：付出東西而且不能還原的按鈕帶着 data-cost。第一次按下只是選中，在按鈕上寫明會付出甚麼；再按一次才送出，按別處便取消
+// 按兩次才生效：付出東西而且不能還原的按鈕帶着 data-cost。第一次按下只是選中，再按一次才送出，按別處便取消。
+// 代價一定要寫在按鈕上或緊貼旁邊，這裡只說「再按一次確認」；data-cost 只用來認出代價有沒有變
 const FAST = 350; // 太快的第二下當作手震，不算確認
 let on = null; // { sel, box, t }
 const find = () => on && document.querySelector(on.sel), clear = () => document.querySelectorAll('.armed').forEach(e => { e.classList.remove('armed'); e.querySelector(':scope>.armt')?.remove(); });
-const mark = b => { b.classList.add('armed'); const e = document.createElement('small'); e.className = 'armt'; e.setAttribute('role', 'status'); e.innerHTML = '<b>再按一次確認</b><span></span>'; e.lastChild.textContent = b.dataset.cost; b.append(e); };
+const mark = b => { b.classList.add('armed'); const e = document.createElement('small'); e.className = 'armt'; e.setAttribute('role', 'status'); e.innerHTML = '<b>再按一次確認</b>'; b.append(e); };
 const selOf = b => `${b.closest('#modal') ? '#modal ' : ''}[data-a="${b.dataset.a}"]` + ['v', 'k', 'op'].filter(k => b.dataset[k] !== undefined).map(k => `[data-${k}="${CSS.escape(b.dataset[k])}"]`).join('');
 // 回傳 true：這一下只是選中，先不要送出。b 是按中的按鈕，沒有按中便是 null
 export function wait(b) {

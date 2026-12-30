@@ -310,3 +310,9 @@ header.top{border-bottom-width:4px}
 .tabs1{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;background:var(--ink);border:4px solid var(--ink)}.tabs1 button{border:0;background:var(--bg);padding:6px 2px;text-align:center;font-size:15px;line-height:1.35;min-height:52px}.tabs1 small{display:block;color:inherit}
 @media(min-width:900px){.tabs1{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}}
 .wideup{margin:12px 0 14px}
+
+.foe-fig.dead .foe-art{filter:grayscale(1);transform-origin:50% 100%;transform:translateY(16%) rotate(-78deg) scale(.82)}
+.foe-fig.drop .foe-art{animation:foedrop .75s cubic-bezier(.5,0,.75,.6) both}@keyframes foedrop{0%{filter:none;transform:none}25%{filter:grayscale(1);transform:rotate(5deg)}82%{transform:translateY(16%) rotate(-82deg) scale(.82)}100%{filter:grayscale(1);transform:translateY(16%) rotate(-78deg) scale(.82)}}
+.trunk>section{grid-column:1/-1}.trunk li small{display:block}.trunk input{max-width:420px}.nowkit i{font-style:normal;margin-inline-end:16px}.nowkit i b{margin-inline-start:12px}.shl{margin:16px 0 8px}.pack .chips button svg{width:20px;height:20px;vertical-align:-4px;margin-inline-end:6px}
+.repr{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;margin-top:4px}
+.tabs1.t3{grid-template-columns:repeat(3,minmax(0,1fr))}

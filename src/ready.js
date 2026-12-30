@@ -3,7 +3,7 @@ import { SPINE } from './editor.js';
 import * as D from './diary.js';
 import * as B from './book.js';
 const tick = (id, set, on, dis, t, d) => `<label class="ck" for="${id}"><input type="checkbox" id="${id}" data-set="${set}" ${on ? 'checked' : ''} ${dis}><span><b>${t}</b><small class="dim">${d}</small></span></label>`;
-const carries = p => { const a = p.bk && p.bk.x.length; const none = !p.kit || p.kit.k === 'empty'; return none ? (a ? `帶着 ${a} 段經歷` : '甚麼也沒有帶') : `帶着${B.kitName(p.kit)}${a ? `，${a} 段經歷` : ''}`; };
+const carries = p => { const a = p.bk && p.bk.x.length; const l = [p.kit && p.kit.k !== 'empty' ? B.kitName(p.kit) : '', p.kp ? B.keepName(p.kp) : '', a ? `${a} 段經歷` : ''].filter(Boolean); return l.length ? `帶着${l.join('，')}` : '甚麼也沒有帶'; };
 export function readyView(x) {
   const { esc, s, solo, host, dis } = x, me = s.players.find(p => p.id === x.uid), S = s.settings, free = 4 - s.players.length;
   const person = p => `<li class="mem1${p === me ? ' self' : ''}">${x.av(p)}<div class="grow"><b>${esc(p.name)}</b>${p === me && !solo ? '<small class="tag">你</small>' : ''}${p.id === s.host && !solo ? '<small class="tag">房主</small>' : ''}${p.bk && p.bk.ti ? `<small>《${esc(p.bk.ti)}》</small>` : ''}<small class="dim">${x.trait(p)}　${esc(carries(p))}</small></div>${p === me ? '<button data-a="swapme">更換</button>' : ''}${p.bio ? `<p class="sm bio">${esc(p.bio)}</p>` : ''}<details><summary>特質${x.look(p) ? '和外貌' : ''}</summary><p class="sm">${x.traitD(p)}</p>${x.look(p) ? `<p class="sm">${esc(x.look(p))}</p>` : ''}</details></li>`;

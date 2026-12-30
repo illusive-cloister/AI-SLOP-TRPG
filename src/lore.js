@@ -86,13 +86,13 @@ export default H => {
       if (k === 'mermaid' && s.act < 2 && !voice(s)) res.vo = { x: say(s, k, 'offer') };
     },
     // 擲骰之前：借來的臉由擲骰的人付
-    pay(s, p, res) { const f = s.node.fc; if (!f || !f.by) return; const d = wound(s, p, 2), r = rl(s); r.fn = (r.fn || 0) + 1; r.fb = p.id; res.x = say(s, 'skin', 'wear', { 名字: p.name }); res.f = `借來的臉：這一次判定 +${FACE}`; if (d) res.fx = `${p.name} 自我 −${d}`; },
+    pay(s, p, res) { const f = s.node.fc; if (!f || !f.by) return; const d = wound(s, p, 2), r = rl(s); r.fn = (r.fn || 0) + 1; r.fb = p.id; res.x = say(s, 'skin', 'wear', { 名字: p.name }); res.f = `借來的臉：這一次判定 +${FACE}`; res.fx = [d ? `${p.name} 自我 −${d}` : '', r.fn === 3 && s.act < H.acts(s).length - 1 ? `借臉滿三次：到了最後一幕，沒有人會認得${p.name}，不會出現專屬的做法` : ''].filter(Boolean).join('。'); },
     // 各人自己的動作，不算投票
     act(s, p, a) {
       const nd = s.node, r = rl(s); if (!p || p.down || p.away || !nd) return false;
       if (a.op === 'sink') { if (s.phase !== 'result' || !nd.sk || nd.sk.d[p.id] || s.ready[p.id] || !SINK.includes(a.n) || H.inkOf(s, p) < a.n) return false; if (a.n) { H.payInk(s, p, a.n); H.spend(p, a.n); r.si = { ...r.si, [p.id]: ((r.si || {})[p.id] || 0) + a.n }; p.sk = Math.min(99999, (p.sk || 0) + a.n); } nd.sk.d[p.id] = { n: a.n, x: say(s, 'bird', a.n ? 'sink' : 'keep') }; return true; }
-      if (a.op === 'voice') { if (s.phase !== 'result' || !nd.vo || nd.vo.by || voice(s)) return false; s.vo = { id: p.id, L: s.layer }; nd.vo.by = p.id; nd.vo.y = say(s, 'mermaid', 'give', { 名字: p.name }); nd.vo.f = s.players.some(q => q !== p && !q.down) ? `之後的魅力判定，由同伴代${p.name}擲` : `沒有同伴可以代擲：${p.name}的魅力判定只剩 5%`; nd.vo.f = [nd.vo.f, `${p.name}的其他判定 +${VOICE}（戰鬥除外），直至取回聲音`]; return true; }
-      if (a.op === 'look') { const n = (r.lk || {})[p.id] || 0; if (s.phase !== 'vote' || !nd.hid || nd.lk || n > 1) return false; r.lk = { ...r.lk, [p.id]: n + 1 }; const part = H.fresh(s, 'perseus-part', RULE.perseus.part); H.clampAll(s); nd.lk = { id: p.id, x: say(s, 'perseus', 'look', { 名字: p.name }), y: say(s, 'perseus', 'stone', { 名字: p.name, 部位: part }), f: [`${p.name} 生命上限 −${STONE}，走完這個故事便會好`, '這一幕的選項，全隊都看得清楚了'] }; return true; }
+      if (a.op === 'voice') { if (s.phase !== 'result' || !nd.vo || nd.vo.by || voice(s)) return false; s.vo = { id: p.id, L: s.layer }; nd.vo.by = p.id; nd.vo.y = say(s, 'mermaid', 'give', { 名字: p.name }); nd.vo.f = s.players.some(q => q !== p && !q.down) ? `之後的魅力判定，由同伴代${p.name}擲` : `沒有同伴可以代擲：${p.name}的魅力判定只剩 5%`; nd.vo.f = [nd.vo.f, `${p.name}的其他判定 +${VOICE}（戰鬥除外）`, '走到這個故事的盡頭便會取回聲音，那時魅力 +3']; return true; }
+      if (a.op === 'look') { const n = (r.lk || {})[p.id] || 0; if (s.phase !== 'vote' || !nd.hid || nd.lk || n > 1) return false; r.lk = { ...r.lk, [p.id]: n + 1 }; const part = H.fresh(s, 'perseus-part', RULE.perseus.part); H.clampAll(s); nd.lk = { id: p.id, x: say(s, 'perseus', 'look', { 名字: p.name }), y: say(s, 'perseus', 'stone', { 名字: p.name, 部位: part }), f: [`${p.name} 生命上限 −${STONE}，走完這個故事便會好，那時力量 +2`, '這一幕的選項，全隊都看得清楚了'] }; return true; }
       if (a.op === 'face') { if (s.phase !== 'vote' || !nd.fc || !nd.o.some(o => o.st)) return false; if (nd.fc.by) delete nd.fc.by; else nd.fc.by = p.id; return true; }
       return false;
     },

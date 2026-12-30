@@ -49,7 +49,7 @@ const forkAny = g => { let s; while (!(s = atFork(1, g++))); return s; };
 const vote = (s, id, i, now = 1e6) => E.reduce(s, { type: 'vote', id, i, now }); let v = { two: 0, tie3: 0, most: 0, time: 0, none: 0, minor: 0, gone: 0, n: 0, keep: 0, solo: 0, back: 0 };
 for (let g = 0; g < 60; g++) {
   const s1 = atFork(1, g), s4 = atFork(4, g + 100), s3 = atFork(3, g + 200); if (!s1 || !s4 || !s3) continue; v.n++;
-  const X = s => s.node.o.findIndex(o => o.leap), past = s => { for (let i = 0; i < 60 && (s.then || (s.next && s.next.go === 'leap')); i++) { heal(s); s = turn(s, 1e6 + i, () => 0); } return s; }, jumped = s => { s = past(s); return s.node.type === 'layer' && !!s.node.pass; }, stay = s => !jumped(s) && E.shardsOf(s).length === 2;
+  const X = s => s.node.o.findIndex(o => o.leap), past = s => { for (let i = 0; i < 60 && (s.then || s.node.type === 'own' || (s.next && s.next.go === 'leap')); i++) { heal(s); s = turn(s, 1e6 + i, () => 0); } return s; }, jumped = s => { s = past(s); return s.node.type === 'layer' && !!s.node.pass; }, stay = s => !jumped(s) && E.shardsOf(s).length === 2;
   if (X(s1) === s1.node.o.length - 1 && jumped(vote(s1, 'p0', X(s1)))) v.solo++;
   let a = s4; for (const [id, i] of [['p0', X(s4)], ['p1', X(s4)], ['p2', 0], ['p3', X(s4) === 1 ? 0 : 1]]) a = vote(a, id, i); if (stay(a)) v.two++; // 四人之中兩人，得票最多但不過半
   a = s4; for (const [id, i] of [['p0', X(s4)], ['p1', X(s4)], ['p2', 0], ['p3', X(s4)]]) a = vote(a, id, i); if (jumped(a)) v.most++;

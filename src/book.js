@@ -3,7 +3,7 @@
 //   books[角色] = { p: { 哪一局: 篇數 }, f: { u, n } 較早的局數合成一項, x: { 哪一局或 o:事件: 經歷 }, del: [不再顯示的經歷], ti 題名, ps 後記, tt 改題名或後記的時間 }
 //   past[角色] = { 原來的鍵: 經歷 } 舊頁：只供重看。放在最外層，舊版本的頁面才不會刪去
 //   todo = [{ b 哪一局, c 角色, o: [可選的經歷], e: 1 這一局已經完結 }]；old 舊存檔折成的篇數；oldTo 由哪個角色收下；oldT 轉換的時間
-//   kit = { 角色: { x: [帶着的經歷], k 行囊, v 選了哪一件, w 挑好的字 } }
+//   kit = { 角色: { x: [帶着的經歷], k 裝備一格, v 選了哪一件, kp: { v 紀念品, w 挑好的字 } } }；rep = { 用處: { v 指定的代表, t 時間 } }
 //   back = { v 帶回來的裝備或空, t 時間, r 最後一次改動它的一局 }；take = [{ b 哪一局, c 角色, g: [身上的裝備], k: [這一局的紀念品], e }]；took = [選過了的局]
 //   armOk 有資格挑一件用過的武器、armT 挑了的時間；pn 舊頁的提示：1 未看、2 已看
 import { STORIES, EVENTS, EQUIP } from './content.js';
@@ -59,7 +59,7 @@ export const recText = (r, name) => fillRec((r.w === BLANK ? BLANK_BOOK : CHAPTE
 // 走完了幾稿：翻到下一稿，或者做完這一稿的成長檢定。寫下結局再多幾篇，按難度而定，無限冒險最多再多五篇
 export function pagesOf(s, p) {
   const done = Math.max((s.layer || 0) - 1, s.grown || 0), main = Math.min(5, done), n = main + (s.ending ? 5 - main + REWARD[(s.settings || {}).diff || 1].end + Math.max(0, Math.min(5, done - 5)) : 0);
-  return n && p && p.kit && p.kit.k === 'empty' ? n + 1 : n;
+  return n && p && p.kit && p.kit.k === 'empty' && !p.kp ? n + 1 : n;
 }
 // 記下某人這一局真的做過的事
 export function deed(s, id, r) { const p = s.players.find(p => p.id === id); if (!p || p.ai || !(r = fitRec(r))) return; delete r.n; const all = s.deeds || (s.deeds = {}), a = all[id] || (all[id] = []); if (!a.some(x => recId(x) === recId(r))) { a.push(r); if (a.length > 12) a.shift(); } }
@@ -73,11 +73,11 @@ export function offers(s, p, have = []) {
 }
 
 /* ---------- 行囊 ---------- */
-// 每局只帶一件：帶回來的裝備、紀念品，或者下面的常備。one：加在全隊身上，同一種只算一份。效果在 engine.js 的 useKits
+// 裝備和紀念品各佔一格，兩格都可以空着。p.kit 是裝備一格（或下面的常備），p.kp 是紀念品一格。one：加在全隊身上，同一種只算一份。效果在 engine.js 的 useKits
 const weapons = m => (m.items || []).filter(id => has(EQUIP, id) && EQUIP[id].k === 'hand' && !EQUIP[id].own);
 // hid：暫時收起，日後由成長樹解鎖，屆時另佔一格。解鎖資料照舊保留；帶着它們走到一半的冒險不受影響
 export const KITS = {
-  empty: { n: '甚麼也不帶', d: '沒有任何幫助。這一局的行記多寫一篇。', how: '一開始便有。', x: '甚麼也沒有帶，所以甚麼都裝得下。', open: () => true },
+  empty: { n: '甚麼也不帶', d: '兩格都空着的話，這一局的行記多寫一篇。', how: '一開始便有。', x: '甚麼也沒有帶，所以甚麼都裝得下。', open: () => true },
   ink: { n: '一瓶餘墨', d: '全隊開始時多 4 滴墨，夠多改兩次字。', how: '玩過一局，輸贏都可以。', x: '瓶口有一圈乾了的墨，要用點力才扭得開。', one: true, hid: 1, open: m => m.runs > 0 },
   word: { n: '挑好的字', d: '出發時的兩個字，其中一個由你自己選。', how: '改過六個不同的事件。', x: '它在紙包裡睡得很安穩，知道自己會被用上。', one: true, hid: 1, open: m => Object.keys(m.edits || {}).length >= 6, of: () => WORDS, name: w => `「${w}」` }
 };
@@ -86,17 +86,17 @@ const KEEP = new Map([...KEEPS.map(k => [k.id, { ...k, kind: /[13]$/.test(k.id) 
 export const keepOf = id => KEEP.get(id) || null;
 export const keepText = k => UI.keep[k.kind].replace('{碎片}', () => (k.to ? MOTIFS[k.to].n : ''));
 export const keepOk = (id, solo) => { const k = keepOf(id); return !!k && !(solo ? k.multi : k.solo); };
-export const oneOf = q => (!q ? '' : q.k === 'keep' ? { shard: 'shard', word: 'word' }[(keepOf(q.v) || {}).kind] || '' : (KITS[q.k] || {}).one ? q.k : ''); // 加在全隊身上的是哪一種
-export const kitName = q => (!q ? KITS.empty.n : q.k === 'back' ? EQUIP[q.v].n : q.k === 'keep' ? keepOf(q.v).n + (q.w ? `「${q.w}」` : '') : KITS[q.k] ? KITS[q.k].n + (KITS[q.k].of ? KITS[q.k].name(q.v) : '') : KITS.empty.n);
+export const oneOf = q => (!q ? '' : !q.k ? { shard: 'shard', word: 'word' }[(keepOf(q.v) || {}).kind] || '' : (KITS[q.k] || {}).one ? q.k : ''); // 加在全隊身上的是哪一種。沒有 k 的是紀念品
+export const keepName = q => keepOf(q.v).n + (q.w ? `「${q.w}」` : ''), kitName = q => (!q ? KITS.empty.n : q.k === 'back' ? EQUIP[q.v].n : KITS[q.k] ? KITS[q.k].n + (KITS[q.k].of ? KITS[q.k].name(q.v) : '') : KITS.empty.n);
 // 只核對格式。有沒有得到由自己的裝置判斷，和其他角色資料一樣
 export const canBring = id => has(EQUIP, id) && !EQUIP[id].own;
+export function fitKeep(q) { q = obj(q); const k = keepOf(q.v); return k ? { v: q.v, ...(k.kind === 'word' ? { w: WORDS.includes(q.w) ? q.w : WORDS[0] } : {}) } : null; }
 export function fitKit(q) {
   q = obj(q); if (q.k === 'back') return canBring(q.v) ? { k: 'back', v: q.v } : null;
-  if (q.k === 'keep') { const k = keepOf(q.v); return k ? { k: 'keep', v: q.v, ...(k.kind === 'word' ? { w: WORDS.includes(q.w) ? q.w : WORDS[0] } : {}) } : null; }
   if (!has(KITS, q.k)) return null; return q.k === 'word' ? (WORDS.includes(q.v) ? { k: q.k, v: q.v } : null) : { k: q.k };
 }
-// 帶進新房間的：收起了的一律當作甚麼也不帶
-export const roomKit = q => { const k = fitKit(q); return k && (KITS[k.k] || {}).hid ? { k: 'empty' } : k; };
+// 帶進新房間的兩格。收起了的常備一律當作空着；舊版本的紀念品放在裝備一格，移到自己的一格
+export function roomBag(q, kp) { const old = obj(q).k === 'keep' && fitKeep(q), k = old ? { k: 'empty' } : fitKit(q), y = fitKeep(kp) || old; return { ...(k ? { kit: (KITS[k.k] || {}).hid ? { k: 'empty' } : k } : {}), ...(y ? { kp: y } : {}) }; }
 // 以前的行囊：碎片和門外的小東西改為相配的紀念品，慣用的武器改為挑一件帶回來
 function newKit(q, keeps) {
   const own = f => keeps.find(id => { const k = keepOf(id); return k && f(k); }); if (q.k === 'home') { const v = own(k => k.kind === 'self' || k.kind === 'hp'); return v ? { ...q, k: 'keep', v } : q; }
@@ -117,7 +117,8 @@ export function fitBook(b) {
 }
 export const fitBooks = x => Object.fromEntries(Object.entries(obj(x)).filter(([k]) => k !== '__proto__').map(([k, b]) => [k, fitBook(b)]));
 export const fitTodo = a => (Array.isArray(a) ? a : []).map(obj).filter(t => typeof t.b === 'string' && typeof t.c === 'string' && Array.isArray(t.o)).map(t => ({ b: t.b, c: t.c, o: t.o.map(fitRec).filter(Boolean).slice(0, 3), ...(t.e ? { e: 1 } : {}) })).filter(t => t.o.length).slice(-6);
-export function fitPacks(x, keeps = []) { const o = {}; for (const [id, k0] of Object.entries(obj(x)).slice(-30)) if (id !== '__proto__') { const k = newKit(obj(k0), keeps), q = fitKit(k); o[id] = { x: (Array.isArray(obj(k).x) ? k.x : []).filter(i => typeof i === 'string').slice(0, 3), ...(q || {}) }; } return o; }
+export function fitPacks(x, keeps = []) { const o = {}; for (const [id, k0] of Object.entries(obj(x)).slice(-30)) if (id !== '__proto__') { const k = newKit(obj(k0), keeps), old = k.k === 'keep' && fitKeep(k), q = old ? { k: 'empty' } : fitKit(k), kp = fitKeep(k.kp) || old; o[id] = { x: (Array.isArray(obj(k).x) ? k.x : []).filter(i => typeof i === 'string').slice(0, 3), ...(q || {}), ...(kp ? { kp } : {}) }; } return o; }
+export const fitRep = x => Object.fromEntries(Object.entries(obj(x)).filter(([k, r]) => /^[a-z]{2,5}(:[a-z]{1,12})?$/.test(k) && k !== '__proto__' && typeof obj(r).v === 'string' && Number.isFinite(r.t)).map(([k, r]) => [k, { v: r.v.slice(0, 24), t: r.t }]));
 // 舊頁。同一個鍵已在舊頁，便由 x 拿走
 export const fitPast = x => Object.fromEntries(Object.entries(obj(x)).filter(([id]) => id !== '__proto__').map(([id, a]) => [id, Object.fromEntries(Object.entries(obj(a)).filter(([k]) => k.length < 24 && k !== '__proto__').map(([k, r]) => [k, fitRec(r)]).filter(x => x[1]))]).filter(([, a]) => Object.keys(a).length));
 export const fitBack = b => { b = obj(b); return { v: canBring(b.v) ? b.v : '', t: Number.isFinite(b.t) ? b.t : 0, r: typeof b.r === 'string' ? b.r.slice(0, 12) : '' }; };
@@ -180,17 +181,25 @@ export function giveOld(m, id) { if (!m.old || m.oldTo) return false; const b = 
 export function sign(m, id, x) { const b = bookOf(m, id); put(m, id, { ...b, ...x, tt: Date.now() }); }
 export function drop(m, id) { m.books = { ...m.books }; delete m.books[id]; m.todo = m.todo.filter(t => t.c !== id); m.kit = { ...m.kit }; delete m.kit[id]; m.past = { ...m.past }; delete m.past[id]; m.take = (m.take || []).filter(t => t.c !== id); if (m.grow && m.grow.c && m.grow.c[id]) { const { [id]: _, ...c } = m.grow.c; m.grow = { ...m.grow, c }; } }
 // 帶得了嗎：裝備要在手上，紀念品要得到過，而且這一種冒險可以帶。solo 省略時不分單人多人
-export function kitOk(m, q, solo) {
-  if (!q) return false; if (q.k === 'back') return !!q.v && (m.back || {}).v === q.v; if (q.k === 'keep') return (m.keeps || []).includes(q.v) && (solo === undefined ? !!keepOf(q.v) : keepOk(q.v, solo));
-  const K = KITS[q.k]; return !!K && !K.hid && K.open(m);
-}
-// 出發前的選擇。沒有選過的，預設帶最新的經歷和空的行囊
+export function kitOk(m, q) { if (!q) return false; if (q.k === 'back') return !!q.v && (m.back || {}).v === q.v; const K = KITS[q.k]; return !!K && !K.hid && K.open(m); }
+// 同一種用處的紀念品，出門時當作同一款。單人和多人限定的分開。一款由一件作代表：在收藏指定了的一件，否則是最新得到的。
+// 沒有記下得到的時間，但存檔一向由舊至新排列，所以排在最後的當作最新
+export const sortOf = k => k.kind + (k.to ? ':' + k.to : k.solo ? ':solo' : k.multi ? ':multi' : '');
+export const sameSort = (m, id) => { const k = keepOf(id); return k ? (m.keeps || []).map(keepOf).filter(y => y && sortOf(y) === sortOf(k)) : []; };
+export function repOf(m, id) { const a = sameSort(m, id), r = a.length && obj((m.rep || {})[sortOf(a[0])]).v; return a.length ? (a.find(y => y.id === r) || a[a.length - 1]).id : ''; }
+export const chosen = (m, id) => { const k = keepOf(id); return !!k && obj((m.rep || {})[sortOf(k)]).v === id; };
+// 指定代表；再按一次便改回最新的一件
+export function setRep(m, id) { const k = keepOf(id); if (!k || !(m.keeps || []).includes(id)) return false; const g = sortOf(k), was = obj((m.rep || {})[g]); m.rep = { ...m.rep, [g]: { v: was.v === id ? '' : id, t: Math.max(Date.now(), (was.t || 0) + 1) } }; return true; }
+export const joinRep = (a, b) => { const o = { ...fitRep(b) }; for (const [k, r] of Object.entries(fitRep(a))) if (!o[k] || r.t >= o[k].t) o[k] = r; return o; };
+// 每一款一件，次序跟存檔一樣，最新的在前
+export const sorts = m => { const o = new Map(); for (const id of m.keeps || []) { const k = keepOf(id); if (k) { o.delete(sortOf(k)); o.set(sortOf(k), k); } } return [...o.values()].reverse().map(k => keepOf(repOf(m, k.id))); };
+// 出發前的選擇。沒有選過的，預設帶最新的經歷，兩格都空着
 export function packOf(m, id, solo) {
-  const b = bookOf(m, id), n = slots(pages(b)), q = m.kit[id], x = (q ? q.x.filter(k => b.x[k]) : Object.keys(b.x).slice(-n)).slice(0, n), k = q && fitKit(q);
-  return { x, ...(kitOk(m, k, solo) ? k : { k: 'empty' }) };
+  const b = bookOf(m, id), n = slots(pages(b)), q = m.kit[id], x = (q ? q.x.filter(k => b.x[k]) : Object.keys(b.x).slice(-n)).slice(0, n), k = q && fitKit(q), y = q && fitKeep(q.kp), r = y && repOf(m, y.v), kp = r && (solo === undefined || keepOk(r, solo)) ? fitKeep({ ...y, v: r }) : null;
+  return { x, ...(kitOk(m, k) ? k : { k: 'empty' }), ...(kp ? { kp } : {}) };
 }
 export const setPack = (m, id, q) => { m.kit = fitPacks({ ...m.kit, [id]: { ...packOf(m, id), ...q } }); };
-export function carryOf(m, id, solo) { const b = bookOf(m, id), q = packOf(m, id, solo); return { bk: fitCarry({ n: pages(b), ti: b.ti, ps: b.ps, x: q.x.map(k => b.x[k]) }), kit: fitKit(q) }; }
+export function carryOf(m, id, solo) { const b = bookOf(m, id), q = packOf(m, id, solo); return { bk: fitCarry({ n: pages(b), ti: b.ti, ps: b.ps, x: q.x.map(k => b.x[k]) }), kit: fitKit(q), kp: q.kp || null }; }
 
 /* ---------- 帶一件東西回來 ---------- */
 const tick = b => Math.max(Date.now(), (fitBack(b).t || 0) + 1); // 一定比上一次新，兩部裝置合併時才分得出先後
@@ -206,7 +215,7 @@ export function offerTake(m, s, p, over) {
 // v：g:裝備、k:紀念品，或空（甚麼也不帶）。每局只可以選一次
 export function take(m, b, v) {
   const t = m.take.find(x => x.b === b), [k, id] = [v[0], v.slice(2)]; if (!t || (v && !(k === 'g' ? t.g : t.k).includes(id))) return false;
-  if (k === 'g') { m.back = { v: id, t: tick(m.back), r: b }; setPack(m, t.c, { k: 'back', v: id }); } else if (k === 'k') { if (!m.keeps.includes(id)) m.keeps = [...m.keeps, id]; setPack(m, t.c, { k: 'keep', v: id }); }
+  if (k === 'g') { m.back = { v: id, t: tick(m.back), r: b }; setPack(m, t.c, { k: 'back', v: id }); } else if (k === 'k') { if (!m.keeps.includes(id)) m.keeps = [...m.keeps, id]; setPack(m, t.c, { kp: { v: id } }); }
   m.take = m.take.filter(x => x !== t); m.took = fitTook([...m.took, b]); return true;
 }
 // 用過三種武器的舊帳號，可以挑一件當作已經帶回來。只有一次
