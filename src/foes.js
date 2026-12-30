@@ -1,5 +1,5 @@
 // 普通敵人的剪紙。畫布 360×360，腳在底邊，背景透明。只畫物件和輪廓，一律不畫五官
-import { K, R, C, Y, W, G, f, cut, box, card, tri, flat, dia, rep } from './paper.js';
+import { K, R, C, Y, W, G, f, cut, box, card, flat, dia, rep } from './paper.js';
 const line = (p, c, w) => `<path d="${p}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
 const text = (x, y, n, c = '#8d8a83') => rep(n, i => box(x, y + i * 13, 44 - (i % 3) * 9, 5, c));
 

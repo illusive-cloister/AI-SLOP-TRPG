@@ -20,7 +20,7 @@ import { FEATS, award, flagsOf, featItem } from './feats.js';
 import * as X2 from './crop.js';
 import * as X from './fx.js';
 import { readyView, swapView } from './ready.js';
-import { BLANK, BLANK_LEN, BLANK_UI, BLANK_NO, fitBlank, leftBlank } from './blank.js';
+import { BLANK, BLANK_UI, BLANK_NO, fitBlank, leftBlank } from './blank.js';
 import { watchText } from './wrap.js';
 import { soloText } from './alone.js';
 import * as G from './gift.js'; import * as T from './shelf.js'; import { TEACH } from './wait.js';
@@ -352,7 +352,7 @@ function voteView() {
       pc = who ? '成功率 ' + odds(E.chance(st, who, o, hid ? 0 : E.backers(st, i, who)), i) : ''; sub = `<b>要擲骰</b>　${net.solo || !who ? '' : `由${who === my ? '你' : esc(who.name)}擲，`}${hint(C.STATS[o.st], i)}判定`;
     }
     if (o.st2) { const a = E.bestActor(st, o), b = a && E.secondActor(st, o, a); if (b) { const p1 = E.chance(st, a, o, hid ? 0 : E.backers(st, i, a)), p2 = E.chance(st, b, { st: o.st2, mod: o.mod }, hid ? 0 : E.backers(st, i, b)), who = p => (net.solo ? '' : p === my ? '由你擲' : `由${esc(p.name)}擲`); pc = `成功率 ${odds(p1, i)}<br>然後 ${odds(p2, i)}`; sub = `<b>要連過兩關</b>　先${who(a)}${C.STATS[o.st]}判定，再${who(b)}${C.STATS[o.st2]}判定。`; } }
-    const own = o.who && st.players.find(p => p.id === o.who); if (own) sub = `<b>${o.by === 'look' ? `因為${esc(o.bn)}` : o.by === 'skill' ? `技能「${esc(o.bn)}」` : `特質「${C.TRAITS[own.trait].n}」`}</b>　由${esc(own.name)}執行`;
+    const own = o.who && st.players.find(p => p.id === o.who); if (own) sub = `<b>${o.by === 'look' ? `因為${esc(o.bn)}` : o.by === 'skill' ? `技能「${esc(o.bn)}」` : `特質「${C.TRAITS[own.trait].n}」`}</b>　${o.st ? `<b>要擲骰</b>　由${own === my ? '你' : esc(own.name)}擲，${hint(C.STATS[o.st], i)}判定` : `由${esc(own.name)}執行`}`;
     if (nd.type === 'path' && E.acting(st) && o.to) sub = `<b>${hint({ event: '往下一幕', wait: '有人在等你們', coda: '往結尾' }[o.to] || '先繞一段路', i)}</b>${o.to === 'wait' ? `　${hint('看過再決定，之後回到這裡，不算繞路', i)}` : ''}${o.d ? '　' + esc(hint(o.d, i)) : ''}`;
     if (nd.type === 'rest' && ['hp', 'self'].includes(o.r) && E.gwOf(my, 'mend')) sub += `，你再 +${E.gwOf(my, 'mend')}`; if (o.st && !hid) { const who = E.bestActor(st, o), n = who && E.edgeOf(st, who); if (n) sub += `　<span class="dim">已包括這一稿第一次判定 +${n}</span>`; }
     if (o.stay) sub = '<b>留在這個故事</b>　' + esc(o.d);

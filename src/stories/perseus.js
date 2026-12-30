@@ -1,5 +1,5 @@
 // 〈不可直視〉（珀耳修斯）。九火未審閱，以設定集分頁為準
-import { c, p, w, a, e, f, ed } from './h.js';
+import { w, a, e, f } from './h.js';
 export const STORY = { perseus: { door: '門後很靜，靜得像許多人同時別過了臉。', n: '不可直視', src: '取材自希臘神話珀耳修斯與美杜莎', cast: ['借了鞋的少年', '蛇髮的女子'], enemy: 'statue' } };
 export const ENEMY = { statue: { n: '找不到底座的石像', hp: 10, spd: 25, weak: 'int', x: '它遲到了，別的石像都已經站好。「借過，」它很客氣，「或者，你願不願意替我站一會？」', at: [a('請你站上底座', 'one', 'self', 3), a('石手按下來', 'one', 'hp', 4), a('全體肅立', 'all', 'self', 1)] } };
 export const TAGS = { perseus: ['stone', 'glass'] };

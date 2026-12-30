@@ -1,5 +1,5 @@
 // 〈第七張床〉（白雪公主）。九火未審閱，以設定集分頁為準
-import { c, p, w, a, e, f, ed } from './h.js';
+import { w, a, e, f } from './h.js';
 export const STORY = { seven: { door: '門後有人在數數，數到七，停一停，又從一開始。', n: '第七張床', src: '取材自格林童話〈白雪公主〉', cast: ['借住的女孩', '賣蘋果的王后'], enemy: 'slipper' } };
 export const ENEMY = { slipper: { n: '燒紅的鐵鞋', hp: 10, spd: 40, weak: 'wil', x: '一雙鐵鞋燒得通紅，自己走到你面前，鞋口朝着你。「尺碼應該對的，」左腳說。右腳在旁邊打拍子。', at: [a('請你跳舞', 'one', 'hp', 4), a('踩你一腳', 'one', 'hp', 3), a('愈跳愈快', 'all', 'self', 1)] } };
 export const TAGS = { seven: ['glass', 'wood'] };

@@ -12,7 +12,7 @@ import { SEE, WAY, GLANCE } from './origins.js';
 import { WAYS } from './ways.js';
 import { LOOKS, fitLook, lookList, lookWords, lookFits, linesFor, fillLook } from './looks.js';
 import { OPEN, RIGHT, WRONG, FALSE } from './slip.js';
-import { WHO, WAY_T, BACK_X, YES_T, NO_T, YES_X, NO_X, TAIL_T, TAIL_X, RULE_X } from './wait.js';
+import { WHO, WAY_T, BACK_X, YES_T, NO_T, YES_X, NO_X, TAIL_T, TAIL_X, TURN_X, RULE_X } from './wait.js';
 import { MOTIFS, TAGS, BORROW, PASS, TRACE, KNOWN, CARRY, CARRYING, LEAP, SHARD_MAX, SHARD_COST, ERRAND_WAY, storiesOf, isMotif, errandOf, errandId } from './shards.js';
 import { SEEP } from './seep.js';
 import { accent, slotsOf } from './accents.js';
@@ -33,7 +33,7 @@ import { M, MT_EVENTS, REPAIR, ROOM, DESK, fitMt, count } from './multi.js';
 import { P, CH, CH_N, chId, fitPlot, maxPlot, MATE, SEE_ID, REP_ID, REP_KEEP } from './plot.js';
 import { T as RE, fitRe, joinRe, activeRe, copyOf } from './replay.js';
 
-export const VER = 34; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
+export const VER = 35; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
 export { inkOf, inkSum, hasBlank } from './purse.js';
 const VER_ACTS = 17, VER_GAP = 25, VER_PURSE = 26, VER_NOTE = 28; // 由這幾版起：改好的故事依次出現；故事長短不一、自己的事改在兩稿之間；多人各有一份墨；改字留在原幕、經歷由玩家決定用不用
 export const LAYERS = 5, GOAL = 5; // GOAL：走完一稿需要的探索步數
@@ -135,6 +135,7 @@ export function chance(s, p, opt, sup, trap) {
 }
 // 由誰擲骰：與誰投了票無關，所以未有人投票便已經定了。成功率與最高的一位相差 10 以內的真人之中，由這一局擲得最少的一位去做；同樣少便取成功率較高的，再同分取先進房的。真人全部倒下才輪到同行角色
 export function bestActor(s, opt) {
+  const own = opt.who && s.players.find(p => p.id === opt.who && !p.down); if (own) return own; // 只有這個人才想得到的做法，由這個人擲
   const no = isNew(s) && opt.st ? LR.mute(s, opt.st) : '', all = standing(s), ex = no && all.some(p => p.id !== no) ? no : '', up = humans(s).filter(p => !p.down && p.id !== ex), pool = up.length ? up : all.filter(p => p.id !== ex), sc = p => chance(s, p, opt, 0);
   if (up.length > 1) { const v = new Map(up.map(p => [p, sc(p)])), top = Math.max(...v.values()); return up.filter(p => v.get(p) >= top - MULTI.near).reduce((b, p) => (!b || (p.rn || 0) < (b.rn || 0) || ((p.rn || 0) === (b.rn || 0) && v.get(p) > v.get(b)) ? p : b), null); }
   return pool.reduce((b, p) => (!b || sc(p) > sc(b) ? p : b), null);
@@ -271,9 +272,9 @@ function personView(s, node) {
   const gone = isNew(s) && s.did ? LR.gone(s) : '', ps = cast(s).filter(p => p.id !== gone); if (!ps.length) return;
   const rec = s.pk || (s.pk = {}), ways = waysOf(s, node.id, ps);
   if (ways.length) {
-    const k = least(s, rec, KINDS3.filter(k => ways.some(y => y.k === k))), y = pick(s, ways.filter(y => y.k === k)), say = t => fillLook(t, y.p.name, y.words || {}), { t, tend, ok, okf, see } = y.w;
+    const k = least(s, rec, KINDS3.filter(k => ways.some(y => y.k === k))), y = pick(s, ways.filter(y => y.k === k)), say = t => fillLook(t, y.p.name, y.words || {}), { t, tend, ok, okf, see, st, mod, no, nof } = y.w;
     rec[k] = (rec[k] || 0) + 1; if (y.f) { s.lk = s.lk || {}; s.lk[y.p.id + ':' + y.f] = (s.lk[y.p.id + ':' + y.f] || 0) + 1; }
-    node.see = { id: y.p.id, k, x: say(see), ...(y.f ? { f: y.f } : {}) }; node.o.push({ t: say(t), tend, ok: say(ok), okf, who: y.p.id, by: k, bn: y.n }); return;
+    node.see = { id: y.p.id, k, x: say(see), ...(y.f ? { f: y.f } : {}) }; node.o.push({ t: say(t), tend, ok: say(ok), okf, ...(st ? { st, mod, no: say(no), nof } : {}), who: y.p.id, by: k, bn: y.n }); return;
   }
   const p = pick(s, ps), sn = s.sn || (s.sn = {}), can = [];
   // 通用句每稿最多一次；加長了的故事，後半再多一次
@@ -869,7 +870,7 @@ function doorOptions(s) {
 }
 function openDoor(s, now) {
   const first = s.layer === 0, o = doorOptions(s), g = guide(s), i = g ? int(s, 2) : 0;
-  openVote(s, { type: 'door', ...(g ? { lead: { i, x: fresh(s, 'lead-' + o[i].mut, HG_DOOR[o[i].mut]) } } : {}), n: first ? '第一扇門' : '翻頁之處', x: first ? '白色的盡頭立着兩扇門。門上沒有名字，只能靠看、靠聽，猜猜另一邊是個怎樣的故事。' : '這一頁到了盡頭。下一頁還未定稿，幾個版本同時在紙上顯影，等你們選定其中一個。', o }, now);
+  openVote(s, { type: 'door', ...(g ? { lead: { i, x: fresh(s, 'lead-' + o[i].mut, HG_DOOR[o[i].mut]) } } : {}), n: first ? '第一扇門' : '翻頁之處', x: first ? '白色的盡頭立着兩扇門。門上沒有名字，只能靠看、靠聽，猜猜另一邊是個怎樣的故事。' : fresh(s, 'turn', TURN_X), o }, now);
 }
 // 走完一稿之後、走進下一稿之前：最多發生一件自己的事，輪不到的留到下一次。單人劇情和多人暗線優先，其次是個人的誘惑。then 是之後要去的地方
 function gap(s, now, then) {
@@ -1088,7 +1089,7 @@ const tailNext = s => !(s.rl || {}).wt && waitOpen({ ...s, act: s.act + 1 });
 const waitSay = (s, k, list) => fresh(s, 'wait-' + k, list).replace(/\{(誰|託付)\}/g, (_, x) => (x === '誰' ? WHO[s.story] : errandOf(s.story).it));
 const waitOption = s => ({ t: waitSay(s, 'way', WAY_T), d: '', to: 'wait' });
 // 有人想託付的一幕是最後一幕：走到結尾之前，先問要不要回頭
-function openTail(s, now) { const o = [{ t: fresh(s, 'wait-tail', TAIL_T), d: '', to: 'coda' }, waitOption(s)]; s.rl.wt = 1; if (canLeap(s)) { const l = leapOption(s); s.lp = 0; o.push({ ...l, d: l.d.replace(LEAP.cut, LEAP.cutEnd) }); } openVote(s, seen(s, { ...worldLine(s), type: 'path', n: '分岔的句子', x: TAIL_X, o }, 'any'), now); }
+function openTail(s, now) { const o = [{ t: fresh(s, 'wait-tail', TAIL_T), d: '', to: 'coda' }, waitOption(s)]; s.rl.wt = 1; if (canLeap(s)) { const l = leapOption(s); s.lp = 0; o.push({ ...l, d: l.d.replace(LEAP.cut, LEAP.cutEnd) }); } openVote(s, seen(s, { ...worldLine(s), type: 'path', n: '分岔的句子', x: fresh(s, 'tail-x', TAIL_X), o }, 'any'), now); }
 function openWait(s, now) {
   const e = errandOf(s.story), nd = s.node, solo = isSolo(s); s.rl.wl = 1; s.rl.fk = { n: nd.n, x: '', ...(nd.at ? { at: nd.at } : {}), o: nd.o.filter(o => o.to !== 'wait') };
   openVote(s, glance(s, { ...worldLine(s), type: 'wait', n: e.n, x: `${waitSay(s, 'back', BACK_X)}\n\n你們${e.take[0]}。\n\n${e.take[1]}`, rule: RULE_X(e.it, MOTIFS[e.to].n, solo), o: [{ t: waitSay(s, 'no', NO_T) }, { t: waitSay(s, 'yes', YES_T), maj: true, fl: 'take' }] }), now);

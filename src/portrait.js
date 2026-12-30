@@ -3,7 +3,6 @@
 const FILES = typeof OC_FILES === 'undefined' ? [] : OC_FILES;
 const base = document.currentScript && document.currentScript.src ? new URL('oc/', document.currentScript.src).href : 'oc/', bad = new Set();
 const file = (who, mood) => [mood, 'calm'].map(m => FILES.find(f => f.replace(/\.\w+$/, '') === `${who}-${m}`)).find(f => f && !bad.has(f));
-export const hasPortrait = (who, mood) => !!file(who, mood);
 export function portrait(who, mood) { const f = file(who, mood); return f ? `<img class="oc" src="${base}${f}" data-oc="${f}" alt="">` : ''; }
 // 載入失敗時當作沒有這張圖，重畫一次便會換回灰色圖片
 export function onMissing(redraw) { document.addEventListener('error', e => { const f = e.target.dataset && e.target.dataset.oc; if (f) { bad.add(f); redraw(); } }, true); }

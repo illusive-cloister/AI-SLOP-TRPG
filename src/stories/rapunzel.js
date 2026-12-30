@@ -1,5 +1,5 @@
 // 〈沒有門的塔〉（長髮姑娘）。九火未審閱，以設定集分頁為準
-import { c, p, w, a, e, f, ed } from './h.js';
+import { w, a, e, f } from './h.js';
 export const STORY = { rapunzel: { door: '門後有梳子的聲音，很慢，一下接着一下。', n: '沒有門的塔', src: '取材自格林童話〈長髮姑娘〉', cast: ['長髮的姑娘', '種菜的女巫'], enemy: 'thorn' } };
 export const ENEMY = { thorn: { n: '盡責的荊棘', hp: 10, spd: 35, weak: 'str', x: '它伸出一根刺，量了量你眼睛的高度，又覺得不好意思，縮短了一點。「原文要求的，」它說。', at: [a('勾住不放', 'one', 'hp', 3), a('照原文刺一下', 'one', 'hp', 4), a('愈長愈密', 'all', 'self', 1)] } };
 export const TAGS = { rapunzel: ['wood'] };

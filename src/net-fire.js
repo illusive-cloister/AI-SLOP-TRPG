@@ -1,7 +1,7 @@
 // 多人連線與帳號（Firebase）。沒有伺服器程式：每個人都用同一套規則計算，由資料庫的交易功能避免互相覆蓋。
 import { initializeApp } from 'firebase/app';
 import { getAuth, onAuthStateChanged, signInAnonymously, signInWithPopup, signInWithCredential, linkWithPopup, linkWithCredential, GoogleAuthProvider, signOut, connectAuthEmulator } from 'firebase/auth';
-import { getDatabase, ref, get, set, push, update, remove, onValue, onChildAdded, onDisconnect, runTransaction, connectDatabaseEmulator, query, limitToLast } from 'firebase/database';
+import { getDatabase, ref, get, set, push, remove, onValue, onChildAdded, onDisconnect, runTransaction, connectDatabaseEmulator, query, limitToLast } from 'firebase/database';
 import { reduce, newRoom, upgrade, VER } from './engine.js';
 import { scrub } from './scrub.js';
 import { pack as wrap, unpack } from './pack.js';

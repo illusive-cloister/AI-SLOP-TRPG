@@ -1,5 +1,5 @@
 // 〈唱不完的歌〉（賽壬）。九火未審閱，以設定集分頁為準
-import { c, p, w, a, e, f, ed } from './h.js';
+import { w, a, e, f } from './h.js';
 export const STORY = { sirens: { door: '門後有人在唱歌，唱到最高的一個音便停下來，重新開始。', n: '唱不完的歌', src: '取材自荷馬《奧德賽》賽壬', cast: ['綁在桅杆上的船長', '島上的賽壬'], enemy: 'bones' } };
 export const ENEMY = { bones: { n: '跟着唱的白骨', hp: 9, spd: 45, weak: 'int', x: '一副白骨站了起來，先清了清喉嚨，雖然已經沒有喉嚨。「這一段我會，」它說，拍了拍身邊的空位。', at: [a('拉你坐下來聽', 'one', 'self', 4), a('拍子打在你身上', 'one', 'hp', 3), a('全場合唱', 'all', 'self', 1)] } };
 export const TAGS = { sirens: ['sea'] };

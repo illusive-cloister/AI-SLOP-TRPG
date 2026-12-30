@@ -10,7 +10,7 @@ const go = (s, stop, pick = nd => (nd.type === 'path' ? Math.max(0, nd.o.findInd
 const isWait = s => s.node.type === 'path' && s.node.o.some(o => o.to === 'wait'), wi = s => s.node.o.findIndex(o => o.to === 'wait'), P = (s, i) => s.players.find(p => p.id === 'p' + i);
 
 /* ---------- 委託 ---------- */
-ok('會重複的句子每組十句，填空都認得', ['WAY_T', 'BACK_X', 'YES_T', 'NO_T', 'YES_X', 'NO_X', 'TAIL_T'].every(k => new Set(W[k]).size >= 10 && W[k].every(x => !/\{(?!誰\}|託付\})/.test(x))) && ALL.every(k => W.WHO[k]));
+ok('會重複的句子每組十句，填空都認得', ['WAY_T', 'BACK_X', 'YES_T', 'NO_T', 'YES_X', 'NO_X', 'TAIL_T', 'TAIL_X', 'TURN_X'].every(k => new Set(W[k]).size >= 10 && W[k].every(x => !/\{(?!誰\}|託付\})/.test(x))) && ALL.every(k => W.WHO[k]));
 { const bad = [], tail = []; for (const k of ALL) for (const n of [1, 3]) for (const seed of [3, 11, 29]) {
   const a = go(enter(k, n, seed), s => isWait(s) || s.node.type === 'coda'); if (!isWait(a)) { bad.push([k, n, seed, '沒有遇到']); continue; } if (a.node.o.some(o => o.to === 'coda')) tail.push(k);
   const dn = a.dn, w = all(a, { type: 'vote', i: wi(a) }); if (w.node.type !== 'wait' || w.errand || !w.node.rule.includes(ERRANDS[k].it) || /\{|undefined/.test([w.node.x, w.node.rule, ...w.node.o.map(o => o.t)].join()) || (n === 1) === /過半數/.test(w.node.rule)) bad.push([k, n, '內容', w.node]);

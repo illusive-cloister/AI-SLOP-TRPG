@@ -24,7 +24,6 @@ export function flow(s, n) {
 export function own(s, p, n) { if (s.purse && p && !p.ai) { p.ink = Math.max(0, (p.ink || 0) + n); return n; } return flow(s, n); }
 export function pay(s, p, n) { if (s.purse) p.ink -= n; else s.ink -= n; }
 /* 湊墨：g.pool 是 { 誰: 幾滴 } */
-export const paid = pooled;
 export const lacks = g => g.cost - pooled(g);
 export function putIn(s, p, g, n) { pay(s, p, n); g.pool = { ...g.pool, [p.id]: ((g.pool || {})[p.id] || 0) + n }; }
 // 退回未用的墨。id 省略即是全部人。回傳退回了哪些貨品

@@ -2,7 +2,7 @@
 // solo：與單人故事有關，未達成時不顯示名稱和提示，多人房也不會提起。得到過的記在 meta.ft，不會因為其他資料改變而失去
 import { TALES, doneOf } from './annals.js';
 import { EQUIP, RELICS, NOTES } from './content.js';
-import { fitPlot, maxPlot } from './plot.js';
+import { maxPlot } from './plot.js';
 import { KEEPS } from './tales.js';
 import { ERRAND_KEEPS } from './shards.js';
 import { BLANK } from './blank.js';
