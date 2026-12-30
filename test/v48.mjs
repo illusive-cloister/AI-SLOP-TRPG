@@ -1,6 +1,6 @@
 // v0.48：同組選齊才按速度出手、出手紀錄有動作描寫、判定者固定而且寫明、有人選了才倒數、墨量、按兩次確認、換裝備的比較、頭像取景。畫面部分先 node build.mjs solo /tmp/solo.html
 import * as E from '../src/engine.js'; import * as C from '../src/content.js'; import { MOVES } from '../src/moves.js'; import { TIMES } from '../src/purse.js'; import { fixSet } from '../src/stand.js'; import * as K from '../src/crop.js'; import { existsSync, writeFileSync } from 'node:fs'; import { chromium } from 'playwright-core';
-const ok = (n, x, more) => { console.log(x ? '✓' : '✗', n); if (!x) { process.exitCode = 1; if (more !== undefined) console.log('  ', JSON.stringify(more)); } }, J = x => JSON.parse(JSON.stringify(x)), st = { str: 40, dex: 40, int: 40, wil: 40, cha: 40 };
+const ok = (n, x, more) => { console.log(x ? '✓' : '✗', n); if (!x) { process.exitCode = 1; if (more !== undefined) console.log('  ', JSON.stringify(more)); } }, J = x => JSON.parse(JSON.stringify(x)), st = { str: 30, dex: 30, int: 30, wil: 30, cha: 30 };
 const make = (n, o = {}, code = 'ABCDE') => { let s = E.newRoom({ code: n === 1 ? E.SOLO : code, seed: 5, host: 'p0', settings: { diff: 2, tutorial: false, intro: false, guide: true, timer: 60, ...o }, now: 1 }); for (let i = 0; i < n; i++) s = E.reduce(s, { type: 'join', id: 'p' + i, char: { name: '名' + i, stats: st, trait: 'watch', persona: 'calm', skill: 'heavy' }, now: 1 }); return E.reduce(s, { type: 'start', id: 'p0', now: 1000 }); };
 const D = (s, a, now = 2000) => E.reduce(s, { now, ...a });
 // 走到第一場普通戰鬥，再把速度換成指定的

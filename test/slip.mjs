@@ -1,6 +1,6 @@
 // 旁白說錯了：兩真一假、借用隊友填過的、本人不能投票、每稿最多一次、迴觀不參與、斷線、舊角色；並量度出現次數
 import * as E from '../src/engine.js'; import { OPEN, RIGHT, WRONG, FALSE } from '../src/slip.js'; import { HG } from '../src/content.js';
-const ok = (n, x) => { console.log(x ? '✓' : '✗', n); if (!x) process.exitCode = 1; }, copy = x => JSON.parse(JSON.stringify(x)), st = { str: 40, dex: 40, int: 40, wil: 40, cha: 40 }, F = i => [`甲${i}`, `乙${i}`, `丙${i}`];
+const ok = (n, x) => { console.log(x ? '✓' : '✗', n); if (!x) process.exitCode = 1; }, copy = x => JSON.parse(JSON.stringify(x)), st = { str: 30, dex: 30, int: 30, wil: 30, cha: 30 }, F = i => [`甲${i}`, `乙${i}`, `丙${i}`];
 const start = (n, seed, c = () => ({})) => { let s = E.newRoom({ code: n === 1 ? E.SOLO : 'ABCDE', seed, host: 'p0', settings: { intro: false, tutorial: false } }); for (let i = 0; i < n; i++) s = E.reduce(s, { type: 'join', id: 'p' + i, char: { name: '名' + i, stats: st, trait: 'watch', persona: 'hot', skill: 'heavy', facts: F(i), tale: { w: 'city' }, ...c(i) }, now: 1 }); return E.reduce(s, { type: 'start', id: 'p0', now: 2 }); };
 const each = (s, a, now = 50) => { const pid = s.pid; for (const p of s.players.filter(p => !p.ai && !p.away)) if (s.pid === pid) s = E.reduce(s, { ...a, id: p.id, now }) || s; return s; };
 // 走到第一稿之後，把一個人的自我調低，再走去營火

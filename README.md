@@ -37,6 +37,7 @@
 - `src/engine.js`：規則。`reduce(狀態, 動作)`，沒有副作用，亂數種子在狀態裡。
 - `src/net-solo.js`、`src/net-fire.js`：單人存檔、多人連線與帳號。沒有伺服器程式，靠資料庫交易避免衝突。
 - `src/store.js`：角色與收藏的儲存與合併。
+- `src/tree.js`：局外成長的資料：書架、角色樹、配點範圍（`POINTS`）、敵人強弱（`FOES`）、難度收益。`src/shelf.js`：存檔整理、分配和畫面。加一個故事時，書架要同時加一節。角色的配點存在 `pts`，`stats` 是舊頁面讀的一份，不可改。`node test/v50-rules.mjs`、`node test/v50-ui.mjs`（先建置單人版）、`node test/v50-net.mjs`（要先啟動模擬器並建置）。
 - `src/ready.js`：出發之前的一頁（隊伍、行裝、怎樣開始）。上次的選擇存在 `meta.pre`。
 - `src/confirm.js`：付出東西的操作要按兩次。按鈕加上 `data-cost`（寫明會付出甚麼）便會自動生效。
 - `src/icons.js`：裝備、異物和紀念品的圖示。沒有圖示的新物件會用該類別的底加一個小菱形。

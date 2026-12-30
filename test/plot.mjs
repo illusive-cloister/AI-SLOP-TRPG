@@ -6,7 +6,7 @@ for (const f of ['src/plot.js', 'src/engine.js', 'src/main.js', 'src/changes.js'
 ok('每件事的改字詞只出現一次，字囊有這些字', CH.every((c, i) => c.x.split(c.edit.at).length === 2 && Object.entries(EDITS[chId(i)].to).every(([w, e]) => WORDS.includes(w) && !BAD.test(version(c.x, c.edit.at, e.a))))); ok('不算進事件總數', !Object.keys(EDITS).some(k => k.startsWith('p:')));
 ok('進度只會變大，壞資料不會出錯', JSON.stringify(maxPlot({ c: 2, o: 3 }, { c: 3, pg: 'x' })) === JSON.stringify(fitPlot({ c: 3, o: 3 })) && fitPlot(null).g === 0 && fitPlot({ c: 99, o: -4 }).c === CH.length);
 let r = 7; const R = m => { r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff; return (r >> 8) % m; };
-const st = { str: 40, dex: 40, int: 40, wil: 40, cha: 40 };
+const st = { str: 30, dex: 30, int: 30, wil: 30, cha: 30 };
 const start = (seed, meta, o = {}) => { let s = E.newRoom({ code: o.code || E.SOLO, seed, host: 'me', settings: { diff: 1, ...(o.mate === undefined ? {} : { mate: o.mate }), tutorial: !!o.tut, intro: !!o.intro } }); s = E.reduce(s, { type: 'join', id: 'me', char: { name: '小明', stats: st, trait: o.trait || 'cook', skill: 'heavy', known: meta.notes, tale: Q.fitTale(o.tale || { w: 'city' }), look: o.look, pl: meta.plot, nx: meta.nx }, now: 1 }); return E.reduce(s, { type: 'start', id: 'me', now: 1 }); };
 const hook = s => { const i = E.doing(s); return i < 0 ? '' : ['fight', 'edit', 'roll', 'tell'][i] || CH[i].task.hook; };
 // 走一局。norest：從不走進營火和攤檔

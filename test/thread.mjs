@@ -7,7 +7,7 @@ ok('每組最少十句，沒有重複', [M.SHEETS, M.AFTER, M.BROKEN, M.BENT.any
 ok('沒有提到單人故事的人和名字', ![P.ZT.n, '從前', 'slop', '來處'].some(x => all.includes(x)));
 ok('可改的詞只出現一次，字囊有這些字，改後通順', Object.entries(MT_EVENTS).every(([id, e]) => e.x.split(e.edit.at).length === 2 && Object.entries(EDITS[id].to).every(([w, x]) => WORDS.includes(w) && !BAD.test(version(e.x, e.edit.at, x.a))))); ok('不算進事件總數', !Object.keys(EDITS).some(k => k.startsWith('mt:')));
 ok('壞資料不會出錯，進度只會變大', fitMt({ s: -4, a: 'x', r: 9 }).s === 0 && fitMt({ s: 2 ** 31 }).s === 0 && joinMt({ s: 5 }, { s: 2, r: 1 }).s === 7 && count(7) === 3 && sheetText(['s', 99]) === '' && sheetText('x') === '');
-let r = 5; const R = m => { r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff; return (r >> 8) % m; }, any = a => a[R(a.length)], st = { str: 40, dex: 40, int: 40, wil: 40, cha: 40 };
+let r = 5; const R = m => { r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff; return (r >> 8) % m; }, any = a => a[R(a.length)], st = { str: 30, dex: 30, int: 30, wil: 30, cha: 30 };
 const char = (j, m) => { const look = {}; for (const k of L.LOOK_KEYS) if (R(3)) { const o = any(L.LOOKS[k].o); look[k] = L.LOOKS[k].many ? [o] : o; } return { name: '名' + j, stats: st, trait: any(PLAYABLE), persona: 'calm', skill: 'heavy', look, known: m.known, mt: m.mt, tale: { ...Q.fitTale(), w: any(Object.keys(Q.WORLDS)), y: any(Object.keys(Q.REASONS)) } }; };
 const start = (code, seed, ms, guide = true) => { let s = E.newRoom({ code, seed, host: 'p0', settings: { diff: 1, tutorial: false, intro: false, timer: 0, guide } }); ms.forEach((m, j) => { s = E.reduce(s, { type: 'join', id: 'p' + j, char: char(j, m), now: 1 }); }); return E.reduce(s, { type: 'start', id: 'p0', now: 1 }); };
 // 走一局。each 可以在每一幕插入斷線或重連

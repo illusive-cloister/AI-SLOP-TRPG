@@ -3,7 +3,7 @@ import * as E from '../src/engine.js';
 import { WORDS, EDITS, EDITS2, goodOf, toOf, GOT, BAG_MAX, EDIT_INK, PAST, version, halve } from '../src/words.js';
 import { EVENTS, HG } from '../src/content.js';
 const ok = (n, x) => { console.log(x ? '✓' : '✗', n); if (!x) process.exitCode = 1; }, copy = x => JSON.parse(JSON.stringify(x));
-const st = { str: 40, dex: 40, int: 40, wil: 40, cha: 40 }, char = i => ({ name: 'P' + i, stats: st, trait: 'watch', persona: 'hot', skill: 'heavy' });
+const st = { str: 30, dex: 30, int: 30, wil: 30, cha: 30 }, char = i => ({ name: 'P' + i, stats: st, trait: 'watch', persona: 'hot', skill: 'heavy' });
 const start = (code, n, seed, set) => { let s = E.newRoom({ code, seed, host: 'p0', settings: { intro: false, tutorial: false, ...set } }); for (let i = 0; i < n; i++) s = E.reduce(s, { type: 'join', id: 'p' + i, char: char(i), now: 1 }); return E.reduce(s, { type: 'start', id: 'p0', now: 2 }); };
 const all = (s, a, now = 1e4) => { const pid = s.pid; for (const p of s.players.filter(p => !p.ai && !p.away)) if (s.pid === pid) s = E.reduce(s, { ...a, id: p.id, now }) || s; return s; };
 const toEvent = (n, seed) => { let s = start(n === 1 ? E.SOLO : 'ABCDE', n, seed); s = all(s, { type: 'vote', i: seed % 2 }); return all(s, { type: 'ready' }); };

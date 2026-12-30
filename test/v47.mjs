@@ -3,7 +3,7 @@ import * as E from '../src/engine.js'; import * as Q from '../src/tales.js'; imp
 // 要按兩次才生效的按鈕
 const twice = async l => { await l.click(); await new Promise(r => setTimeout(r, 420)); await l.click(); };
 const ok = (n, x) => { console.log(x ? '✓' : '✗', n); if (!x) process.exitCode = 1; }, J = x => JSON.parse(JSON.stringify(x)), Y = Object.keys(QUEST), BAD = /undefined|null|[{}]|。。|，。|。，|「」|」這件事這/;
-const st = { str: 40, dex: 40, int: 40, wil: 40, cha: 40 }, ch = (tale, i = 0) => ({ name: '小滿' + (i || ''), stats: st, trait: 'watch', persona: 'calm', skill: 'heavy', tale });
+const st = { str: 30, dex: 30, int: 30, wil: 30, cha: 30 }, ch = (tale, i = 0) => ({ name: '小滿' + (i || ''), stats: st, trait: 'watch', persona: 'calm', skill: 'heavy', tale });
 const start = (tale, n = 1, seed = 7) => { let s = E.newRoom({ code: n === 1 ? E.SOLO : 'ABCDE', seed, host: 'p0', settings: { diff: 1, tutorial: false, intro: false, timer: n > 1 ? 60 : 0 } }); for (let i = 0; i < n; i++) s = E.reduce(s, { type: 'join', id: 'p' + i, char: ch(Array.isArray(tale) ? tale[i] : tale, i), now: 1 }); return E.reduce(s, { type: 'start', id: 'p0', now: 2 }); };
 let r = 5; const R = m => { r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff; return (r >> 8) % m; };
 // on(s) 可以代走一步；沒有便隨意走

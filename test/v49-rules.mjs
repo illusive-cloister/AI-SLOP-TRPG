@@ -1,7 +1,7 @@
 // v0.49 的規則：遇到哪位首領、一路上的紀錄和登場回顧、改字的反應、結局紀錄
 import * as E from '../src/engine.js'; import { TEXT, choose, LED_MAX, LED_TURN } from '../src/entrance.js'; import { ED_FIT, ED_OFF } from '../src/edits2.js'; import { fitEn, joinEn, noteEnd, endItem } from '../src/ends.js'; import { EQUIP, STORIES, BOSSES } from '../src/content.js';
 let bad = 0; const ok = (n, x, m = '') => { console.log(x ? '✓' : '✗', n, x ? '' : JSON.stringify(m)); if (!x) { bad++; process.exitCode = 1; } };
-let seed = 7; const R = n => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return (seed >> 8) % n; }, st = { str: 40, dex: 40, int: 40, wil: 40, cha: 40 };
+let seed = 7; const R = n => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return (seed >> 8) % n; }, st = { str: 30, dex: 30, int: 30, wil: 30, cha: 30 };
 const room = (n, g, more = () => ({})) => { let s = E.newRoom({ code: n === 1 ? E.SOLO : 'ABCDE', seed: g * 733 + 5, host: 'p0', settings: { diff: 1 + g % 3, tutorial: false, intro: false, guide: g % 2 === 0 }, now: 1 }); for (let i = 0; i < n; i++) s = E.reduce(s, { type: 'join', id: 'p' + i, char: { name: '名' + i, stats: st, trait: 'reader', persona: 'calm', skill: 'heavy', tale: { y: 'seek', w: 'city' }, ...more(i) }, now: 1 }); return E.reduce(s, { type: 'start', id: 'p0', now: 2 }); };
 // 隨意走一步。edit 為真便常常改字
 function step(s, now, c) {

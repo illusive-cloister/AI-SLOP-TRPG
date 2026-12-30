@@ -1,7 +1,7 @@
 // 各人一份墨、轉贈、湊墨、換裝得墨、每人一個空白的字、特殊節點、舊存檔轉換。每次動作前後，墨的總數和裝備件數都要對得上
 import * as E from '../src/engine.js'; import { EQUIP, RELICS, SLOTS, STARTERS, TRAITS, STATS } from '../src/content.js'; import { EDITS, EDIT_INK } from '../src/words.js'; import { BLANK } from '../src/blank.js'; import { NODES } from '../src/nodes.js'; import * as SH from '../src/share.js'; import { TIMES } from '../src/purse.js'; import { ACTS } from '../src/acts.js';
 let bad = 0; const ok = (c, t) => { if (!c) bad++; console.log(c ? '✓' : '✗', t); };
-const K = Object.keys(STATS), st40 = Object.fromEntries(K.map(k => [k, 40])), ids = n => Array.from({ length: n }, (_, i) => 'p' + i);
+const K = Object.keys(STATS), st40 = Object.fromEntries(K.map(k => [k, 30])), ids = n => Array.from({ length: n }, (_, i) => 'p' + i);
 const mk = (n, seed = 1, o = {}, guide = true) => { let s = E.newRoom({ code: n === 1 && !o.room ? E.SOLO : 'TEST', seed, host: 'p0', settings: { diff: 1, timer: 0, tutorial: false, intro: false, guide } }); ids(n).forEach((id, i) => { s = E.reduce(s, { type: 'join', id, tab: '', now: 1, char: { name: '甲乙丙丁'[i], color: i, stats: st40, trait: (o.traits || [])[i] || 'grave', persona: 'calm', skill: 'read', look: o.look, kit: (o.kits || [])[i] } }); }); return E.reduce(s, { type: 'start', id: 'p0', now: 2 }); };
 const P = (s, i) => s.players.find(p => p.id === 'p' + i), gearAll = s => [...s.players.filter(p => !p.ai).flatMap(p => [...Object.keys(SLOTS).map(k => p[k]), p.old && p.old.id].filter(Boolean))].sort().join(), D = (s, id, a) => E.reduce(s, { now: 5, ...a, id: 'p' + id });
 const nt = s => (s.nt || []).at(-1)?.x || '';

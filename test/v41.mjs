@@ -9,7 +9,7 @@ const miss = lim.filter(([, x]) => !/回合|每場/.test(x.d)).map(([k]) => k);
 ok('每個有限制的技能都寫明限制', !miss.length, miss.join());
 ok('感受句子每組十句而且不重複', [...Object.values(F.GROW), ...Object.values(F.GEAR), ...Object.values(F.INTRO)].every(a => a.length >= 10 && new Set(a).size === a.length) && C.STARTERS.every(k => F.LEARN[k]));
 // 技能上限：滿了要換掉一招或放棄；舊存檔超出的全部保留
-const stats = { str: 60, dex: 40, int: 40, wil: 40, cha: 20 };
+const stats = { str: 50, dex: 30, int: 30, wil: 25, cha: 15 };
 let s = E.newRoom({ code: E.SOLO, seed: 5, host: 'a', settings: { intro: false, tutorial: false, timer: 0 } });
 s = E.reduce(s, { type: 'join', id: 'a', now: 1, char: { name: '甲', stats, trait: 'watch', persona: 'hot', skill: 'heavy' } }); s = E.reduce(s, { type: 'start', id: 'a', now: 2 });
 const all = C.STARTERS.filter(k => k !== 'heavy');

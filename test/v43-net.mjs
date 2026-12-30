@@ -9,7 +9,7 @@ for (let i = 0; i < 2; i++) { const p = await (await b.newContext({ viewport: i 
 await P[0].click('[data-a=host]'); const code = await P[0].locator('.code').textContent({ timeout: 8000 }), at = `http://127.0.0.1:9000/rooms/${code}/s.json?ns=demo-slop-default-rtdb`, H = { headers: { authorization: 'Bearer owner' } };
 const db = async () => unpack(await (await fetch(at, H)).json()), join = async p => { await p.fill('#roomcode', code); await p.click('form[data-f=join] button'); }, until = async (f, n) => { for (let i = 0; i < 150; i++) { const s = await db(); if (f(s)) return s; await new Promise(r => setTimeout(r, 200)); } throw Error('等不到 ' + n); }, mine = p => p.evaluate(() => JSON.parse(localStorage['slop.meta']));
 await join(P[1]); let s = await until(s => s.players.length === 2, '加入'); ok('兩人進入房間', true);
-const name = i => P[i].locator('.mem1.self b').first().innerText(), st = { str: 40, dex: 40, int: 40, wil: 40, cha: 40 };
+const name = i => P[i].locator('.mem1.self b').first().innerText(), st = { str: 30, dex: 30, int: 30, wil: 30, cha: 30 };
 // 放一張頭像和立繪清單，再換成沒有圖的角色：隊友不可再看到舊的
 ok('第一次開房：教學和開場都預設開啟', s.settings.tutorial && s.settings.intro !== false);
 await P[1].evaluate(st => { const m = JSON.parse(localStorage['slop.meta']); m.chars.push({ id: 'cx', name: '換上來的', bio: '<b>x</b>', stats: st, trait: 'cook', persona: 'calm', skill: 'heavy', look: {}, color: 2, lines: {}, t: 1 }); localStorage['slop.meta'] = JSON.stringify(m); }, st);

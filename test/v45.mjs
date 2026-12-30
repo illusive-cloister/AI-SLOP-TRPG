@@ -3,7 +3,7 @@ import * as E from '../src/engine.js'; import * as C from '../src/content.js'; i
 import { KEEPS } from '../src/tales.js'; import { existsSync } from 'node:fs'; import { chromium } from 'playwright-core';
 // 要按兩次才生效的按鈕
 const twice = async l => { await l.click(); await new Promise(r => setTimeout(r, 420)); await l.click(); };
-let bad = 0; const ok = (n, x, more) => { console.log(x ? '✓' : '✗', n); if (!x) { bad++; process.exitCode = 1; if (more !== undefined) console.log(more); } }, copy = x => structuredClone(x), st = { str: 40, dex: 40, int: 40, wil: 40, cha: 40 };
+let bad = 0; const ok = (n, x, more) => { console.log(x ? '✓' : '✗', n); if (!x) { bad++; process.exitCode = 1; if (more !== undefined) console.log(more); } }, copy = x => structuredClone(x), st = { str: 30, dex: 30, int: 30, wil: 30, cha: 30 };
 const start = (n, seed) => { let s = E.newRoom({ code: n === 1 ? E.SOLO : 'ABCDE', seed, host: 'p0', settings: { diff: 1, tutorial: false, intro: false, timer: 0 } }); for (let i = 0; i < n; i++) s = E.reduce(s, { type: 'join', id: 'p' + i, char: { name: '名' + i, stats: st, trait: 'watch', persona: 'hot', skill: 'heavy' }, now: 1 }); return E.reduce(s, { type: 'start', id: 'p0', now: 2 }); };
 const all = (s, a) => { const pid = s.pid; for (const p of s.players.filter(p => !p.ai && !p.away)) if (s.pid === pid) s = E.reduce(s, { ...a, id: p.id, now: 50 }) || s; return s; };
 const enter = (k, n = 1, seed = 5, layer = 1) => { let s = copy(start(n, seed)); s.layer = layer - 1; if (layer > 1) s.gapL = layer - 1; for (const o of s.node.o) o.story = k; s = all(s, { type: 'vote', i: 0 }); while (s.node.type === 'layer' || s.node.type === 'errand') s = all(s, s.phase === 'vote' ? { type: 'vote', i: 0 } : { type: 'ready' }); return s; };

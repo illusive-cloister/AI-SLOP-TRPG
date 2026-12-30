@@ -4,7 +4,7 @@ const E = await import('../src/engine.js'), C = await import('../src/content.js'
 let bad = 0; const ok = (n, x) => { console.log(x ? '✓' : '✗', n); if (!x) { bad++; process.exitCode = 1; } }, J = x => JSON.parse(JSON.stringify(x));
 let r = 11; const R = m => { r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff; return (r >> 8) % m; }, N = +process.argv[2] || 120, ODD = /undefined|NaN|\[object|[{}]/;
 let n = 0; const load = async v => { if (v === undefined) delete mem['slop.meta']; else mem['slop.meta'] = JSON.stringify(v); return import('../src/store.js?b' + n++); };
-const st = { str: 40, dex: 40, int: 40, wil: 40, cha: 40 }, char = (id, x) => ({ id, cid: id, name: '名' + id, color: 1, stats: st, trait: 'watch', persona: 'hot', skill: 'heavy', tale: Q.fitTale({ w: 'city', y: 'seek', o: '阿明' }), t: 1, ...x });
+const st = { str: 30, dex: 30, int: 30, wil: 30, cha: 30 }, char = (id, x) => ({ id, cid: id, name: '名' + id, color: 1, stats: st, trait: 'watch', persona: 'hot', skill: 'heavy', tale: Q.fitTale({ w: 'city', y: 'seek', o: '阿明' }), t: 1, ...x });
 
 /* 文字 */
 ok('每一類文字最少十句，沒有重複', [...Object.values(T.CHAPTER), ...Object.values(G.NOTICE), ...Object.values(G.USE), G.TOLD_BACK.x, ...Object.values(G.KEEP_USE), ...Object.values(G.GEAR)].every(a => a.length >= 10 && new Set(a).size === a.length) && T.HG_READ.length >= 10 && Object.keys(C.PERSONAS).every(k => G.NOTICE[k]));

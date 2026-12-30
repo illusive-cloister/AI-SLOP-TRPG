@@ -5,7 +5,7 @@ const srv = http.createServer((q, r) => { const f = q.url.split('?')[0]; try { c
 const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--no-proxy-server'] }), c = await b.newContext({ viewport: { width: 375, height: 667 } });
 await c.addInitScript(() => { globalThis.__FIRE__ = { apiKey: 'demo', projectId: 'demo-slop', testId: 'z' + Math.random(), databaseURL: 'http://127.0.0.1:9000/?ns=demo-slop-default-rtdb', emulator: true }; });
 const p = await c.newPage(); p.on('pageerror', e => errs.push(String(e))); await p.goto('http://127.0.0.1:5073/');
-const st = { str: 40, dex: 40, int: 40, wil: 40, cha: 40 }, meta = () => p.evaluate(() => JSON.parse(localStorage['slop.meta']));
+const st = { str: 30, dex: 30, int: 30, wil: 30, cha: 30 }, meta = () => p.evaluate(() => JSON.parse(localStorage['slop.meta']));
 await p.evaluate(st => { localStorage['slop.meta'] = JSON.stringify({ chars: Array.from({ length: 8 }, (_, i) => ({ id: 'c' + i, name: '角' + i, stats: st, trait: 'cook', persona: 'calm', skill: 'heavy', look: {}, color: 1, lines: {}, t: 1 })), cur: 'c1', runs: 9, notes: [0, 1, 2], plot: { g: 9, pg: 4, sv: 1 } }); }, st);
 await p.reload(); await p.click('[data-a=solo]'); await p.click('[data-a=start]'); await p.waitForSelector('.stage h2'); ok('有一局單人冒險', await p.evaluate(() => !!localStorage['slop.solo'])); await p.reload();
 const type = async () => { await p.fill('#roomcode', '0page'); await p.press('#roomcode', 'Enter'); await p.waitForSelector('[data-a=zeroyes]'); };

@@ -5,7 +5,7 @@ function play(n, diff, smart, seed, guide=true, endless=false) {
   let r = seed*7919+1; const R = m => { r = (Math.imul(r,1103515245)+12345)&0x7fffffff; return (r>>8)%m; };
   let s = newRoom({ code:'TEST', seed, host:'p0', settings:{ diff, timer: 60, tutorial: seed%3==0, guide } }), now = 1000;
   const D = a => { now += 100; const t = reduce(s, {...a, now}); if (t) { s = JSON.parse(JSON.stringify(t)); } return !!t; };
-  for (let i=0;i<n;i++) { const st = {str:40,dex:40,int:40,wil:40,cha:40}; const z=(seed+i*2)%5, hi=K[z], lo=K[(z+2)%5]; st[hi]=60; st[lo]=25; st[K[(z+1)%5]]=50; st[K[(z+3)%5]]=25; D({type:'join',id:'p'+i,char:{name:'P'+i,color:i,stats:st,trait:['scribe','watch','liar','healer','gambler','reader'][(seed+i)%6],persona:'hot',skill:['heavy','dash','read','talk','calm'][z]}}); }
+  for (let i=0;i<n;i++) { const st = {str: 30, dex: 30, int: 30, wil: 30, cha: 30}; const z=(seed+i*2)%5, hi=K[z], lo=K[(z+2)%5]; st[hi]=55; st[lo]=15; st[K[(z+1)%5]]=35; st[K[(z+3)%5]]=15; D({type:'join',id:'p'+i,char:{name:'P'+i,color:i,stats:st,trait:['scribe','watch','liar','healer','gambler','reader'][(seed+i)%6],persona:'hot',skill:['heavy','dash','read','talk','calm'][z]}}); }
   D({type:'start',id:'p0'});
   let steps=0; const info={sk:{},max:0,phases:{},cors:{}};
   while (s.phase!=='end') {

@@ -14,7 +14,7 @@ import { WAY } from './origins.js';
 import { WAYS } from './ways.js';
 import { MT_KEEPS } from './multi.js';
 import { P, REP_KEEP } from './plot.js';
-import { UI } from './growth.js';
+import { UI } from './growth.js'; import { REWARD } from './tree.js';
 import { REASONS, KEEPS, clean } from './tales.js';
 import { CHAPTER } from './book-text.js';
 
@@ -56,9 +56,9 @@ export const recTip = r => ({ w: UI.recTipW, e: UI.recTipE, o: UI.recTipO, g: UI
 export const recText = (r, name) => fillRec((r.w === BLANK ? BLANK_BOOK : CHAPTER[r.k])[r.n], r, name);
 
 /* ---------- 一局之中 ---------- */
-// 走完了幾稿：翻到下一稿，或者做完這一稿的成長檢定。寫下結局再多兩篇，無限冒險最多再多五篇
+// 走完了幾稿：翻到下一稿，或者做完這一稿的成長檢定。寫下結局再多幾篇，按難度而定，無限冒險最多再多五篇
 export function pagesOf(s, p) {
-  const done = Math.max((s.layer || 0) - 1, s.grown || 0), main = Math.min(5, done), n = main + (s.ending ? 5 - main + 2 + Math.max(0, Math.min(5, done - 5)) : 0);
+  const done = Math.max((s.layer || 0) - 1, s.grown || 0), main = Math.min(5, done), n = main + (s.ending ? 5 - main + REWARD[(s.settings || {}).diff || 1].end + Math.max(0, Math.min(5, done - 5)) : 0);
   return n && p && p.kit && p.kit.k === 'empty' ? n + 1 : n;
 }
 // 記下某人這一局真的做過的事
@@ -103,7 +103,7 @@ function newKit(q, keeps) {
 export function fitCarry(b) { b = obj(b); const n = num(b.n, 9999); if (!n) return null; const x = (Array.isArray(b.x) ? b.x : []).map(fitRec).filter(Boolean).slice(0, slots(n)), ti = n >= 7 ? clean(b.ti, TITLE_MAX) : '', ps = n >= 42 ? clean(b.ps, NOTE_MAX) : ''; return { n, ...(ti ? { ti } : {}), ...(ps ? { ps } : {}), x }; }
 
 /* ---------- 存檔 ---------- */
-const KEEP_RUNS = 60, PER_RUN = 13, born = k => parseInt(k, 36) || 0; // 每局最多 5 稿＋結局 2＋無限 5＋空的行囊 1
+const KEEP_RUNS = 60, PER_RUN = 18, born = k => parseInt(k, 36) || 0; // 每局最多 5 稿＋結局 7＋無限 5＋空的行囊 1
 export const runKey = b => Math.floor(b || 0).toString(36);
 export function fitBook(b) {
   b = obj(b); const p = {}, x = {}, f = { u: num(obj(b.f).u, 1e15), n: num(obj(b.f).n, 99999) }, del = (Array.isArray(b.del) ? b.del : []).filter(k => typeof k === 'string').slice(-60);
@@ -175,7 +175,7 @@ export function writeOld(m, c, ev) { const b = bookOf(m, c.id), r = oldEdits(m, 
 export const close = (m, k) => { m.todo = m.todo.map(t => (t.b === k ? { ...t, e: 1 } : t)); };
 export function giveOld(m, id) { if (!m.old || m.oldTo) return false; const b = bookOf(m, id); put(m, id, { ...b, p: { ...b.p, old: m.old } }); m.old = 0; m.oldTo = id; return true; }
 export function sign(m, id, x) { const b = bookOf(m, id); put(m, id, { ...b, ...x, tt: Date.now() }); }
-export function drop(m, id) { m.books = { ...m.books }; delete m.books[id]; m.todo = m.todo.filter(t => t.c !== id); m.kit = { ...m.kit }; delete m.kit[id]; m.past = { ...m.past }; delete m.past[id]; m.take = (m.take || []).filter(t => t.c !== id); }
+export function drop(m, id) { m.books = { ...m.books }; delete m.books[id]; m.todo = m.todo.filter(t => t.c !== id); m.kit = { ...m.kit }; delete m.kit[id]; m.past = { ...m.past }; delete m.past[id]; m.take = (m.take || []).filter(t => t.c !== id); if (m.grow && m.grow.c && m.grow.c[id]) { const { [id]: _, ...c } = m.grow.c; m.grow = { ...m.grow, c }; } }
 // 帶得了嗎：裝備要在手上，紀念品要得到過，而且這一種冒險可以帶。solo 省略時不分單人多人
 export function kitOk(m, q, solo) {
   if (!q) return false; if (q.k === 'back') return !!q.v && (m.back || {}).v === q.v; if (q.k === 'keep') return (m.keeps || []).includes(q.v) && (solo === undefined ? !!keepOf(q.v) : keepOk(q.v, solo));

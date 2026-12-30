@@ -1,7 +1,7 @@
 // 武器：沒有武器便是赤手空拳；拿起武器換成武器的招式；每次給一件武器兩件裝備；舊存檔手上的東西照樣可用
 import * as E from '../src/engine.js'; import * as C from '../src/content.js';
 const ok = (n, x) => { console.log(x ? '✓' : '✗', n); if (!x) process.exitCode = 1; };
-const st = { str: 60, dex: 40, int: 40, wil: 40, cha: 20 }, W = Object.keys(C.EQUIP).filter(k => C.EQUIP[k].k === 'hand');
+const st = { str: 50, dex: 30, int: 30, wil: 25, cha: 15 }, W = Object.keys(C.EQUIP).filter(k => C.EQUIP[k].k === 'hand');
 ok('每件武器都有不同的技能', W.length === new Set(W.map(k => C.EQUIP[k].sk)).size && W.every(k => C.SKILLS[C.EQUIP[k].sk]));
 ok('其他裝備沒有戰鬥技能', Object.values(C.EQUIP).every(e => e.k === 'hand' || !e.sk));
 

@@ -6,10 +6,11 @@ import * as S from './stand.js';
 import { LOOK_KEYS } from './looks.js';
 import { QUEST, OWN, OWN_MAX } from './quest.js';
 import { GROUPS, OLD_GROUP } from './worlds.js';
+import { UI as TU } from './tree.js';
 import { lookBox, lookAct, lookCount, lookWords, pick } from './lookbox.js';
 
 export const TABS = { id: '身分', look: '外貌', stat: '能力', trait: '特質', skill: '技能', tale: '來歷', persona: '性格' };
-const K = Object.keys(C.STATS), rnd = a => a[Math.floor(Math.random() * a.length)];
+const MORE = TU.more, K = Object.keys(C.STATS), rnd = a => a[Math.floor(Math.random() * a.length)];
 // 只影響畫面的狀態。touched 是玩家親手碰過的項目，「替我捏好其餘的」不會改動它們
 export const U = { tab: 'id', back: 'id', occ: 'ok', dear: false, own: false, worlds: false, touched: new Set(), was: '' };
 export const snap = d => JSON.stringify(d);
@@ -18,16 +19,16 @@ export function begin(d, old) {
   U.touched = new Set(old ? ['color', 'stats', 'trait', 'skill', 'persona', 'w', 's', 'y', 'a', ...LOOK_KEYS.filter(k => d.look[k] && d.look[k].length)] : []);
 }
 // 名字、簡介、三件事、重要的人和台詞一律留給玩家自己寫。回傳有沒有改動
-export function fillRest(d) {
+export function fillRest(d, pool = E.POOL) {
   const free = k => !U.touched.has(k), was = snap(d), keys = LOOK_KEYS.filter(free);
   if (free('color')) d.color = rnd([0, 1, 2, 3, 4, 5]);
-  if (free('stats')) d.stats = { ...rnd(E.PRESETS).st };
+  if (free('stats')) { d.stats = { ...rnd(E.PRESETS).st }; for (let n = left(d, pool), k; n >= 5 && (k = K.filter(k => d.stats[k] < E.STAT_MAX).sort((a, b) => d.stats[b] - d.stats[a])[0]); n -= 5) d.stats[k] += 5; }
   if (free('trait')) d.trait = rnd(C.PLAYABLE); if (free('skill')) d.skill = rnd(C.STARTERS); if (free('persona')) d.persona = rnd(Object.keys(C.PERSONAS));
   if (free('w')) d.tale.w = rnd(Object.keys(Q.WORLDS).filter(k => k !== 'own')); if (free('y')) setReason(d, rnd(Object.keys(Q.REASONS))); if (free('a')) Object.assign(d.tale, { a: rnd(['', ...Object.keys(QUEST[d.tale.y].q.o).slice(1)]), at: '' });
   const l = { ...d.look }; for (const k of keys) delete l[k]; d.look = lookAct.fill(l, keys).look;
   return snap(d) !== was;
 }
-export const left = d => E.STAT_SUM - K.reduce((n, k) => n + d.stats[k], 0);
+export const left = (d, pool = E.POOL) => pool - K.reduce((n, k) => n + d.stats[k], 0);
 export const same = (d, p) => K.every(k => p.st[k] === d.stats[k]);
 export const presetText = d => (E.PRESETS.find(p => same(d, p)) || { d: '自己分配的配點。' }).d;
 export const stName = k => (k === 'best' ? '體魄或靈巧' : C.STATS[k]);
@@ -44,7 +45,7 @@ const PAGE = {
     <h3>頭像（可不選）</h3><div class="row"><span id="headav">${av({ ...d, name: d.name || '？' })}</span><label class="grow"><input type="file" id="c-img" accept="image/*" aria-label="頭像圖片" style="width:100%"></label>${d.img ? '<button class="q" data-a="noimg">移除圖片</button>' : ''}</div>${cut || ''}
     <small class="dim">圖片存在這部裝置。多人時會傳一張小圖給同房的隊友看，你離開或斷線便會刪除。</small>`],
   look: (d, { esc }) => [`喜歡的才選，現在選了 ${lookCount(d.look)} 項。`, lookBox(d.look, esc)],
-  stat: d => [`<span id="left" class="red">還有 ${left(d)} 點</span>`, `<p class="sm">不想自己配點，可以直接選一種，之後仍然可以微調。</p><div class="chips">${E.PRESETS.map((p, i) => `<button class="${same(d, p) ? 'on' : ''}" data-a="preset" data-v="${i}">${p.n}</button>`).join('')}</div><p class="sm" id="pd" style="margin:8px 0 14px">${presetText(d)}</p>${K.map(k => `<div class="alloc"><span>${C.STATS[k]}</span><button id="m-${k}" data-a="less" data-v="${k}" aria-label="${C.STATS[k]}減 5" ${d.stats[k] <= E.STAT_MIN ? 'disabled' : ''}>−</button><input type="range" id="s-${k}" data-s="${k}" aria-label="${C.STATS[k]}" min="${E.STAT_MIN}" max="${E.STAT_MAX}" step="5" value="${d.stats[k]}"><button id="p-${k}" data-a="more" data-v="${k}" aria-label="${C.STATS[k]}加 5" ${d.stats[k] >= E.STAT_MAX || left(d) < 5 ? 'disabled' : ''}>+</button><b id="v-${k}">${d.stats[k]}</b></div>`).join('')}<div class="row" style="margin:8px 0"><button data-a="zero">全部重設</button></div><small class="dim">每項由 ${E.STAT_MIN} 開始，每次加減 5，最多加到 ${E.STAT_MAX}。數字就是判定的基本成功率，冒險途中會成長，最高 ${E.STAT_CAP}。體魄愈高，生命愈多；意志愈高，自我愈多；靈巧愈高，速度愈快。低的能力成長得比較快。</small>`],
+  stat: (d, { pool }) => [`<span id="left" class="red">還有 ${left(d, pool)} 點</span>`, `<p class="sm dim">${MORE}</p><p class="sm">不想自己配點，可以直接選一種，之後仍然可以微調。</p><div class="chips">${E.PRESETS.map((p, i) => `<button class="${same(d, p) ? 'on' : ''}" data-a="preset" data-v="${i}">${p.n}</button>`).join('')}</div><p class="sm" id="pd" style="margin:8px 0 14px">${presetText(d)}</p>${K.map(k => `<div class="alloc"><span>${C.STATS[k]}</span><button id="m-${k}" data-a="less" data-v="${k}" aria-label="${C.STATS[k]}減 5" ${d.stats[k] <= E.STAT_MIN ? 'disabled' : ''}>−</button><input type="range" id="s-${k}" data-s="${k}" aria-label="${C.STATS[k]}" min="${E.STAT_MIN}" max="${E.STAT_MAX}" step="5" value="${d.stats[k]}"><button id="p-${k}" data-a="more" data-v="${k}" aria-label="${C.STATS[k]}加 5" ${d.stats[k] >= E.STAT_MAX || left(d, pool) < 5 ? 'disabled' : ''}>+</button><b id="v-${k}">${d.stats[k]}</b></div>`).join('')}<div class="row" style="margin:8px 0"><button data-a="zero">全部重設</button></div><small class="dim">每項由 ${E.STAT_MIN} 開始，每次加減 5，最多加到 ${E.STAT_MAX}。數字就是判定的基本成功率，冒險途中會成長，最高 ${E.STAT_CAP}。體魄愈高，生命愈多；意志愈高，自我愈多；靈巧愈高，速度愈快。低的能力成長得比較快。</small>`],
   trait: d => ['會影響角色留意到的事和說的話，有時還會想到別人想不到的做法。', `${chips(C.PLAYABLE.map(k => [k, C.TRAITS[k].n]), 'trait', d.trait, '特質')}<div class="note"><b>${C.TRAITS[d.trait].n}</b><p>${C.TRAITS[d.trait].x}</p><p class="sm">效果：${C.TRAITS[d.trait].d}</p><p class="sm">專屬技能：${skLine(C.TRAIT_SKILL[d.trait])}</p></div>`],
   skill: d => ['選一項，冒險一開始便會。', `${chips(C.STARTERS.map(k => [k, C.SKILLS[k].n]), 'skill', d.skill, '起始技能')}<p class="note">${skLine(d.skill)}</p><small class="dim">每人都懂得攻擊和防守，其餘技能來自特質、武器和冒險途中的學習。</small>`],
   tale: (d, { esc }) => { const t = d.tale, w = Q.WORLDS[t.w], r = Q.REASONS[t.y]; return ['決定角色在冒險中遇上的個人故事。想到多少寫多少，留空也有完整的故事。多人時，隊友可能會看到你在這裡填的字。', `<h3>走進去的原因</h3>${chips(names(Q.REASONS), 'reason', t.y, '走進去的原因')}<p class="gap">「${r.q}」</p>${Q.HAS_O.includes(t.y) ? `<label class="sm">${t.y === 'seek' ? '要找誰？' : '要找甚麼東西？'}可以留空<input type="text" id="t-o" data-t="o" maxlength="8" value="${esc(t.o)}" placeholder="${t.y === 'seek' ? '那個人' : '那件東西'}（最多 8 個字）"></label>` : ''}${askBox(t, esc)}

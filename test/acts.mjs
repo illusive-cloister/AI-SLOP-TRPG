@@ -19,7 +19,7 @@ for (const k of KS) {
 }
 ok(`改好的故事（${KS.length} 個）內容齊全${bad.length ? '：' + bad.slice(0, 5).join('、') : ''}`, !bad.length);
 
-const st = { str: 40, dex: 40, int: 40, wil: 40, cha: 40 }, T = Object.keys(C.TRAITS).filter(k => C.PLAYABLE.includes(k)); let seed = 1;
+const st = { str: 30, dex: 30, int: 30, wil: 30, cha: 30 }, T = Object.keys(C.TRAITS).filter(k => C.PLAYABLE.includes(k)); let seed = 1;
 const R = n => { seed = Math.imul(seed ^ 0x9E3779B9, 0x85EBCA6B) >>> 0; seed ^= seed >>> 13; return (seed >>> 0) % n; };
 // 走完一局，記下每次進入改好的故事時遇到的幕
 function run(n, g, opt = {}) {

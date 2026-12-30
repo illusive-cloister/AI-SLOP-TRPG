@@ -11,7 +11,7 @@ ok('每種都有名稱、聲音、圖示、十句做法和十句跨過去', M.ev
 ok('每個故事最少兩種帶着來處的做法、三種痕跡；通用句各十句', K.every(k => H.CARRY[k].length >= 2 && H.TRACE[k].length >= 3) && H.KNOWN.length >= 10 && H.CARRYING.length >= 10);
 ok('託付：接的事件屬於該故事，去的地方不是自己，三個做法各有紀念品', Object.entries(H.ERRANDS).every(([k, e]) => STORIES[k] && EVENTS.some(v => v.id === e.from && v.s === k) && H.isMotif(e.to) && !H.TAGS[k].includes(e.to) && e.o.length === 3 && [...e.o, e.own].every(o => o.k && o.d) && e.end && e.it && H.ERRAND_WAY[H.errandId(k)].length >= 2) && same(Object.keys(H.ERRANDS), K));
 /* ---------- 對局 ---------- */
-const st = { str: 40, dex: 40, int: 40, wil: 40, cha: 40 }, T = ['watch', 'healer', 'gambler', 'noble'];
+const st = { str: 30, dex: 30, int: 30, wil: 30, cha: 30 }, T = ['watch', 'healer', 'gambler', 'noble'];
 const start = (n, g, set) => { let s = E.newRoom({ code: n === 1 ? E.SOLO : 'ABCDE', seed: g * 977 + 5, host: 'p0', settings: { diff: 1, timer: 60, tutorial: false, intro: false, ...set } }); for (let i = 0; i < n; i++) s = E.reduce(s, { type: 'join', id: 'p' + i, now: 1, char: { name: 'P' + i, stats: st, trait: T[i], persona: 'hot', skill: 'heavy', tale: { y: 'stray' } } }); return E.reduce(s, { type: 'start', id: 'p0', now: 2 }); };
 const heal = s => { for (const p of s.players) if (!p.down) { p.hp = Math.max(p.hp, 12); p.self = Math.max(p.self, 12); } };
 const hum = s => s.players.filter(p => !p.ai && !p.away);

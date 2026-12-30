@@ -6,7 +6,7 @@ const tidy = async v => { delete mem['slop.meta.bak']; mem['slop.meta'] = J(v); 
 const src = f => readFileSync(f, 'utf8'), all = [...RT.REPLAY.road, ...Object.values(RT.REPLAY.at), RT.REPLAY.back, ...RT.AGAIN, ...Object.values(RT.UI).flat()].filter(x => x.length > 8 && x !== RT.UI.lose[0]); // 約好的事在公開的更新紀錄已經提過
 for (const f of ['src/replay.js', 'src/replay-data.js', 'src/engine.js', 'src/main.js', 'src/changes.js']) ok(`${f} 沒有正文`, !all.some(x => src(f).includes(x.slice(0, 9))) && ![RT.UI.n, RT.UI.on, RT.UI.tag].some(x => src(f).includes(x)));
 ok('同行的話至少十句，收到下一張的話至少十句', RT.REPLAY.road.length >= 10 && RT.AGAIN.length >= 10);
-const FULL = { ...Object.fromEntries(Object.keys(fitPlot({})).map(k => [k, 99])), g: 40 }, NOTES = Array.from({ length: 40 }, (_, i) => i), st = { str: 40, dex: 40, int: 40, wil: 40, cha: 40 };
+const FULL = { ...Object.fromEntries(Object.keys(fitPlot({})).map(k => [k, 99])), g: 40 }, NOTES = Array.from({ length: 40 }, (_, i) => i), st = { str: 30, dex: 30, int: 30, wil: 30, cha: 30 };
 let r = 7; const R = m => { r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff; return (r >> 8) % m; };
 const room = (seed, meta, set = {}, code = E.SOLO) => { let s = E.newRoom({ code, seed, host: 'me', settings: { diff: 1, tutorial: false, intro: false, timer: 0 } }); s = E.reduce(s, { type: 'join', id: 'me', char: { name: '阿墨', stats: st, trait: 'cook', skill: 'heavy', tale: Q.fitTale({}), known: E.fitNotes(meta.notes), pl: meta.plot } }); return Object.keys(set).length ? E.reduce(s, { type: 'settings', id: 'me', set }) || s : s; };
 const begin = s => E.reduce(s, { type: 'start', id: 'me', now: 1 });

@@ -1,6 +1,6 @@
 // 需要先 node build.mjs solo /tmp/solo.html。出發之前的一頁、故事紀錄、成就、標題變化和文字浮現
 import { chromium } from 'playwright-core';
-const ok = (n, x) => { console.log(x ? '✓' : '✗', n); if (!x) process.exitCode = 1; }, stats = { str: 40, dex: 40, int: 40, wil: 40, cha: 40 }, ch = (i, o = {}) => ({ id: 'c' + i, name: '角' + i, stats, trait: 'cook', persona: 'calm', skill: 'heavy', look: {}, color: 1, lines: {}, t: 1, ...o });
+const ok = (n, x) => { console.log(x ? '✓' : '✗', n); if (!x) process.exitCode = 1; }, stats = { str: 30, dex: 30, int: 30, wil: 30, cha: 30 }, ch = (i, o = {}) => ({ id: 'c' + i, name: '角' + i, stats, trait: 'cook', persona: 'calm', skill: 'heavy', look: {}, color: 1, lines: {}, t: 1, ...o });
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 const S = await import('../src/store.js'), F = await import('../src/feats.js'), A = await import('../src/annals.js'), E = await import('../src/engine.js'), { P } = await import('../src/plot.js');
 // 舊存檔補回、合併兩部裝置

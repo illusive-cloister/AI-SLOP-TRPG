@@ -1,6 +1,6 @@
 // 特質：句子和選項屬於同一位真人；由那個人執行；迴觀不使用；重連不變；並量度出現的次數
 import * as E from '../src/engine.js'; import { SEE, WAY, GLANCE } from '../src/origins.js'; import { WAYS } from '../src/ways.js'; import { EVENTS, HG, TRAITS, PLAYABLE } from '../src/content.js';
-const ok = (n, x) => { console.log(x ? '✓' : '✗', n); if (!x) process.exitCode = 1; }, copy = x => JSON.parse(JSON.stringify(x)), T = PLAYABLE, st = { str: 40, dex: 40, int: 40, wil: 40, cha: 40 };
+const ok = (n, x) => { console.log(x ? '✓' : '✗', n); if (!x) process.exitCode = 1; }, copy = x => JSON.parse(JSON.stringify(x)), T = PLAYABLE, st = { str: 30, dex: 30, int: 30, wil: 30, cha: 30 };
 const start = (n, seed, tr) => { let s = E.newRoom({ code: n === 1 ? E.SOLO : 'ABCDE', seed, host: 'p0', settings: { intro: false, tutorial: false } }); for (let i = 0; i < n; i++) s = E.reduce(s, { type: 'join', id: 'p' + i, char: { name: '名' + i, stats: st, trait: tr[i], persona: 'hot', skill: 'heavy', look: i % 2 ? { hair: '銀白色', height: '高挑', feat: ['貓尾巴'] } : {} }, now: 1 }); return E.reduce(s, { type: 'start', id: 'p0', now: 2 }); };
 let r = 11; const R = m => { r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff; return (r >> 8) % m; };
 let bad = [], ways = 0, sees = 0, gl = 0, ev = 0, six = 0, hurt = 0, games = 0, again = 0; const solo = {}, soloN = {}, twice = [];
