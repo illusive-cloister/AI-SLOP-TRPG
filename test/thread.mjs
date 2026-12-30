@@ -17,10 +17,11 @@ function run(s, o = {}) {
     const nd = s.node; if (s.pid !== last) { last = s.pid; if (nd.slop) { g.slop.push(nd.slop); } if (nd.type === 'layer') g.ph.push(s.mt && s.mt.ph); if (nd.type === 'event' && (P.SLOP.includes(nd.pre) || /^(broken|bent|mend)/.test(nd.slop || ''))) g.pre++;
       if (nd.mt) { g.ev.push(nd.id); g.L[nd.id] = s.layer; if (nd.o.some(x => x.who)) g.ways++; } if (nd.sheet && (nd.note != null || !sheetText(nd.sheet))) g.bad.push('單據和頁邊註重疊'); for (const x of [nd.pre, nd.mt && nd.x, ...(nd.bits || []).map(b => b.x)]) if (x && BAD.test(x)) g.bad.push(x); if (o.each) { const t = o.each(s, g); if (t) { s = t; continue; } } }
     for (const p of s.players) { if (s.phase !== 'combat') p.down = false; if (p.down) continue; p.hp = Math.max(p.hp, 9); p.self = Math.max(p.self, 9); }
-    const p = s.phase === 'combat' ? E.awaited(s).find(p => !s.acts[p.id]) : E.humans(s).find(p => (s.phase === 'vote' ? s.votes[p.id] === undefined && !(nd.type === 'slip' && !E.voters(s).includes(p)) : s.ready[p.id] === undefined)); let a;
+    const p = s.phase === 'combat' ? E.awaited(s).find(p => !s.acts[p.id]) : E.humans(s).find(p => (s.phase === 'vote' ? s.votes[p.id] === undefined && !(nd.type === 'slip' && !E.voters(s).includes(p)) : s.ready[p.id] === undefined)) || (nd.ask && E.voters(s).find(p => !nd.ask.yes[p.id])); let a;
     const w = nd.edit && !E.shut(nd) && WORDS.find(w => E.canWord(s, nd.id, w) && !E.tried(nd, w) && E.canEdit(s, w, p));
-    if (s.phase === 'vote' && w && !nd.o.some(x => x.word) && R(2)) a = { type: 'word', w };
-    else if (s.phase === 'vote') { const e = nd.o.findIndex(x => x.word || x.gw), can = nd.o.map((_, i) => i).filter(i => !nd.o[i].quit && !nd.o[i].leap && !nd.o[i].word); a = { type: 'vote', i: e >= 0 ? e : Object.values(s.votes)[0] ?? any(can) }; }
+    if (s.phase === 'vote' && w && !nd.ask && R(2)) a = { type: 'word', w };
+    else if (s.phase === 'vote' && nd.ask && p && !nd.ask.yes[p.id]) a = { type: 'ask', yes: true, n: nd.ask.n };
+    else if (s.phase === 'vote') { const e = nd.o.findIndex(x => x.gw), can = nd.o.map((_, i) => i).filter(i => !nd.o[i].quit && !nd.o[i].leap); a = { type: 'vote', i: e >= 0 ? e : Object.values(s.votes)[0] ?? any(can) }; }
     else a = s.phase === 'combat' ? { type: 'act', act: p.down ? 'whisper' : 'hit' } : s.phase === 'pick' ? { type: 'pick', i: 0, drop: (p.learn || [])[0] } : { type: 'ready' };
     const t = E.reduce(s, { ...a, id: p.id, now: 2 }); if (!t) throw Error(`${s.phase} ${nd.type} ${JSON.stringify(a)}`); if (nd.mt && a.type === 'word') g.words++; s = t;
   }

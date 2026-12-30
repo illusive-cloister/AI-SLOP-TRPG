@@ -24,11 +24,15 @@ export async function pack(file) {
     return { c: col, m: m.toDataURL('image/jpeg', .8), top, solid: clear < (W * H - w * h) + w * h * .01 };
   } finally { URL.revokeObjectURL(u); }
 }
+// 狀態效果（九火繪製）：沒有放差分的狀態，在平常那張上面疊這兩張圖，只疊在人物有畫的地方。h 生命低（黑）、s 自我低（白）；兩樣都有時黑色在上
+const FX = typeof FX_FILES === 'undefined' ? {} : FX_FILES, fxBase = typeof document !== 'undefined' && document.currentScript && document.currentScript.src ? new URL('fx/', document.currentScript.src).href : 'fx/', fxs = {};
+const fxOf = k => fxs[k] || (fxs[k] = load(FX[k].startsWith('data:') ? FX[k] : fxBase + FX[k]).catch(() => { fxs[k] = null; return null; })); // 用到才下載；失敗便不加效果
 // 合併成一張可以顯示的圖。edge：加上白色紙邊，像剪下來的紙人
-async function join(x, edge) {
+async function join(x, edge, fx = '') {
   const [ci, mi] = await Promise.all([load(x.c), load(x.m)]), [a, g] = canvas(), [b, f] = canvas(); g.drawImage(ci, 0, 0, W, H); f.drawImage(mi, 0, 0, W, H);
   const d = g.getImageData(0, 0, W, H), m = f.getImageData(0, 0, W, H).data; for (let i = 0; i < m.length; i += 4) d.data[i + 3] = m[i] < 14 ? 0 : m[i] > 242 ? 255 : m[i];
-  g.putImageData(d, 0, 0); if (!edge) return a;
+  g.putImageData(d, 0, 0); for (const k of 'sh') if (fx.includes(k) && FX[k]) { const i = await fxOf(k); if (i) { g.globalCompositeOperation = 'source-atop'; g.drawImage(i, 0, 0, W, H); g.globalCompositeOperation = 'source-over'; } }
+  if (!edge) return a;
   f.clearRect(0, 0, W, H); for (const [q, s] of RING) f.drawImage(a, q * 7, s * 7); f.globalCompositeOperation = 'source-in'; f.fillStyle = '#fff'; f.fillRect(0, 0, W, H); f.globalCompositeOperation = 'source-over'; f.drawImage(a, 0, 0); return b;
 }
 // 頭像：由立繪裁出一個正方形。at 是由頂部起計的位置，hx 由左邊起計，hs 是邊長。取景的畫面在 crop.js
@@ -57,13 +61,18 @@ export const setAv = (id, x) => run('readwrite', s => (x ? s.put(x, 'av:' + id) 
 
 /* ---------- 顯示 ---------- */
 const urls = new Map(); // 合併好的圖
-export function urlOf(p, edge, done) {
-  const k = p.c + (edge ? 1 : 0), o = urls.get(k); if (o !== undefined) return o; urls.set(k, '');
-  join(p, edge).then(c => new Promise(ok => c.toBlob(ok, 'image/png'))).then(b => { urls.set(k, URL.createObjectURL(b)); if (urls.size > 24) { const f = urls.keys().next().value; if (urls.get(f)) URL.revokeObjectURL(urls.get(f)); urls.delete(f); } done?.(); }).catch(() => {});
-  return '';
+export function urlOf(p, edge, done, fx = '') {
+  const k0 = p.c + (edge ? 1 : 0), k = k0 + fx, o = urls.get(k); if (o) return o; if (o === '') return urls.get(k0) || ''; urls.set(k, ''); // 效果未疊好之前先顯示原圖，不會閃走
+  join(p, edge, fx).then(c => new Promise(ok => c.toBlob(ok, 'image/png'))).then(b => { urls.set(k, URL.createObjectURL(b)); if (urls.size > 48) { const f = urls.keys().next().value; if (urls.get(f)) URL.revokeObjectURL(urls.get(f)); urls.delete(f); } done?.(); }).catch(() => {});
+  return fx ? urls.get(k0) || '' : '';
 }
-// 缺了某張差分，便用平常那張，再加簡單的效果代替
-export const pick = (set, mood) => (set.pics[mood] ? [set.pics[mood], ''] : [set.pics.calm, mood === 'calm' || mood === 'happy' ? '' : 'as-' + mood]);
+// 按狀態選圖：{ down, low, hurt, happy }，可以同時受傷和自我低落。有差分便用差分；沒有的狀態用平常那張疊上效果。回傳 [用哪一張, 疊甚麼效果, 樣式]
+export function pick(pics, st) {
+  if (st.down) return pics.down ? ['down', '', ''] : ['calm', 'sh', 'as-down'];
+  const k = st.low && pics.low ? 'low' : st.hurt && pics.hurt ? 'hurt' : st.happy && !st.low && !st.hurt && pics.happy ? 'happy' : 'calm';
+  return [k, (st.low && k !== 'low' ? 's' : '') + (st.hurt && k !== 'hurt' ? 'h' : ''), ''];
+}
+export const moodName = st => Object.keys(MOODS).filter(k => st[k]).map(k => MOODS[k][0]).join('、') || MOODS.calm[0];
 
 /* ---------- 隊友的立繪 ---------- */
 // 圖的編號由內容算出。只在這一次遊玩期間留在記憶體，不會存進隊友的裝置

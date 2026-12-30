@@ -23,7 +23,8 @@ import { readyView, swapView } from './ready.js';
 import { BLANK, BLANK_LEN, BLANK_UI, BLANK_NO, fitBlank, leftBlank } from './blank.js';
 import { watchText } from './wrap.js';
 import { soloText } from './alone.js';
-import * as G from './gift.js'; import * as T from './shelf.js'; import { RULE } from './acts.js'; import { UI as TU } from './tree.js';
+import * as G from './gift.js'; import * as T from './shelf.js'; import { TEACH } from './wait.js';
+import { RULE } from './acts.js'; import { UI as TU } from './tree.js';
 import * as N2 from './confirm.js';
 import { icon } from './icons.js';
 import { UI as GU } from './growth.js';
@@ -88,8 +89,8 @@ const GROUND = '<svg class="ground" viewBox="0 0 100 13" preserveAspectRatio="no
 // 一位角色站在插圖裡。x 是左右位置，talk 是正在說話
 const figure = (src, x, cls, alt, talk) => src ? `<img class="fig ${cls}${talk ? ' talk' : ''}" style="left:${x}%" src="${src}" alt="${esc(alt)}">` : '';
 const card = (x, name, talk, cls = 'hg', many) => `<div class="fig blank ${cls}${many ? ' many' : ''}${talk ? ' talk' : ''}" style="left:${x}%"><span>${esc(name)}</span></div>`;
-const standFig = (set, mood, x, name, talk) => { const [p, cls] = S.pick(set, mood); return figure(S.urlOf(p, set.edge, () => { if (view === 'edit') keep(); else if (view === 'room' || view === 'chars') render(); }), x, cls, `${name}，${S.MOODS[mood][0]}`, talk); };
-const moodOf = p => { const nd = st.node; return p.down ? 'down' : p.self < E.maxSelf(st, p) / 2 ? 'low' : p.hp < E.maxHp(st, p) / 2 ? 'hurt' : (nd.roll && nd.roll.k === 'crit' && nd.actor === p.id) || (nd.type === 'result' && nd.from === 'combat' && nd.say) || (nd.type === 'end' && nd.win) ? 'happy' : 'calm'; };
+const standFig = (set, mood, x, name, talk) => { const [k, fx, cls] = S.pick(set.pics, mood); return figure(S.urlOf(set.pics[k], set.edge, () => { if (view === 'edit') keep(); else if (view === 'room' || view === 'chars') render(); }, fx), x, cls, `${name}，${S.moodName(mood)}`, talk); };
+const moodOf = p => { const nd = st.node; if (p.down) return { down: 1 }; const m = { low: p.self < E.maxSelf(st, p) / 2, hurt: p.hp < E.maxHp(st, p) / 2 }; return m.low || m.hurt ? m : { happy: (nd.roll && nd.roll.k === 'crit' && nd.actor === p.id) || (nd.type === 'result' && nd.from === 'combat' && nd.say) || (nd.type === 'end' && nd.win) }; };
 // 每人的位置，按同場人數分佈
 const SPOTS = { 1: [50], 2: [27, 74], 3: [20, 50, 80], 4: [15, 38, 62, 85], 5: [14, 32, 50, 68, 86] };
 // 有人放了立繪，全隊才會站出來；沒有立繪的人用寫着名字的素色卡。單人時玩家在左，迴觀在右
@@ -101,9 +102,9 @@ function cast(hgMood, now, lob) {
   const at = now && list.length < 3 ? [21, 45] : SPOTS[Math.min(5, list.length)] || SPOTS[5], many = list.length > 2;
   return list.slice(0, 5).map((p, i) => {
     const talk = now ? now === p.id : say === p.id, x = at[i]; if (p.ai) { const f = portrait(p.id, hgMood || 'calm'); return f ? `<div class="fig${talk ? ' talk' : ''}" style="left:${x}%">${f}</div>` : card(x, p.name, talk, 'hg', many); }
-    const set = sets.get(p.id), mood = lob ? 'calm' : moodOf(p); if (!set) return card(x, p.name, talk, 'c' + (p.color | 0) + (p.down ? ' as-down' : ''), many);
+    const set = sets.get(p.id), mood = lob ? {} : moodOf(p); if (!set) return card(x, p.name, talk, 'c' + (p.color | 0) + (p.down ? ' as-down' : ''), many);
     if (p === own) return standFig(set, mood, x, p.name, talk);
-    const k = set.pics[mood] ? mood : 'calm', got = S.farPic(set.pics[k], () => net.getStand(p.id, k), redraw);
+    const k = S.pick(set.pics, mood)[0], got = S.farPic(set.pics[k], () => net.getStand(p.id, k), redraw);
     return got ? standFig({ edge: set.edge, pics: { [k]: got, ...(k === 'calm' ? {} : { calm: got }) } }, mood, x, p.name, talk) : card(x, p.name, talk, 'c' + (p.color | 0), many);
   }).join('') + (now ? '' : GROUND);
 }
@@ -144,11 +145,11 @@ function home() {
 /* ---------- 角色 ---------- */
 function chars() {
   const redraw = () => { if (view === 'chars') render(); };
-  return rolesView(meta.chars, CAST, { esc, cur: curChar(), img: c => (okImg(imgs[c.id]) ? imgs[c.id] : ''), trait: c => C.TRAITS[c.trait].n, persona: c => C.PERSONAS[c.persona].n, stats: c => statRow(k => T.statsOf(meta, c)[k]), stand: c => { const set = c.cast ? null : S.standOf(c.id, redraw); return set ? standFig(set, 'calm', 50, c.name) : ''; } });
+  return rolesView(meta.chars, CAST, { esc, cur: curChar(), img: c => (okImg(imgs[c.id]) ? imgs[c.id] : ''), trait: c => C.TRAITS[c.trait].n, persona: c => C.PERSONAS[c.persona].n, stats: c => statRow(k => T.statsOf(meta, c)[k]), stand: c => { const set = c.cast ? null : S.standOf(c.id, redraw); return set ? standFig(set, {}, 50, c.name) : ''; } });
 }
 const left = () => left_(draft, T.poolOf(meta, draft));
 function editor() {
-  const st = U.tab === 'stand', pic = art('candy') + (ds ? standFig(ds, st ? dsMood : 'calm', 50, draft.name || '角色') : card(50, '', false, 'c' + (draft.color | 0))) + GROUND;
+  const st = U.tab === 'stand', pic = art('candy') + (ds ? standFig(ds, st ? { [dsMood]: 1 } : {}, 50, draft.name || '角色') : card(50, '', false, 'c' + (draft.color | 0))) + GROUND;
   return editorView(draft, { esc, av, cut: cu.o ? X2.box(cutKinds(), cu.k) : '', want: want && want.t, pic, stand: st ? standBox() : '', pool: T.poolOf(meta, draft) });
 }
 let from = null; // 由哪一頁走進樹的一頁，返回時回到原來的位置
@@ -263,7 +264,7 @@ const nowWord = nd => (nd.ed ? nd.ed.a : nd.edit); // 改過之後，句子顯�
 function storyView(nd) {
   const v = edNow(), done = E.shut(nd), to = done || !v.w ? '' : v.w === BLANK ? v.tx : E.wordTo(nd.id, v.w), at = nd.x.indexOf(nd.edit), pre = (nd.x.slice(0, at).match(/[「『（〈《]+$/) || [''])[0], a = nd.x.slice(0, at - pre.length), b = nd.x.slice(at + nd.edit.length), dot = (b.match(/^[，。！？；：、」』）〉》…]+/) || [''])[0]; // 標點跟着詞走，不會獨自掉到下一行
   const past = nd.past ? `<p class="past">${esc(nd.past)}</p>` : '', w = to || nowWord(nd), open = v.open && !done;
-  return `<p class="story">${gaps(a)}<span class="keep">${esc(pre)}${done ? `<ins class="wet fit">${esc(w)}</ins>` : `<button class="wet${to || nd.ed ? ' new' : ''}${nd.ed && !to ? ' off' : ''}" data-a="wet" aria-expanded="${open}">${esc(w)}</button>`}${esc(dot)}</span>${gaps(b.slice(dot.length))}</p>${editedNow(nd)}${open ? editBox(nd, v) + atView(nd) : atView(nd) + (done ? '' : `<small class="wetnote">紅線上的字${nd.ed ? '還可以再改' : '可以改，點一下看看'}。${inkLine()}</small>`)}${past}`;
+  return `<p class="story">${gaps(a)}<span class="keep">${esc(pre)}${done ? `<ins class="wet fit">${esc(w)}</ins>` : `<button class="wet${to || nd.ed ? ' new' : ''}${nd.ed && !to ? ' off' : ''}" data-a="wet" aria-expanded="${open}">${esc(w)}</button>`}${esc(dot)}</span>${gaps(b.slice(dot.length))}</p>${editedNow(nd)}${open ? '' : teachView(nd, v)}${open ? editBox(nd, v) + atView(nd) : atView(nd) + (done ? '' : `<small class="wetnote">紅線上的字${nd.ed ? '還可以再改' : '可以改，點一下看看'}。${inkLine()}</small>`)}${past}`;
 }
 // 改完之後的一句，以及這一次用去和得到的。只留最近一次
 // 改完之後，故事有沒有因此改變，一眼便看得出：fit 印了進去，off 只是貼在上面。不只靠顏色，形狀和文字都不同
@@ -271,14 +272,26 @@ const EDI = { fit: '<svg class="edi" viewBox="0 0 24 24" aria-hidden="true"><pat
 const editedNow = nd => { const e = nd.ed; return !e ? '' : `<div class="edx ${e.g ? 'fit' : 'off'}" aria-live="polite">${e.rx ? `<b class="edh">${EDI[e.g ? 'fit' : 'off']}<span>${e.g ? `「${esc(edTrim(e.a))}」印進了故事，多出一條路` : `「${esc(edTrim(e.a))}」只貼在上面，故事沒有變`}</span></b><p>${esc(e.rx)}</p>` : ''}${e.how ? `<small class="dim">${esc(e.how)}</small>` : ''}<p>${esc(e.x)}</p>${e.gain ? `<p>${esc(e.gain)}</p>` : ''}${e.fx.length ? `<small>${e.fx.map(esc).join('　')}</small>` : ''}</div>`; };
 // 異變的描寫緊貼故事正文，角色的反應全部在它下面
 const atView = nd => (nd.at ? `<p class="red at-x">${esc(nd.at)}</p>` : '');
+// 改字的提議：獨立一條，釘在畫面最頂，與下面的選項分開
+const ASKED = { no: '附議的人不過半，沒有改。字和墨都沒有用去。', void: '提出的人離了線，或者付不起墨，沒有改。', alone: '其他人離線了，沒有改。想改的話，可以再提一次。' };
+function askBar(nd) {
+  const q = nd.ask, z = nd.asked; if (net.solo) return ''; if (!q) return z ? `<div class="askbar gone" role="status"><p>${z.by ? `${esc(z.by)}想把` : ''}「${esc(z.was)}」改成「${esc(z.a)}」：${ASKED[z.k] || ''}</p></div>` : '';
+  const by = st.players.find(p => p.id === q.by), t = E.askText(nd, q.w, q.tx), vs = E.voters(st), me = net.uid, mine = q.by === me, n = k => vs.filter(p => q[k][p.id]), names = a => a.map(p => esc(p.name)).join('、'), left = vs.filter(p => !q.yes[p.id] && !q.no[p.id]);
+  return `<div class="askbar" role="status"><p><b>${mine ? '你' : esc(by ? by.name : '有人')}想把「<s>${esc(t.was)}</s>」改成「<ins>${esc(t.a)}</ins>」</b></p><small>附議 ${n('yes').length}／${E.editNeed(st)}：${names(n('yes'))}${n('no').length ? `　不附議：${names(n('no'))}` : ''}${left.length ? `　未回應：${names(left)}` : ''}</small><small class="dim">${E.freeEdit(st) ? '這一次不用墨。' : `用去${q.w === BLANK ? '空白的字' : `「${q.w}」`}和 ${W.EDIT_INK} 滴墨，由${mine ? '你' : '提出的人'}付。`}不影響你在下面選了甚麼。</small>${!vs.some(p => p.id === me) ? '' : mine ? `<div class="row"><button data-a="askno" data-v="${q.n}">收回提議</button></div>` : `<div class="row"><button class="${q.yes[me] ? 'on' : ''}" data-a="askyes" data-v="${q.n}" aria-pressed="${!!q.yes[me]}">附議</button><button class="${q.no[me] ? 'on' : ''}" data-a="askno" data-v="${q.n}" aria-pressed="${!!q.no[me]}">不附議</button></div>`}</div>`;
+}
+// 第一次改字：跟着自己畫面上的進度說話
+function teachView(nd, v) {
+  const T = TEACH[nd.teach]; if (!T) return ''; const x = nd.ed ? (nd.ed.g ? T.way : T.odd) : nd.ask ? T.ask : v.open ? (v.w ? T.try : T.open) : T.at;
+  return nd.teach === 'hg' ? `<div class="say teach" aria-live="polite">${av(C.HG)}<div>${esc(x)}</div></div>` : `<div class="note teach" aria-live="polite">${esc(x)}</div>`;
+}
 function editBox(nd, v) {
-  const ws = st.words || [], poor0 = myInk() < W.EDIT_INK, need = E.editNeed(st), own = v.w === BLANK, done = v.w && nd.o.some(o => o.word === v.w && (!own || o.tx === v.tx)), free = E.hasBlank(st, me_()) && E.blankAt(nd), poor = poor0 && !(done && st.purse); // 附議不用墨，由提出的人付
+  const ws = st.words || [], poor0 = myInk() < W.EDIT_INK && !E.freeEdit(st), need = E.editNeed(st), own = v.w === BLANK, free = E.hasBlank(st, me_()) && E.blankAt(nd), poor = poor0, busy = !!nd.ask, nay = v.w && E.naySaid(nd, net.uid, v.w, v.tx);
   const can = w => E.canWord(st, nd.id, w) && !E.tried(nd, w), why = w => (E.tried(nd, w) ? '，這一句試過了' : can(w) ? '' : '，放不進這一句');
   const hint = !ws.length && !free ? '字囊是空的。每翻到新的一稿，便會得到一個字。' : v.w ? '' : free ? `選一個字，先看看句子會變成怎樣。空白的一格可以${BLANK_UI.t}。` : !ws.some(can) ? '字囊裡的字，都放不進這一句。' : `選一個字，先看看句子會變成怎樣。${ws.every(can) ? '' : nd.ed ? '灰色的字在這一句試過了。' : '灰色的字放不進這一句。'}`;
-  const put = `${net.solo ? '就這樣改' : done ? '同意這樣改' : '提議這樣改'}`;
-  return `<div class="edit"><b>換掉「${esc(nowWord(nd))}」　<small>${st.purse ? '你的墨滴' : '墨滴'} ${myInk()}，改一次用 ${W.EDIT_INK} 滴${st.purse ? '，由提出的人付' : ''}</small></b>${ws.length || free ? `<div class="tiles">${ws.map(w => `<button class="tile ${v.w === w ? 'on' : ''}" data-a="try" data-v="${w}" ${can(w) ? '' : 'disabled'} aria-label="${w}${why(w)}">${w}</button>`).join('')}${free ? `<button class="tile void ${own ? 'on' : ''}" data-a="try" data-v="${BLANK}" aria-label="空白的字，${BLANK_UI.t}"></button>` : ''}</div>` : ''}${hint ? `<small class="dim">${hint}</small>` : ''}
+  const put = net.solo ? '就這樣改' : '提議這樣改';
+  return `<div class="edit">${teachView(nd, v)}<b>換掉「${esc(nowWord(nd))}」　<small>${st.purse ? '你的墨滴' : '墨滴'} ${myInk()}，${E.freeEdit(st) ? '這一次不用墨' : `改一次用 ${W.EDIT_INK} 滴${st.purse ? '，由提出的人付' : ''}`}</small></b>${ws.length || free ? `<div class="tiles">${ws.map(w => `<button class="tile ${v.w === w ? 'on' : ''}" data-a="try" data-v="${w}" ${can(w) ? '' : 'disabled'} aria-label="${w}${why(w)}">${w}</button>`).join('')}${free ? `<button class="tile void ${own ? 'on' : ''}" data-a="try" data-v="${BLANK}" aria-label="空白的字，${BLANK_UI.t}"></button>` : ''}</div>` : ''}${hint ? `<small class="dim">${hint}</small>` : ''}
   ${own ? `<label class="own"><span class="sm">${BLANK_UI.d}</span><input id="bk" type="text" autocomplete="off" enterkeyhint="done" value="${esc(v.tx || '')}" aria-describedby="bkn"><small id="bkn" class="dim">${v.no ? esc(v.no) : leftText(v.tx)}</small></label>` : ''}
-  ${v.w ? `<button class="go" data-a="${done ? 'agree' : 'rewrite'}" ${poor ? 'disabled' : ''}>${poor ? `墨滴不足，需要 ${W.EDIT_INK} 滴` : own ? `${BLANK_UI.go}${net.solo ? '' : done ? '　同意這樣改' : '　提議這樣改'}` : `${put}　用去「${v.w}」`}</button>` : ''}
+  ${v.w ? `<button class="go" data-a="rewrite" ${poor || busy || nay ? 'disabled' : ''}>${busy ? (nd.ask.by === net.uid ? '等大家回應你的提議' : '先回應最上面的提議') : nay ? '這個提議剛才沒有通過' : poor ? `墨滴不足，需要 ${W.EDIT_INK} 滴` : own ? `${BLANK_UI.go}${net.solo ? '' : '　提議這樣改'}` : `${put}　用去「${v.w}」`}</button>` : ''}
   ${v.w && !net.solo && E.voters(st).length > 1 ? `<small class="dim">最少 ${need} 人同意才會改字，不夠便不會用去字和墨。</small>` : ''}<button class="q" data-a="unwet">${own ? BLANK_UI.back : v.w ? '還原句子' : '收起'}</button></div>`;
 }
 const leftText = t => BLANK_UI.left.replace('{數}', leftBlank(t));
@@ -339,9 +352,8 @@ function voteView() {
       pc = who ? '成功率 ' + odds(E.chance(st, who, o, hid ? 0 : E.backers(st, i, who)), i) : ''; sub = `<b>要擲骰</b>　${net.solo || !who ? '' : `由${who === my ? '你' : esc(who.name)}擲，`}${hint(C.STATS[o.st], i)}判定`;
     }
     if (o.st2) { const a = E.bestActor(st, o), b = a && E.secondActor(st, o, a); if (b) { const p1 = E.chance(st, a, o, hid ? 0 : E.backers(st, i, a)), p2 = E.chance(st, b, { st: o.st2, mod: o.mod }, hid ? 0 : E.backers(st, i, b)), who = p => (net.solo ? '' : p === my ? '由你擲' : `由${esc(p.name)}擲`); pc = `成功率 ${odds(p1, i)}<br>然後 ${odds(p2, i)}`; sub = `<b>要連過兩關</b>　先${who(a)}${C.STATS[o.st]}判定，再${who(b)}${C.STATS[o.st2]}判定。`; } }
-    if (o.word) { const n = E.voters(st).filter(p => st.votes[p.id] === i).length; sub = `<b>改字</b>　用去${o.word === BLANK ? '空白的字' : `「${o.word}」`}和 ${W.EDIT_INK} 滴墨。${net.solo ? '' : `${hid ? '' : `已有 ${n} 人同意，`}需要 ${E.editNeed(st)} 人。`}${st.purse ? `由${esc(o.by)}付墨。` : ''}`; }
     const own = o.who && st.players.find(p => p.id === o.who); if (own) sub = `<b>${o.by === 'look' ? `因為${esc(o.bn)}` : o.by === 'skill' ? `技能「${esc(o.bn)}」` : `特質「${C.TRAITS[own.trait].n}」`}</b>　由${esc(own.name)}執行`;
-    if (nd.type === 'path' && E.acting(st) && o.to) sub = `<b>${hint(o.to === 'event' ? '往下一幕' : '先繞一段路', i)}</b>${o.d ? '　' + esc(hint(o.d, i)) : ''}`;
+    if (nd.type === 'path' && E.acting(st) && o.to) sub = `<b>${hint({ event: '往下一幕', wait: '有人在等你們', coda: '往結尾' }[o.to] || '先繞一段路', i)}</b>${o.to === 'wait' ? `　${hint('看過再決定，之後回到這裡，不算繞路', i)}` : ''}${o.d ? '　' + esc(hint(o.d, i)) : ''}`;
     if (nd.type === 'rest' && ['hp', 'self'].includes(o.r) && E.gwOf(my, 'mend')) sub += `，你再 +${E.gwOf(my, 'mend')}`; if (o.st && !hid) { const who = E.bestActor(st, o), n = who && E.edgeOf(st, who); if (n) sub += `　<span class="dim">已包括這一稿第一次判定 +${n}</span>`; }
     if (o.stay) sub = '<b>留在這個故事</b>　' + esc(o.d);
     if (o.gw) sub = `<b>${EDI.way}因為「${esc(nd.edit)}」改成了「${esc(edTrim(nowWord(nd)))}」，才多出這一條路</b>`;
@@ -350,13 +362,14 @@ function voteView() {
     if (o.rec) sub += `<br><b class="shl">${bookmark}${GU.door}：${esc(o.rec)}</b>`;
     if (o.mutx) sub += '（異變帶來的選項）';
     if (o.fl === 'shard' && H.isMotif(o.m)) sub = `<b class="shl">${shIcon(o.m)}別處的做法</b>　必定得到一塊「${H.MOTIFS[o.m].n}」的碎片`;
-    if (o.fl === 'carry') sub = '<b>從上一個故事帶來的做法</b>'; if (o.fl === 'take') sub = '<b>有人想託你帶一件東西</b>';
-    const dim = nd.hid && !nd.lk && !o.word && !o.gw && !o.past && !o.stay && !o.rc; if (dim) { pc = ''; sub = `${o.st ? '<b>要擲骰</b>　' : ''}${pays(o) ? '<b>要付出東西</b>　' : ''}看不清楚`; }
+    if (o.fl === 'carry') sub = '<b>從上一個故事帶來的做法</b>'; if (o.fl === 'take' && nd.type !== 'wait') sub = '<b>有人想託你帶一件東西</b>';
+    const dim = nd.hid && !nd.lk && !o.gw && !o.past && !o.stay && !o.rc; if (dim) { pc = ''; sub = `${o.st ? '<b>要擲骰</b>　' : ''}${pays(o) ? '<b>要付出東西</b>　' : ''}看不清楚`; }
+    if (nd.type === 'wait') sub = i ? '<b>接下</b>' : '<b>不接</b>';
     if (o.maj && !net.solo) sub += `　${hid ? '' : `已有 ${ids.length} 人同意，`}需要 ${E.editNeed(st)} 人。`;
     if (o.leap) { const n = E.voters(st).filter(p => st.votes[p.id] === i).length; sub = `<b class="shl">${E.shardsOf(st).slice(0, o.n || 2).map(shIcon).join('')}用去${o.n === 1 ? '一' : '兩'}塊碎片</b>　${esc(o.d)}${net.solo ? '' : `${hid ? '' : `已有 ${n} 人同意，`}需要 ${E.editNeed(st)} 人。`}`; }
-    return `<button class="${mine === i ? 'on' : ''}${o.gw ? ' way' : ''}${nd.type === 'node' && nd.step === 1 && !i ? ' last' : ''}" data-a="vote" data-v="${i}"${costV(nd, o)}><span>${nd.view && !o.word && !o.past && !o.who && !o.fl && !o.gw && !o.back ? 'ABCDE'[i] + '　' : ''}${o.id && C.RELICS[o.id] ? icon(o.id, 'relic') : ''}${esc(dim ? half(o.t) : o.word || o.gw || o.rc || o.past || o.who || o.leap || o.stay || o.id ? o.t : mask(o.t, i))}</span><span class="pc">${pc}</span><small class="dim">${sub}</small>${hid ? '' : net.solo ? '' : `<span class="vs">${dots(ids)}</span>`}</button>`;
+    return `<button class="${mine === i ? 'on' : ''}${o.gw ? ' way' : ''}${nd.type === 'node' && nd.step === 1 && !i ? ' last' : ''}" data-a="vote" data-v="${i}"${costV(nd, o)}><span>${nd.view && !o.past && !o.who && !o.fl && !o.gw && !o.back ? 'ABCDE'[i] + '　' : ''}${o.id && C.RELICS[o.id] ? icon(o.id, 'relic') : ''}${esc(dim ? half(o.t) : o.gw || o.rc || o.past || o.who || o.leap || o.stay || o.id ? o.t : mask(o.t, i))}</span><span class="pc">${pc}</span><small class="dim">${sub}</small>${hid ? '' : net.solo ? '' : `<span class="vs">${dots(ids)}</span>`}</button>`;
   }).join('');
-  return (nd.mine ? choiceBody(nd.mine) : '') + (nd.mine ? '' : head(nd)) + (nd.mine ? `<hr class="turn">${head(nd)}` : '') + lastBar(nd) + (nd.pre && nd.fx && nd.fx.length ? `<div class="note owed"><p>${esc(nd.pre)}</p>${nd.fx.map(f => `<b>${esc(f)}</b>`).join('')}</div>` : preView(nd) + (nd.fx && nd.fx.length ? `<ul class="fx">${nd.fx.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : '')) + goView(nd) + (nd.edit && my && Object.hasOwn(W.EDITS, nd.id) ? storyView(nd) : (nd.chose ? `<p class="dim" style="margin:10px 0 0">${nd.how ? esc(nd.how) : ''}你們選了：${esc(nd.chose)}</p>` : '') + para(nd.x) + atView(nd)) + (nd.void ? `<p class="past">${nd.void}</p>` : '') + (nd.type === 'node' ? G.ruleBox(nd) + G.wayBox(GX(), nd) : '') + eatView(nd, my) + dearView(nd) + bitsView(nd) + taskNote(nd) + whisper(nd) + seeView(nd) + recBox(nd) + seepView(nd) + (nd.type === 'tempt' && nd.t.includes(net.uid) && Q.temptLine(my) ? para(Q.temptLine(my)) : '') + (nd.tip ? `<div class="note sm">${nd.tip}</div>` : '') + corBox() + w + (nd.type === 'path' && st.moved !== undefined && st.prog ? `<small class="dim">${st.moved > 0 ? `剛才前進了 ${st.moved} 步。` : st.moved < 0 ? `剛才後退了 ${-st.moved} 步。` : '剛才繞了一圈，沒有前進。'}走滿 ${E.GOAL} 步便到達這一稿的盡頭。</small>` : '') + (nd.lead && nd.o[nd.lead.i] ? `<div class="say">${av(C.HG)}<div>迴觀望向${['第一', '第二'][nd.lead.i]}扇門：「${esc(nd.lead.x)}」</div></div>` : '') + (rolls && !net.solo ? `<p class="sm dim helpr">${E.humans(st).length > 1 ? '要擲骰的，由成功率最高的人去做；相差 10 以內的，由這一局擲得較少的一位去做。與誰投票無關。' : ''}${E.humans(st).length > 1 ? `其他人每有一位同意，成功率 +${5 + E.relicSum(st, 'assist')}${hid ? '，擲骰時才計算' : ''}。` : ''}</p>` : '') + lookView(nd, my) + faceView(nd, my) + `<div class="opts">${opts}</div>` + pathBtn() + (nd.o.some(o => o.st) ? '<button class="q sm" data-a="how">怎樣判定？</button>' : '') + (nd.o.some(o => o.leap || o.fl === 'shard') ? shHelp : '') + (hid ? '<small class="dim">匿名投票：結束前看不見各人的選擇。</small>' : waiting(st.votes, E.voters(st)));
+  return askBar(nd) + (nd.mine ? choiceBody(nd.mine) : '') + (nd.mine ? '' : head(nd)) + (nd.mine ? `<hr class="turn">${head(nd)}` : '') + lastBar(nd) + (nd.pre && nd.fx && nd.fx.length ? `<div class="note owed"><p>${esc(nd.pre)}</p>${nd.fx.map(f => `<b>${esc(f)}</b>`).join('')}</div>` : preView(nd) + (nd.fx && nd.fx.length ? `<ul class="fx">${nd.fx.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : '')) + goView(nd) + (nd.edit && my && Object.hasOwn(W.EDITS, nd.id) ? storyView(nd) : (nd.chose ? `<p class="dim" style="margin:10px 0 0">${nd.how ? esc(nd.how) : ''}你們選了：${esc(nd.chose)}</p>` : '') + para(nd.x) + atView(nd)) + (nd.type === 'wait' ? `<dl class="terms">${nd.rule.split('\n').map(l => l.split('｜')).map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>` : nd.type === 'node' ? G.ruleBox(nd) + G.wayBox(GX(), nd) : '') + eatView(nd, my) + dearView(nd) + bitsView(nd) + taskNote(nd) + whisper(nd) + seeView(nd) + recBox(nd) + seepView(nd) + (nd.type === 'tempt' && nd.t.includes(net.uid) && Q.temptLine(my) ? para(Q.temptLine(my)) : '') + (nd.tip ? `<div class="note sm">${nd.tip}</div>` : '') + corBox() + w + (nd.type === 'path' && st.moved !== undefined && st.prog ? `<small class="dim">${st.moved > 0 ? `剛才前進了 ${st.moved} 步。` : st.moved < 0 ? `剛才後退了 ${-st.moved} 步。` : '剛才繞了一圈，沒有前進。'}走滿 ${E.GOAL} 步便到達這一稿的盡頭。</small>` : '') + (nd.lead && nd.o[nd.lead.i] ? `<div class="say">${av(C.HG)}<div>迴觀望向${['第一', '第二'][nd.lead.i]}扇門：「${esc(nd.lead.x)}」</div></div>` : '') + (rolls && !net.solo ? `<p class="sm dim helpr">${E.humans(st).length > 1 ? '要擲骰的，由成功率最高的人去做；相差 10 以內的，由這一局擲得較少的一位去做。與誰投票無關。' : ''}${E.humans(st).length > 1 ? `其他人每有一位同意，成功率 +${5 + E.relicSum(st, 'assist')}${hid ? '，擲骰時才計算' : ''}。` : ''}</p>` : '') + lookView(nd, my) + faceView(nd, my) + `<div class="opts">${opts}</div>` + pathBtn() + (nd.o.some(o => o.st) ? '<button class="q sm" data-a="how">怎樣判定？</button>' : '') + (nd.o.some(o => o.leap || o.fl === 'shard') ? shHelp : '') + (hid ? '<small class="dim">匿名投票：結束前看不見各人的選擇。</small>' : waiting(st.votes, E.voters(st)));
 }
 // 戰鬥過程逐項播放：記下每一項何時開始，重畫畫面也不會由頭播過
 let play = {}, playKey = '', playEnd = 0, roller = null, nextRow = null;
@@ -537,7 +550,7 @@ const takenView = () => `<div class="wrap"><header class="top">${TITLE}</header>
 // 翻到新的一頁：文字逐段浮現；新的一稿，異變會走進標題（見 style.css 的 .ttl）。剛重新載入或接手的第一頁不播。戰鬥有自己的播放次序
 let turned = false;
 // 走進新的事件才翻頁；看結果、分岔口的投票和戰鬥回合都不翻
-const newScene = nd => (st.phase === 'vote' && ['event', 'errand', 'tempt', 'rest', 'first', 'song'].includes(nd.type)) || (nd.type === 'node' && nd.step === 1) || nd.kind === 'node' || st.phase === 'shop' || (st.phase === 'combat' && nd.round === 1 && !Object.keys(st.acts || {}).length && !nd.feed.length);
+const newScene = nd => (st.phase === 'vote' && ['event', 'errand', 'wait', 'tempt', 'rest', 'first', 'song'].includes(nd.type)) || (nd.type === 'node' && nd.step === 1) || nd.kind === 'node' || st.phase === 'shop' || (st.phase === 'combat' && nd.round === 1 && !Object.keys(st.acts || {}).length && !nd.feed.length);
 function turnPage() {
   if (newScene(st.node) || st.node.type === 'layer') X.leaf(); if (st.phase !== 'combat') X.start(); X.flow($('.stage'));
 }
@@ -730,7 +743,7 @@ const act = {
   bring: v => { const c = myChar(), q = B.packOf(meta, c.id, net.solo), n = B.slots(B.pages(B.bookOf(meta, c.id))), a = q.x.includes(v) ? q.x.filter(k => k !== v) : [...q.x, v].slice(-n); B.setPack(meta, c.id, { x: a }); saveMeta(); sync(true); keep(); },
   kit: v => { const c = myChar(), i = v.indexOf(':'), k = i < 0 ? v : v.slice(0, i), t = B.KITS[k]; B.setPack(meta, c.id, { k, v: i >= 0 ? v.slice(i + 1) : t && t.of ? t.of(meta)[0] : undefined }); saveMeta(); sync(true); keep(); }, kitv: v => { const c = myChar(), q = B.packOf(meta, c.id, net.solo); B.setPack(meta, c.id, q.k === 'keep' ? { w: v } : { v }); saveMeta(); sync(true); keep(); },
   eat: () => send({ type: 'eat', pid: st.pid }),
-  rewrite: () => { const v = edNow(), w = v.w; if (w === BLANK) { const t = E.okBlank(v.tx); if (!t) { v.no = BLANK_NO[Math.floor(Math.random() * BLANK_NO.length)]; keep(); $('#bk')?.focus(); return; } send({ type: 'word', w, tx: t, pid: st.pid }); return; } if (w) send({ type: 'word', w, pid: st.pid }); }, agree: () => act.rewrite(),
+  rewrite: () => { const v = edNow(), w = v.w; if (w === BLANK) { const t = E.okBlank(v.tx); if (!t) { v.no = BLANK_NO[Math.floor(Math.random() * BLANK_NO.length)]; keep(); $('#bk')?.focus(); return; } send({ type: 'word', w, tx: t, pid: st.pid }); if (!net.solo) { v.open = false; v.w = null; keep(); } return; } if (w) send({ type: 'word', w, pid: st.pid }); if (!net.solo) { v.open = false; v.w = null; keep(); } }, askyes: v => send({ type: 'ask', yes: true, n: +v, pid: st.pid }), askno: v => send({ type: 'ask', yes: false, n: +v, pid: st.pid }),
   vote: v => send({ type: 'vote', i: +v, ep: st.node.ep || 0, pid: st.pid }), aim: v => { aim = { ...aim, k: v }; keep(); }, dropsk: v => send({ type: 'pick', i: swap.i, drop: v, pid: st.pid }), noswap: () => { swap = { pid: 0, i: -1 }; keep(); }, act: v => send({ type: 'act', act: v, pid: st.pid }), pick: v => { const p = me_(); if (st.node.kind === 'skill' && +v !== 9 && p && E.learnFull(p)) { swap = { pid: st.pid, i: +v }; keep(); $('#swap')?.scrollIntoView({ block: 'nearest' }); return; } send({ type: 'pick', i: +v, pid: st.pid }); }, buy: v => { const g = st.node.goods[+v]; if (!st.purse || g.k === 'equip') return st.purse ? share({ type: 'buy', i: +v, pid: st.pid }) : send({ type: 'buy', i: +v, pid: st.pid }); const x = goodOf(g); gkey = G.newKey(); modal(G.buyBox(GX(), +v, x.n, x.d)); },
   buyyes: v => { modal(''); share({ type: 'buy', i: +v, pid: st.pid }); }, poolyes: v => { const n = amt(); modal(''); share({ type: 'pool', i: +v, n, key: gkey, pid: st.pid }); }, poolno: v => { modal(''); share({ type: 'pool', i: +v, n: 0, key: gkey, pid: st.pid }); },
   ink: () => { gkey = G.newKey(); inkTo = (st.players.find(p => !p.ai && p.id !== net.uid && !p.away) || {}).id; modal(G.inkBox(GX(), inkTo)); }, inkto: v => { inkTo = v; modal(G.inkBox(GX(), v, amt())); }, inkyes: () => { const n = amt(); modal(''); share({ type: 'give', to: inkTo, n, key: gkey }); },

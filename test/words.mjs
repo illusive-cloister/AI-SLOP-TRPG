@@ -23,23 +23,22 @@ const one = toEvent(1, 4), W1 = fit(one);
 ok('字囊沒有的字、墨不足，都不能提出', !E.reduce(one, { type: 'word', id: 'p0', w: WORDS.find(w => !one.words.includes(w)), now: 2e4 }) && !E.reduce({ ...copy(one), ink: EDIT_INK - 1 }, { type: 'word', id: 'p0', w: W1, now: 2e4 }) && !E.reduce(one, { type: 'word', id: 'p0', w: 'constructor', now: 2e4 }));
 
 const word = (s, id, w = fit(s)) => E.reduce(s, { type: 'word', id, w, now: 2e4 }), vote = (s, id, i) => E.reduce(s, { type: 'vote', id, i, now: 2e4 });
+const ask = (s, id, yes = true) => E.reduce(s, { type: 'ask', id, yes, n: s.node.ask.n, now: 2e4 });
 const out = s => s.phase === 'result' && !s.node.edited && !s.edT, done = s => s.phase === 'vote' && !!s.node.ed && s.words.length === 1;
-let t = { tie: 0, time: 0, agree: 0, most: 0, change: 0, two: 0, leave: 0, minor: 0 }; const N = 120;
+let t = { tie: 0, time: 0, agree: 0, most: 0, two: 0, leave: 0, minor: 0 }; const N = 120;
 for (let i = 0; i < N; i++) {
   const s2 = toEvent(2, i * 17 + 3), s3 = toEvent(3, i * 13 + 1), s4 = toEvent(4, i * 19 + 2); let a;
-  a = vote(word(s2, 'p0'), 'p1', 0); if (out(a) && a.words.length === 2 && a.node.chose === s2.node.o[0].t) t.tie++;
-  a = word(s2, 'p0'); a = E.reduce(a, { type: 'timeout', now: a.deadline + 1 }); if (out(a) && a.words.length === 2 && /不過半/.test(a.node.how)) t.time++;
+  a = vote(vote(word(s2, 'p0'), 'p0', 0), 'p1', 0); if (a.phase === 'vote' && a.node.ask) { a = E.reduce(a, { type: 'timeout', now: a.deadline + 1 }); if (out(a) && a.words.length === 2 && a.node.chose === s2.node.o[0].t) t.time++; }
   a = word(word(s2, 'p0'), 'p1'); if (done(a) && !Object.keys(a.votes).length && a.pid === s2.pid) t.agree++;
-  a = vote(word(word(s3, 'p0'), 'p1'), 'p2', 0); if (done(a)) t.most++;
-  a = vote(word(s2, 'p0'), 'p0', 1); a = vote(a, 'p1', 1); if (out(a) && a.words.length === 2 && a.node.chose === s2.node.o[1].t) t.change++;
-  a = vote(vote(word(word(s4, 'p0'), 'p1'), 'p2', 0), 'p3', 1); if (out(a) && a.words.length === 2) t.two++;
-  // 提出的人斷線：票不再計算，餘下的人照常決定；回來後狀態一致
+  a = ask(word(s3, 'p0'), 'p2'); if (done(a)) t.most++;
+  a = ask(word(s2, 'p0'), 'p1', false); if (!a.node.ask) a = vote(vote(a, 'p0', 1), 'p1', 1); if (out(a) && a.words.length === 2 && a.node.chose === s2.node.o[1].t) t.tie++;
+  a = ask(ask(ask(word(s4, 'p0'), 'p1'), 'p2', false), 'p3', false); if (a.phase === 'vote' && !a.node.ask && a.words.length === 2) t.two++;
   a = word(s3, 'p0'); a = E.reduce(a, { type: 'away', id: 'p1', who: 'p0', val: true, now: 2e4 }); a = vote(vote(a, 'p1', 0), 'p2', 0); const back = E.reduce(a, { type: 'join', id: 'p0', char: char(0), now: 3e4 }); if (out(a) && a.words.length === 2 && back && !back.players[0].away && back.words.length === 2) t.leave++;
-  const m = copy(s3); m.cors = ['minority']; a = vote(vote(word(m, 'p0'), 'p1', 0), 'p2', 0); if (out(a) && a.words.length === 2 && a.node.chose === s3.node.o[0].t) t.minor++;
+  const m = copy(s3); m.cors = ['minority']; a = ask(ask(word(m, 'p0'), 'p1', false), 'p2', false); if (a.phase === 'vote' && !a.node.ed && !a.node.ask) t.minor++;
 }
-ok('兩人平手：不改字，按另一票', t.tie === N); ok('時間到而同意不過半：不改字，並說明', t.time === N); ok('兩人都同意：改字', t.agree === N); ok('三人之中兩人同意：改字', t.most === N);
-ok('提出後改變主意：不改字', t.change === N); ok('四人之中只有兩人同意：不改字', t.two === N); ok('提出的人斷線：不改字，回來後照常', t.leave === N); ok('「少數服從」不會令少數人的改字成立', t.minor === N);
-const near = word(toEvent(2, 8), 'p0'), q = E.reduce(near, { type: 'timeout', now: near.deadline - 1 }); ok('時間未到不會結算', !q);
+ok('有人不附議而不可能過半：不改字，照票走', t.tie === N); ok('時間到而附議不過半：不改字', t.time === N); ok('兩人都同意：改字', t.agree === N); ok('三人之中兩人附議：改字，不用等第三人', t.most === N);
+ok('四人之中只有兩人附議：不改字', t.two === N); ok('提出的人斷線：不改字，回來後照常', t.leave === N); ok('「少數服從」不會令少數人的改字成立', t.minor === N);
+const near = vote(word(toEvent(2, 8), 'p0'), 'p0', 0), q = E.reduce(near, { type: 'timeout', now: near.deadline - 1 }); ok('時間未到不會結算', !q);
 
 // 舊存檔
 const old = copy(toEvent(1, 77)); old.ver = 4; delete old.words; delete old.node.edit; for (const p of old.players) if (p.id === HG.id) delete p.bare;
