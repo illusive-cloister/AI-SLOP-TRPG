@@ -1,3 +1,4 @@
+import { WAY as WAY58 } from '../fight-text.js';
 // 十二個故事的正文，每個故事一個檔案。加故事：加一個檔案，再在這裡加一行；故事的名稱、敵人、碎片和託付放在 content.js、shards.js 或 src/stories/
 import * as hood from './hood.js';
 import * as candy from './candy.js';
@@ -42,6 +43,8 @@ export const DATA = make(MORE), MID = make(MORE1);
 export const ALL_ACTS = Object.values(DATA).flatMap(m => m.ACTS);
 for (const k of [...Object.values(MORE), raksha5]) if (k.EDITS2) for (const [id, e] of Object.entries(k.EDITS2)) EDITS2[id] = e;
 
+// 三招新技能的專屬做法
+for (const { act, ...w } of WAY58) for (const D of [DATA, MID]) for (const m of Object.values(D)) for (const a of m.ACTS) if (a.id === act && !a.ways.includes(w)) a.ways = [...a.ways, w];
 // 改字的正文（src/edits2.js）補回的記號、換過的可改詞和緩和過的效果，套用到各幕的資料上
 for (const D of [DATA, MID]) for (const [id, w, mark, x] of MARKS) { const m = Object.values(D).find(m => m.ACTS.some(a => a.id === id)), a = m.ACTS.find(a => a.id === id), last = m.ACTS[m.ACTS.length - 1]; a.editMark = { ...a.editMark, [w]: mark }; last.since = { ...last.since, [mark]: x }; }
 for (const a of ALL_ACTS) if (EDITS2[a.id].at) a.edit.at = EDITS2[a.id].at;

@@ -322,3 +322,5 @@ header.top{border-bottom-width:4px}
 /* 走進這一頁便自動生效的得失：在角色的反應之下、選項之上 */
 .auto{list-style:none;margin:14px 0 6px;padding:0;font-size:15px;line-height:1.6;color:var(--dim)}.auto li+li{margin-top:2px}
 .at1{border-inline-start:6px solid var(--ink);padding-inline-start:12px;margin:10px 0}.at1 p{margin:0 0 6px}.at1 summary{cursor:pointer;min-height:44px;align-content:center;font-size:15px}
+.fight .stage .intent.big{outline:4px solid var(--ink);outline-offset:-4px;padding:14px 18px}.fight .stage .intent.wind{background:var(--ink);color:var(--bg,#fff)}.fight .stage .intent.calm{background:none;color:var(--ink);border:2px solid var(--ink)}.bigtip,.habit{margin:0 0 10px;line-height:1.6}
+.brk{display:block;font-size:.86em;line-height:1.3}.fight .acts .pc{white-space:nowrap}

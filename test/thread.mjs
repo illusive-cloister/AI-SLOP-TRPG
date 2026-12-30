@@ -17,6 +17,7 @@ function run(s, o = {}) {
     const nd = s.node; if (s.pid !== last) { last = s.pid; if (nd.slop) { g.slop.push(nd.slop); } if (nd.type === 'layer') g.ph.push(s.mt && s.mt.ph); if (nd.type === 'event' && (P.SLOP.includes(nd.pre) || /^(broken|bent|mend)/.test(nd.slop || ''))) g.pre++;
       if (nd.mt) { g.ev.push(nd.id); g.L[nd.id] = s.layer; if (nd.o.some(x => x.who)) g.ways++; } if (nd.sheet && (nd.note != null || !sheetText(nd.sheet))) g.bad.push('單據和頁邊註重疊'); for (const x of [nd.pre, nd.mt && nd.x, ...(nd.bits || []).map(b => b.x)]) if (x && BAD.test(x)) g.bad.push(x); if (o.each) { const t = o.each(s, g); if (t) { s = t; continue; } } }
     for (const p of s.players) { if (s.phase !== 'combat') p.down = false; if (p.down) continue; p.hp = Math.max(p.hp, 9); p.self = Math.max(p.self, 9); }
+    if (s.phase === 'combat' && nd.round > 8) nd.hp = 1; // 這裡的人只會用「攻擊」，太長的一場直接了結
     const p = s.phase === 'combat' ? E.awaited(s).find(p => !s.acts[p.id]) : E.humans(s).find(p => (s.phase === 'vote' ? s.votes[p.id] === undefined && !(nd.type === 'slip' && !E.voters(s).includes(p)) : s.ready[p.id] === undefined)) || (nd.ask && E.voters(s).find(p => !nd.ask.yes[p.id])); let a;
     const w = nd.edit && !E.shut(nd) && WORDS.find(w => E.canWord(s, nd.id, w) && !E.tried(nd, w) && E.canEdit(s, w, p));
     if (s.phase === 'vote' && w && !nd.ask && R(2)) a = { type: 'word', w };

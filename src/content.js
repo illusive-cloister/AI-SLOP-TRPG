@@ -1,5 +1,6 @@
 // 故事內容。想改文字，只需要改這個檔案。
 import { mergeInto } from './stories/index.js';
+import * as FT from './fight-text.js';
 import { DATA } from './acts/index.js';
 export const STATS = { str: '體魄', dex: '靈巧', int: '知識', wil: '意志', cha: '魅力' };
 
@@ -129,6 +130,18 @@ export const EQUIP = {
 
 // 異物：全隊共用
 export const RELICS = {
+  strike: { ...FT.RELIC.strike, d: '每場戰鬥一次，用一個字和 2 滴墨，把敵人的下一招改掉。蓄力的大招也可以改。', fx: 'strike' },
+  echo: { ...FT.RELIC.echo, d: '敵人落空時，那一招打中它自己。', fx: 'echo' },
+  upside: { ...FT.RELIC.upside, d: '戰鬥中的大失敗當作大成功，但下一場戰鬥的敵人生命 +15%（最多累積三次）。', fx: 'upside' },
+  carbon: { ...FT.RELIC.carbon, d: '複製在它之前得到的那一件異物的效果。', fx: 'carbon' },
+  belly: { ...FT.RELIC.belly, d: '自己每有 10 滴墨，戰鬥傷害 +1（最多 +4）。', fx: 'belly' },
+  lastbr: { ...FT.RELIC.lastbr, d: '每稿一次，有人將要倒下時，留下 1 點。', fx: 'lastbr' },
+  relay: { ...FT.RELIC.relay, d: '同一回合內，每有一位隊友打中，下一位的傷害 +1（最多 +3）。', fx: 'relay' },
+  glass: { ...FT.RELIC.glass, d: '全隊戰鬥傷害提高一半，但敵人每次攻擊的傷害 +1。', fx: 'glass' },
+  late: { ...FT.RELIC.late, d: '比敵人慢的人，戰鬥成功率 +15、傷害 +2。', fx: 'late' },
+  spill: { ...FT.RELIC.spill, d: '戰鬥中，生命或自我已滿時，多出的恢復變成對敵人的傷害（每次最多 4 點）。', fx: 'spill' },
+  grudge: { ...FT.RELIC.grudge, d: '每人每場一次：被打中之後，下一次出手不用擲骰，必定成功。', fx: 'grudge' },
+  fold: { ...FT.RELIC.fold, d: '防護用不完的部分，留到下一回合。', fx: 'fold' },
   roster: { n: '空白的人物表', own: true, d: '全隊意志 +5', st: { wil: 5 },
     x: '她總是先翻這一張，然後摺好，放回原處。' },
   thread: { n: '紅線團', d: '每位支持者提供的加成由 +5 變成 +10。', assist: 5,
@@ -177,26 +190,29 @@ export const SKILLS = {
   calm: { n: '定神', st: 'wil', d: '全隊恢復 2 點自我。', calm: 2, x: '一起念一遍自己的名字。慢慢念，不要漏字。' },
   copy: { n: '謄寫', st: 'int', d: '造成 3 點傷害，隊伍得 2 滴墨。', dmg: 3, ink: 2, x: '把它的動作抄下來，再替它寫錯一個字。' },
   vigil: { n: '守更', st: 'wil', d: '全隊下一次受到的傷害 −4。', guard: 4, x: '「睡吧，有我。」長夜聽見這句話，也放輕了腳步。' },
-  bluff: { n: '虛張聲勢', st: 'cha', d: '造成 3 點傷害，敵人下一次攻擊 −1。', dmg: 3, soften: 1, x: '「我身後有三百人。」謊話說得夠大聲，回音便會替你湊數。' },
+  bluff: { n: '虛張聲勢', st: 'cha', d: '造成 3 點傷害，敵人下一次攻擊 −1。可打斷蓄力。', break: 1, dmg: 3, soften: 1, x: '「我身後有三百人。」謊話說得夠大聲，回音便會替你湊數。' },
   stitch: { n: '縫合', st: 'int', d: '替最虛弱的隊友恢復 4 點生命。', heal: 4, x: '針腳細密，像在補一本翻爛了的書。「忍一忍，這句很長。」' },
   allin: { n: '孤注一擲', st: 'dex', d: '造成 9 點傷害；失敗時自己失去 2 點生命。', dmg: 9, cost: 2, x: '硬幣在半空轉了很久。你忽然發現它兩面都沒有圖案。' },
   spoil: { n: '劇透', st: 'int', d: '造成 3 點傷害，之後全隊傷害 +1（最多 +3）。', dmg: 3, expose: 1, x: '「我看過這本，你在第三章就死了。」它的動作明顯慢了下來。' },
   flurry: { n: '連打', st: 'dex', d: '造成 5 點傷害，失敗仍有 1 點。', dmg: 5, miss: 1, x: '一下、兩下、三下。它還在數，你已經停手了。' },
-  trip: { n: '絆腿', st: 'dex', d: '造成 3 點傷害，敵人下一次攻擊 −2。', dmg: 3, soften: 2, x: '再可怕的東西，跌倒的樣子都差不多。' },
+  trip: { n: '絆腿', st: 'dex', d: '造成 3 點傷害，敵人下一次攻擊 −2。可打斷蓄力。', break: 1, dmg: 3, soften: 2, x: '再可怕的東西，跌倒的樣子都差不多。' },
   cover: { n: '掩護', st: 'str', d: '造成 2 點傷害，全隊下一次受到的傷害 −2。', dmg: 2, guard: 2, x: '你站的位置，剛好是它想看的那一邊。' },
   trap: { n: '設陷阱', st: 'int', d: '造成 5 點傷害。', dmg: 5, x: '它低頭看了看腳下，再看看你。你也低頭看了看。' },
   salve: { n: '敷藥', st: 'int', d: '造成 1 點傷害，替最虛弱的隊友恢復 3 點生命。', dmg: 1, heal: 3, x: '「會有點涼。」其實會很痛，但先說涼，總是好一點。' },
-  taunt: { n: '挑釁', st: 'cha', d: '造成 4 點傷害，敵人下一次攻擊 −1。', dmg: 4, soften: 1, x: '它的台詞裡，沒有預備怎樣回應這一句。' },
+  taunt: { n: '挑釁', st: 'cha', d: '造成 4 點傷害，敵人下一次攻擊 −1。可打斷蓄力。', break: 1, dmg: 4, soften: 1, x: '它的台詞裡，沒有預備怎樣回應這一句。' },
   hum: { n: '哼唱', st: 'cha', d: '造成 2 點傷害，全隊恢復 1 點自我。', dmg: 2, calm: 1, x: '一首沒有歌詞的歌。聽見的人，各自想起了不同的歌詞。' },
-  stare: { n: '凝視', st: 'wil', d: '造成 3 點傷害，找出弱點，之後全隊傷害 +1（最多 +3）。', dmg: 3, expose: 1, know: 1, x: '不必動手。先眨眼的那一個，便是寫得比較淺的那一個。' },
+  stare: { n: '凝視', st: 'wil', d: '造成 3 點傷害，找出弱點，之後全隊傷害 +1（最多 +3）。可打斷蓄力。', break: 1, dmg: 3, expose: 1, know: 1, x: '不必動手。先眨眼的那一個，便是寫得比較淺的那一個。' },
   wish: { n: '祈願', st: 'wil', d: '全隊恢復 1 點自我，下一次受到的傷害 −2。', calm: 1, guard: 2, x: '沒有說出口。說出來便會被人改掉。' },
+  blot: { ...FT.SKILL.blot, st: 'dex', d: '造成 2 點傷害，敵人下一招要擲骰才打得中。', dmg: 2, blind: 45 },
+  chat: { ...FT.SKILL.chat, st: 'cha', d: '敵人下一招要擲骰，機會比「撒墨」更低；落空的話，全隊恢復 1 點自我。'.replace('「撒墨」', `「${FT.SKILL.blot.n}」`), blind: 60, calmMiss: 1 },
+  decoy: { ...FT.SKILL.decoy, st: 'int', d: '造成 1 點傷害，敵人下一招要擲骰；落空的話，之後全隊傷害 +1（最多 +3）。', dmg: 1, blind: 50, exposeMiss: 1 },
   express: { n: '急件', st: 'dex', d: '造成 4 點傷害，隊伍得 1 滴墨。', dmg: 4, ink: 1, x: '「請簽收。」它伸出手，才發現遞過來的是拳頭。' },
   scrap: { n: '就地取材', st: 'str', d: '造成 5 點傷害，失敗仍有 1 點。', dmg: 5, miss: 1, x: '地上隨手撿的。用完之後，記得放回去。' },
   broth: { n: '趁熱', st: 'wil', d: '替最虛弱的隊友恢復 3 點生命，全隊恢復 1 點自我。', heal: 3, calm: 1, x: '打得再兇，也要先喝一口。' },
   requiem: { n: '安魂曲', st: 'cha', d: '造成 3 點傷害，全隊恢復 1 點自我。', dmg: 3, calm: 1, x: '它聽到第二段，才發現這首歌是唱給它的。' },
   detour: { n: '抄近路', st: 'dex', d: '造成 4 點傷害，並躲開敵人的下一次攻擊。', dmg: 4, dodge: 1, x: '在地圖上，你和它之間有一道摺痕。你從摺痕走過去。' },
-  halt: { n: '停擺', st: 'int', d: '造成 3 點傷害，敵人下一次攻擊 −2。', dmg: 3, soften: 2, x: '「咔。」它的動作停在半路，像忘了上發條。' },
-  decree: { n: '下令', st: 'cha', d: '造成 5 點傷害。', dmg: 5, x: '「退下。」它退了一步，然後才想起自己不是僕人。' },
+  halt: { n: '停擺', st: 'int', d: '造成 3 點傷害，敵人下一次攻擊 −2。可打斷蓄力。', break: 1, dmg: 3, soften: 2, x: '「咔。」它的動作停在半路，像忘了上發條。' },
+  decree: { n: '下令', st: 'cha', d: '造成 5 點傷害。可打斷蓄力。', break: 1, dmg: 5, x: '「退下。」它退了一步，然後才想起自己不是僕人。' },
   farewell: { n: '送別', st: 'wil', d: '造成 7 點傷害；失敗時自己失去 1 點生命。', dmg: 7, cost: 1, x: '你替它把衣領整理好。它忽然明白了是甚麼意思。' },
   omen: { n: '預言', st: 'wil', d: '造成 2 點傷害，全隊下一次受到的傷害 −3。', dmg: 2, guard: 3, x: '「下一擊會落空，」你說。於是它便落空了。' },
   deja: { n: '似曾相識', st: 'int', d: '造成 2 點傷害，全隊下一次受到的傷害 −1，之後全隊傷害 +1（最多 +3）。', dmg: 2, expose: 1, guard: 1, x: '「它接下來會往左。」迴觀沒有解釋她怎麼知道。' },
@@ -206,13 +222,13 @@ export const SKILLS = {
   cleave: { n: '劈開', st: 'str', d: '造成 6 點傷害，失敗仍有 2 點。', dmg: 6, miss: 2, x: '斧頭比你更清楚該落在哪裡。' },
   brow: { n: '點睛', st: 'dex', d: '造成 4 點傷害，敵人下一次攻擊 −1。', dmg: 4, soften: 1, x: '替它畫上眼睛。它第一次看清楚自己，愣住了。' },
   gloss: { n: '批註', st: 'int', d: '造成 4 點傷害，之後全隊傷害 +1（最多 +3）。', dmg: 4, expose: 1, x: '在它身旁寫上「此處存疑」。它也開始懷疑自己。' },
-  toll: { n: '無聲之鈴', st: 'cha', d: '造成 4 點傷害，全隊下一次受到的傷害 −1。', dmg: 4, guard: 1, x: '沒有響。但它轉過頭去，看了很久。' },
+  toll: { n: '無聲之鈴', st: 'cha', d: '造成 4 點傷害，全隊下一次受到的傷害 −1。可打斷蓄力。', break: 1, dmg: 4, guard: 1, x: '沒有響。但它轉過頭去，看了很久。' },
   unburn: { n: '倒燃', st: 'wil', d: '造成 4 點傷害，全隊恢復 1 點自我。', dmg: 4, calm: 1, x: '把已經燒掉的東西，一點一點地還回來，包括疼痛。' },
-  knock: { n: '敲骨', st: 'dex', d: '造成 4 點傷害，並找出敵人的弱點。', dmg: 4, know: 1, x: '咚，咚。請問，裡面還有人嗎？' },
+  knock: { n: '敲骨', st: 'dex', d: '造成 4 點傷害，並找出敵人的弱點。可打斷蓄力。', break: 1, dmg: 4, know: 1, x: '咚，咚。請問，裡面還有人嗎？' },
   sever: { n: '斷髮', st: 'dex', d: '造成 5 點傷害，自己恢復 1 點生命。', dmg: 5, drain: 1, x: '一刀下去，斷的是它與這個故事的關係。' },
   fist: { n: '赤手空拳', st: 'best', d: '造成 3 點傷害，失敗仍有 1 點；成功時敵人下一次攻擊 −1。', dmg: 3, miss: 1, soften: 1, x: '兩手空空。所以抓得住它的手腕。' }
 };
-export const STARTERS = ['heavy', 'dash', 'read', 'talk', 'calm', 'flurry', 'trip', 'cover', 'trap', 'salve', 'taunt', 'hum', 'stare', 'wish'];
+export const STARTERS = ['heavy', 'dash', 'read', 'talk', 'calm', 'flurry', 'trip', 'cover', 'trap', 'salve', 'taunt', 'hum', 'stare', 'wish', 'blot', 'chat', 'decoy'];
 // 每種特質的專屬技能
 // 能否連續使用，一律寫進說明。之後新增技能也由這裡補上；cool 是用過之後第幾回合才能再用，自己寫好限制的技能不用補
 export const LIMIT = k => (k.sure || k.cool ? '' : k.base ? '每回合都可以用。' : '用過之後，要隔一回合才能再用。');
