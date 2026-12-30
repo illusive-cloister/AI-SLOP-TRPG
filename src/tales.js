@@ -60,6 +60,8 @@ export const temptId = y => 't:' + y;
 const hide = (o, k, value) => Object.defineProperty(o, k, { value, enumerable: false });
 for (const [y, { t }] of Object.entries(REASONS)) { if (t.edit) hide(EDITS, temptId(y), t.edit); if (t.way) hide(WAYS, temptId(y), [t.way]); }
 export const HAS_O = ['seek', 'want']; // 這兩種原因可以填「要找誰」或「要找甚麼東西」
+// 由哪一種原因的結局得來
+export const keepGroup = id => (REASONS[id.replace(/\d+$/, '')] || { n: '其他' }).n;
 export const KEEPS = Object.entries(REASONS).flatMap(([y, r]) => r.end.o.map((o, i) => ({ id: y + i, n: o.k, d: o.d, how: `走進去的原因是「${r.n}」的角色，走完第五稿${i < 2 ? '' : i < 4 ? '，而且做到了答應自己的一件事，' : '，看一路上怎樣選，'}便有機會得到。` })));
 // 重要的人或東西。who 人（或動物）、thing 東西、any 未說明類別的舊角色；a 開場、b 誘惑、c 抉擇之後。只給本人看
 const DEAR = {

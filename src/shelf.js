@@ -70,8 +70,5 @@ export function bookTree(m, c, x) {
   const extra = id => (id === 'h2' ? chips('sk', STARTERS.filter(k => goodSk(c, k)).map(k => [k, SKILLS[k].n]), UI.pickSk) + (goodSk(c, q.sk) ? `<p class="sm dim">${SKILLS[q.sk].d}</p>` : '') : '');
   return `<section class="shelf"><p class="sm">${UI.bookX}</p>${leftLine(left, next ? UI.next.replace('{數}', next - n) : UI.bookFull)}${going(x)}${treeView(CHAR_TREE, on, left, c.id, x, extra)}</section>`;
 }
-// 樹有自己的一頁。收藏和行記只放入口：長了多少節，有沒有還未用的
-export function treeDoor(m, c) {
-  if (c && c.cast) return ''; const on = c ? onBook(m, c.id) : onShelf(m), all = nodesIn(c ? CHAR_TREE : SHELF).length, dot = c ? bookDot(m, c) : shelfDot(m), left = c ? bookLeft(m, c.id) : shelfLeft(m);
-  return `<button class="tdoor" data-a="${c ? 'tree' : 'shelf'}"><b>${c ? UI.tree : UI.shelf}</b><span class="pc">${on.length}/${all} 節</span><small class="${dot ? 'red' : 'dim'}">${left > 0 ? UI.left.replace('{數}', left) : dot ? '還有一個選擇未作' : c ? UI.bookX : UI.shelfX}</small></button>`;
-}
+// 分頁上的數目：長了多少節，有沒有還未用的
+export const treeTag = (m, c) => { const on = c ? onBook(m, c.id) : onShelf(m); return `${on.length}/${nodesIn(c ? CHAR_TREE : SHELF).length}${(c ? bookDot(m, c) : shelfDot(m)) ? '<b class="mk" role="img" aria-label="還有未用的節"></b>' : ''}`; };

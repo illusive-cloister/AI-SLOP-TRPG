@@ -75,10 +75,11 @@ export function offers(s, p, have = []) {
 /* ---------- 行囊 ---------- */
 // 每局只帶一件：帶回來的裝備、紀念品，或者下面的常備。one：加在全隊身上，同一種只算一份。效果在 engine.js 的 useKits
 const weapons = m => (m.items || []).filter(id => has(EQUIP, id) && EQUIP[id].k === 'hand' && !EQUIP[id].own);
+// hid：暫時收起，日後由成長樹解鎖，屆時另佔一格。解鎖資料照舊保留；帶着它們走到一半的冒險不受影響
 export const KITS = {
-  empty: { n: '空的行囊', d: '沒有任何幫助。這一局的行記多寫一篇。', how: '一開始便有。', x: '甚麼也沒有帶，所以甚麼都裝得下。', open: () => true },
-  ink: { n: '一瓶餘墨', d: '全隊開始時多 4 滴墨，夠多改兩次字。', how: '玩過一局，輸贏都可以。', x: '瓶口有一圈乾了的墨，要用點力才扭得開。', one: true, open: m => m.runs > 0 },
-  word: { n: '挑好的字', d: '出發時的兩個字，其中一個由你自己選。', how: '改過六個不同的事件。', x: '它在紙包裡睡得很安穩，知道自己會被用上。', one: true, open: m => Object.keys(m.edits || {}).length >= 6, of: () => WORDS, name: w => `「${w}」` }
+  empty: { n: '甚麼也不帶', d: '沒有任何幫助。這一局的行記多寫一篇。', how: '一開始便有。', x: '甚麼也沒有帶，所以甚麼都裝得下。', open: () => true },
+  ink: { n: '一瓶餘墨', d: '全隊開始時多 4 滴墨，夠多改兩次字。', how: '玩過一局，輸贏都可以。', x: '瓶口有一圈乾了的墨，要用點力才扭得開。', one: true, hid: 1, open: m => m.runs > 0 },
+  word: { n: '挑好的字', d: '出發時的兩個字，其中一個由你自己選。', how: '改過六個不同的事件。', x: '它在紙包裡睡得很安穩，知道自己會被用上。', one: true, hid: 1, open: m => Object.keys(m.edits || {}).length >= 6, of: () => WORDS, name: w => `「${w}」` }
 };
 // 紀念品：每一件都有一點用處。shard 開局有一塊碎片、self 和 hp 第一次跌到一半時恢復、word 自己選一個字。solo、multi：只可在那一種冒險帶
 const KEEP = new Map([...KEEPS.map(k => [k.id, { ...k, kind: /[13]$/.test(k.id) ? 'hp' : 'self' }]), ...ERRAND_KEEPS.map(k => [k.id, { ...k, kind: 'shard', to: (Object.entries(ERRANDS).find(([e]) => k.id.startsWith(errandId(e)) && /^([0-9]|own)$/.test(k.id.slice(errandId(e).length))) || [])[1]?.to }]), ...MT_KEEPS.map(k => [k.id, { ...k, kind: 'word', multi: 1 }]), ['p:end', { id: 'p:end', n: P.DUEL.end.k, d: P.DUEL.end.d, kind: 'word', solo: 1 }], [REP_KEEP, { id: REP_KEEP, n: P.REPORT.k, d: P.REPORT.d, kind: 'word', solo: 1 }]]);
@@ -94,6 +95,8 @@ export function fitKit(q) {
   if (q.k === 'keep') { const k = keepOf(q.v); return k ? { k: 'keep', v: q.v, ...(k.kind === 'word' ? { w: WORDS.includes(q.w) ? q.w : WORDS[0] } : {}) } : null; }
   if (!has(KITS, q.k)) return null; return q.k === 'word' ? (WORDS.includes(q.v) ? { k: q.k, v: q.v } : null) : { k: q.k };
 }
+// 帶進新房間的：收起了的一律當作甚麼也不帶
+export const roomKit = q => { const k = fitKit(q); return k && (KITS[k.k] || {}).hid ? { k: 'empty' } : k; };
 // 以前的行囊：碎片和門外的小東西改為相配的紀念品，慣用的武器改為挑一件帶回來
 function newKit(q, keeps) {
   const own = f => keeps.find(id => { const k = keepOf(id); return k && f(k); }); if (q.k === 'home') { const v = own(k => k.kind === 'self' || k.kind === 'hp'); return v ? { ...q, k: 'keep', v } : q; }
@@ -179,7 +182,7 @@ export function drop(m, id) { m.books = { ...m.books }; delete m.books[id]; m.to
 // 帶得了嗎：裝備要在手上，紀念品要得到過，而且這一種冒險可以帶。solo 省略時不分單人多人
 export function kitOk(m, q, solo) {
   if (!q) return false; if (q.k === 'back') return !!q.v && (m.back || {}).v === q.v; if (q.k === 'keep') return (m.keeps || []).includes(q.v) && (solo === undefined ? !!keepOf(q.v) : keepOk(q.v, solo));
-  const K = KITS[q.k]; return !!K && K.open(m);
+  const K = KITS[q.k]; return !!K && !K.hid && K.open(m);
 }
 // 出發前的選擇。沒有選過的，預設帶最新的經歷和空的行囊
 export function packOf(m, id, solo) {

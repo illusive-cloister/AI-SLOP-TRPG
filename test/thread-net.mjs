@@ -21,6 +21,6 @@ await P[1].goto('about:blank'); await until(s => s.players[1].away, '離線'); a
 for (const p of P) await p.locator('.stage [data-a=vote]').first().click(); s = await until(s => s.phase === 'result', '結果'); await P[1].locator('.note:has-text("紀念品")').waitFor(); await P[0].waitForTimeout(500); await P[1].screenshot({ path: '/tmp/t-end-m.png', fullPage: true }); await P[0].screenshot({ path: '/tmp/t-end.png', fullPage: true });
 const ms = await Promise.all(P.map(mine)); ok('兩個人的收藏都記下進度和紀念品', ms.every((m, i) => m.mt.r === 1 && m.mt.s === s.players[i].mt.s && m.mt.s > 255 && m.keeps.includes(ROOM)));
 // 只有一人在場時完成的事，不算給離線的人
-await P[1].goto(URL); await P[1].click('[data-a=book]'); await P[1].click('[data-a=tab][data-v=notes]'); ok('收藏列出讀過的單據', await P[1].getByText(M.SHEETS[0].slice(0, 12)).count() === 1 && !await P[1].getByText(M.AFTER[0].slice(0, 12)).count()); await P[1].screenshot({ path: '/tmp/t-book.png', fullPage: true });
-await P[1].click('[data-a=tab][data-v=keeps]'); ok('收藏列出紀念品', await P[1].getByText(M.ROOM.k).count() === 1);
+await P[1].goto(URL); await P[1].click('[data-a=book]'); await P[1].click('[data-a=tab][data-v=pages]'); await P[1].locator('[data-a=sub][data-v=b]').click(); ok('收藏列出讀過的單據', await P[1].getByText(M.SHEETS[0].slice(0, 12)).count() === 1 && !await P[1].getByText(M.AFTER[0].slice(0, 12)).count()); await P[1].screenshot({ path: '/tmp/t-book.png', fullPage: true });
+await P[1].click('[data-a=tab][data-v=keeps]'); await P[1].locator('[data-a=sub][data-v=o]').click(); ok('收藏列出紀念品', await P[1].getByText(M.ROOM.k).count() === 1);
 ok('沒有頁面錯誤', !errs.length); if (errs.length) console.log(errs); await b.close(); srv.close();

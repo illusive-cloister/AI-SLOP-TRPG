@@ -12,7 +12,7 @@ for (const k in NODES) ok(['path', 'scene', 'done', 'leave'].every(g => NODES[k]
 
 /* ---- 出發 ---- */
 for (const n of [1, 2, 3, 4]) { const s = mk(n); ok(E.inkSum(s) === (n === 1 ? 5 : n * 2) && s.players.every(p => p.ai || E.inkOf(s, p) >= 2), `${n} 人出發：總數 ${E.inkSum(s)}，${s.players.filter(p => !p.ai).map(p => E.inkOf(s, p)).join('、')}`); ok(n === 1 ? s.blank === 1 && !s.purse : s.players.every(p => p.ai ? p.blank === undefined : p.blank === 1), `${n} 人：空白的字${n === 1 ? '一個' : '每人一個，內置角色沒有'}`); }
-{ const s = mk(2, 1, { kits: [{ k: 'ink' }] }); ok(P(s, 0).ink - P(s, 1).ink >= 3 && E.inkSum(s) === 4 + 4, '行囊的餘墨歸本人'); }
+{ const s = mk(2, 1, { kits: [{ k: 'ink' }] }); ok(P(s, 0).ink === P(s, 1).ink && E.inkSum(s) === 4 && s.players[0].kit.k === 'empty', '收起了的餘墨不會帶進新房間'); }
 
 /* ---- 送墨 ---- */
 let s = mk(3), t0; P(s, 0).ink = 10; t0 = E.inkSum(s); let n = D(s, 0, { type: 'give', to: 'p1', n: 4, key: 'a' }); ok(n && P(n, 0).ink === 6 && P(n, 1).ink === P(s, 1).ink + 4 && E.inkSum(n) === t0 && nt(n).includes('4'), '送墨：立即收到，總數不變');

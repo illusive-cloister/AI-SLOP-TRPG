@@ -31,7 +31,8 @@
 - `src/stories/`：新故事，一個檔案一個故事，包括事件、改字、專屬做法、碎片、託付和插圖。加故事時加一個檔案，再在 `index.js` 加一行，並把 `engine.js` 的 `VER` 加一。
 - `src/seep.js`：角色原本的世界在途中重提的句子，每種世界十句。
 - `src/shards.js`：碎片、跨頁和跨層任務的文字、標籤與圖示。新增一種碎片只需要改這個檔案：`MOTIFS` 加一項、最少兩個故事貼標籤、`BORROW` 和 `PASS` 各十句。新增故事時，`TAGS`、`TRACE`、`CARRY` 都要有。`node test/shards.mjs` 會檢查有沒有漏。
-- `src/slip.js`：旁白說錯了的文字。測試是 `node test/slip.mjs`。
+- `src/slip.js`：旁白開口一小幕的文字。測試是 `node test/slip.mjs`。
+- `src/practice.js`：新手教學的改字練習。測試是 `node test/v54.mjs`、`node test/v54-ui.mjs`；多人是 `node test/v54-net.mjs`（要模擬器）。
 - `test/coverage.mjs`：覆蓋檢查。列出每個可捏的選項有多少句文字、多少個事件用到、一局平均被提到幾次。**每次增加內容或可捏的選項都要跑一次**；新增角色欄位而沒有登記會報錯。未達標準便不通過，不可上線；標準寫在該檔的 `min` 和 `LOOK_MIN`，放寬要寫明原因。
 - `src/voices.js`：六種性格的預設台詞。改完文字執行 `node test/text.mjs`，檢查每組夠 10 句、沒有重複。
 - `src/engine.js`：規則。`reduce(狀態, 動作)`，沒有副作用，亂數種子在狀態裡。

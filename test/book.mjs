@@ -31,7 +31,7 @@ ok(`${N} 局全部玩得完：${full} 局有結局，${fell} 局倒下或無限�
 
 /* 行囊 */
 { const go = (kits, code = 'T') => room(kits.map((k, i) => char('k' + i, { uid: code === 'T' ? 'p' + i : 'me', ...carry(0, [], k) })), {}, code), plain = go([null]), pair = go([null, null]);
-  ok('餘墨多四滴，兩份只算一份', E.inkSum(go([{ k: 'ink' }])) === E.inkSum(plain) + 4 && E.inkSum(go([{ k: "ink" }, { k: "ink" }])) === E.inkSum(pair) + 4); let s = go([{ k: 'word', v: '光' }]); while (s.phase !== 'result' || s.node.type !== 'layer') s = J(E.reduce(s, s.phase === 'vote' ? { type: 'vote', id: 'p0', i: 0, now: 9 } : { type: 'ready', id: 'p0', now: 9 })); ok('出發時的兩個字，其中一個是自己選的', s.words.length === 2 && s.words.includes('光'));
+  ok('收起了的餘墨和挑好的字，進新房間時轉為不帶', E.inkSum(go([{ k: 'ink' }])) === E.inkSum(plain) && E.inkSum(go([{ k: 'ink' }, { k: 'ink' }])) === E.inkSum(pair) && go([{ k: 'word', v: '光' }]).players[0].kit.k === 'empty');
   ok('空的行囊多一篇', B.pagesOf({ layer: 3, grown: 3 }, { kit: { k: 'empty' } }) === 4 && B.pagesOf({ layer: 1 }, { kit: { k: 'empty' } }) === 0); }
 
 /* 存檔 */
@@ -47,7 +47,7 @@ ok('兩部裝置的篇章合在一起', B.pages(B.bookOf(u, 'a')) === 23 + 7 + 5
   const big = J(x); for (let i = 0; i < 12; i++) big.books['c' + i] = J(x.books.a); console.log('  十三本寫滿的行記共', JSON.stringify(big.books).length, '字元'); const z = S2.join(x, { ...J(x), gone: ['a'] }); ok('刪除角色後，行記不會回來', !z.books.a && !z.kit.a && !z.todo.some(t => t.c === 'a')); }
 { const x = J(base); x.oldTo = ''; const p1 = J(x), p2 = J(x); p1.books = {}; p2.books = {}; p1.old = p2.old = 20; B.giveOld(p1, 'a'); B.giveOld(p2, 'b'); const q = S2.join(p1, p2); ok('兩部裝置把舊篇數交給不同角色，只算一份', B.pages(B.bookOf(q, 'a')) + B.pages(B.bookOf(q, 'b')) === 20); }
 for (const t of [{ books: 5 }, { books: { a: null, b: { p: { x: 'a', __proto__: 3 }, x: { q: { k: 'w' } }, del: 7, ti: {} } } }, { todo: [null, { b: 1 }], kit: { a: 5 }, old: 'x', oldTo: 9 }]) { let y = null; try { y = (await load({ chars: CH, ...t })).meta; B.carryOf(y, 'a'); B.packOf(y, 'b'); } catch (e) { console.log(e); y = null; } ok('壞資料可以打開 ' + JSON.stringify(t).slice(0, 40), !!y && Array.isArray(y.todo)); }
-{ const x = (await load({ chars: CH, books: { a: { p: { old: 42, [B.runKey(1.7e12)]: 7 } } }, kit: { a: { k: 'ink' } } })).meta; ok('未解鎖的行囊不可以帶', B.packOf(x, 'a').k === 'empty'); x.runs = 1; ok('解鎖後可以帶', B.packOf(x, 'a').k === 'ink'); }
+{ const x = (await load({ chars: CH, books: { a: { p: { old: 42, [B.runKey(1.7e12)]: 7 } } }, kit: { a: { k: 'ink' } } })).meta; ok('未解鎖的行囊不可以帶', B.packOf(x, 'a').k === 'empty'); x.runs = 1; ok('收起了的，解鎖後也暫時不可以帶，存檔照舊保留', B.packOf(x, 'a').k === 'empty' && x.kit.a.k === 'ink'); }
 
 /* 斷線：每走完一稿便記下，結束時不在場也可以補寫 */
 { const cs = [0, 1, 2, 3].map(i => char('d' + i, { uid: 'p' + i })), D = []; for (const c of cs) { D.push((await load({ chars: [c], books: {} })).meta); }
