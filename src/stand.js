@@ -24,6 +24,12 @@ export async function pack(file) {
     return { c: col, m: m.toDataURL('image/jpeg', .8), top, solid: clear < (W * H - w * h) + w * h * .01 };
   } finally { URL.revokeObjectURL(u); }
 }
+// 整套左右反轉：角色面向右邊的立繪，反轉後便面向敵人。頭像的取景一併反轉
+export async function flip(set) {
+  const one = async (src, q) => { const i = await load(src), [c, x] = canvas(); x.translate(W, 0); x.scale(-1, 1); x.drawImage(i, 0, 0, W, H); let u; do { u = c.toDataURL('image/jpeg', q); q -= .06; } while (u.length > 90000 && q > .3); return u; }, pics = {};
+  for (const [k, p] of Object.entries(set.pics)) pics[k] = { ...p, c: await one(p.c, .92), m: await one(p.m, .92) };
+  const h = headOf(set); return { ...set, pics, hx: W - h.hx - h.hs };
+}
 // 狀態效果（九火繪製）：沒有放差分的狀態，在平常那張上面疊這兩張圖，只疊在人物有畫的地方。h 生命低（黑）、s 自我低（白）；兩樣都有時黑色在上
 const FX = typeof FX_FILES === 'undefined' ? {} : FX_FILES, fxBase = typeof document !== 'undefined' && document.currentScript && document.currentScript.src ? new URL('fx/', document.currentScript.src).href : 'fx/', fxs = {};
 const fxOf = k => fxs[k] || (fxs[k] = load(FX[k].startsWith('data:') ? FX[k] : fxBase + FX[k]).catch(() => { fxs[k] = null; return null; })); // 用到才下載；失敗便不加效果

@@ -1,6 +1,6 @@
 // 成就。新增一項只要在 FEATS 加一行：id 編號（日後不可改）、n 名稱、x 達成後的描寫、how 未達成時的提示、ok 用帳號資料判斷是否達成
 // solo：與單人故事有關，未達成時不顯示名稱和提示，多人房也不會提起。得到過的記在 meta.ft，不會因為其他資料改變而失去
-import { TALES, doneOf } from './annals.js';
+import { doneOf } from './annals.js';
 import { EQUIP, RELICS, NOTES } from './content.js';
 import { maxPlot } from './plot.js';
 import { KEEPS } from './tales.js';
@@ -15,8 +15,8 @@ export const FEATS = [
   { id: 'step', n: '頁角的鞋印', x: '第一頁的角落多了一個鞋印。量過了，是你的尺碼。', how: '走完一局，好壞都可以。', ok: m => m.runs >= 1 },
   { id: 'end', n: '有始有終', x: '最後一行寫好之後，你在句號上多按了一下，怕它走掉。', how: '寫下一個結局。', ok: m => m.wins >= 1 },
   { id: 'ends', n: '四個句號', x: '四個句號排在一起，看上去像有人還有話要說。', how: '寫下四種不同的結局。', ok: m => new Set(m.ends).size >= 4 },
-  { id: 'half', n: '半個書架', x: '書架有了一半重量，終於不再搖。', how: '走完六個不同的故事。', ok: m => doneOf(m.tl).length >= 6 },
-  { id: 'all', n: '書架滿了', x: '每一本都插了書籤。插到最後一本，書架輕輕嘆了一口氣。', how: '走完全部故事。', ok: m => doneOf(m.tl).length >= TALES.length },
+  { id: 'half', n: '書架不再搖', x: '六本書站在一起，重量剛好。你推了推書架，它推了推你。', how: '走完六個不同的故事。', ok: m => doneOf(m.tl).length >= 6 },
+  { id: 'all', n: '十二枚書籤', x: '十二枚書籤，長短不一，全部露出一截。風吹過來，像有人在點頭。', how: '走完十二個不同的故事。', ok: m => doneOf(m.tl).length >= 12 },
   { id: 'coda', n: '從此以後，又從此以後', x: '同一個故事，你聽過五種收場。說故事的人每次都很肯定。', how: '在同一個故事，看過五種結尾。', ok: m => Object.values(m.tl).some(t => t.e.length >= 5) },
   { id: 'edit', n: '墨未乾', x: '你換了一個字。沒有人發現，只有那個字自己有點緊張。', how: '改動故事裡的一個詞。', ok: m => words(m) >= 1 || Object.keys(m.edits).length >= 1 },
   { id: 'edits', n: '滿手是墨', x: '洗了三次手，水仍然是黑的。你開始覺得這樣也不錯。', how: '留下十五處不同的改寫。', ok: m => words(m) >= 15 },
@@ -37,7 +37,7 @@ export const FEATS = [
   { id: 'crew', n: '一行好幾個人', x: '書頁上有好幾種腳印，深淺不一，方向倒是一樣。', how: '和其他玩家走完一局。', ok: m => m.fl.includes('crew') || fitMt(m.mt).s > 0 },
   { id: 's1', solo: 1, n: '約好的第一件事', x: '一件說好了的小事，你真的做了。有人把這件事記在心裡，沒有說出來。', did: '在單人冒險，做完一件約好的事。', ok: m => plot(m).c >= 1 },
   { id: 's2', solo: 1, n: '翻過那一頁', x: '那一頁比別的都重。你翻過去之後，回頭看了很久。', did: '在單人冒險，做完約好的事，再走到最後一頁。', ok: m => plot(m).d >= 1 },
-  { id: 's3', solo: 1, n: '全部讀完', x: '最後一張紙放回原位。你坐了一會，才想起要站起來。', did: '讀完單人冒險的全部連續故事。', ok: m => plot(m).rp >= 1 }
+  { id: 's3', solo: 1, n: '放回原位', x: '你把那一疊紙對齊，放回原位。手離開之後，又伸回去，按了一按。', did: '讀完單人冒險現有的連續故事。', ok: m => plot(m).rp >= 1 }
 ];
 export const fitFt = x => { const o = {}; if (x && typeof x === 'object' && !Array.isArray(x)) for (const [k, t] of Object.entries(x).slice(0, 300)) if (/^[a-z0-9]{1,12}$/.test(k) && Number.isFinite(t) && t > 0) o[k] = t; return o; }; // 不認識的（較新版本得到的）照樣保留
 export const joinFt = (a, b) => { const o = fitFt(b); for (const [k, t] of Object.entries(fitFt(a))) o[k] = o[k] ? Math.min(o[k], t) : t; return o; };

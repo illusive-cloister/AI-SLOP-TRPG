@@ -1,7 +1,7 @@
 // 行記、行囊、舊頁和帶東西回來的畫面。只回傳文字，不改資料。x 是 main.js 交來的工具：esc、av
 import * as B from './book.js';
 import { STORIES, EQUIP, SLOTS } from './content.js';
-import { UI, GEAR } from './growth.js';
+import { UI, GEAR, BLANK_DIARY } from './growth.js';
 import { MOTIFS } from './shards.js';
 import { icon as art } from './icons.js';
 import { WORDS } from './words.js';
@@ -18,7 +18,7 @@ export function writeBox(m, k, x) {
 }
 export function wroteBox(m, k, id, x) {
   const b = B.bookOf(m, id), r = b.x[k], got = b.p[k]; if (!got) return ''; const all = B.pages(b), up = levelUp(all - got, all);
-  return `<div class="write"><h3>${x.esc(nameIn(m, id, x.cast))}的行記</h3>${r ? `<p>${x.esc(B.recText(r, nameIn(m, id, x.cast)))}</p>` : b.del.includes(k) ? '' : `<p>${UI.pickNone}</p>`}<p>這一局多了 ${got} 篇，現在一共 ${all} 篇。${up.length ? `<b>新得到的：</b>${up.join('；')}。` : ''}</p><button class="q" data-a="diary" data-v="${x.esc(id)}">翻開行記</button></div>`;
+  return `<div class="write"><h3>${x.esc(nameIn(m, id, x.cast))}的行記</h3>${r ? `<p>${x.esc(B.recText(r, nameIn(m, id, x.cast)))}</p>` : b.del.includes(k) ? '' : `<p>${BLANK_DIARY[(parseInt(k, 36) || 0) % BLANK_DIARY.length].replaceAll('{名字}', () => x.esc(nameIn(m, id, x.cast)))}</p>`}<p>這一局多了 ${got} 篇，現在一共 ${all} 篇。${up.length ? `<b>新得到的：</b>${up.join('；')}。` : ''}</p><button class="q" data-a="diary" data-v="${x.esc(id)}">翻開行記</button></div>`;
 }
 export function swapBox(m, v, x) {
   const [k] = v.split(':'), t = m.todo.find(t => t.b === k); if (!t) return ''; const b = B.bookOf(m, t.c);

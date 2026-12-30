@@ -26,7 +26,7 @@ import * as sirensMore from './more/sirens.js';
 import * as raksha5 from './more/raksha5.js';
 import * as trio from './more/trio.js';
 import { EDITS2, MARKS, SOFTEN } from '../edits2.js';
-import { GOOD_NEW } from '../more.js';
+import { GOOD_NEW } from '../more.js'; import { PLAIN_NEW } from '../plain-new.js';
 // 三幕的原樣，只供更新前已走到一半的冒險使用
 export const THREE = { hood, candy, mermaid, snow, maze, skin, bird, raksha, perseus, rapunzel, seven, sirens };
 // v0.42 至 v0.50 加長過的三個故事
@@ -50,3 +50,5 @@ for (const [id, t, k, fx] of SOFTEN) ALL_ACTS.find(a => a.id === id).o.find(o =>
 for (const g of GOOD_NEW) {
   EDITS2[g.act].good[g.w] = { x: g.x, t: g.t }; for (const D of [DATA, MID, THREE]) for (const m of Object.values(D)) { const a = m.ACTS.find(a => a.id === g.act), last = m.ACTS[m.ACTS.length - 1]; if (!a) continue; a.edit.to[g.w] = { a: g.a, ok: g.ok, fx: g.fx }; if (g.mark) a.editMark = { ...a.editMark, [g.w]: g.mark }; if (g.since) last.since = { ...last.since, [g.mark]: g.since }; }
 }
+// 新字逐幕的寫法
+for (const [id, a] of Object.entries(PLAIN_NEW)) Object.assign(EDITS2[id].plain, a);

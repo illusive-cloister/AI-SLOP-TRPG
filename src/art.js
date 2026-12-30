@@ -1,5 +1,5 @@
 // 插圖：只用三角形和方形砌成。異變會真的改動畫面，侵蝕愈重，畫面碎得愈厲害。
-import { SCENES as S } from './scenes.js';
+import { SCENES as S, BOOK } from './scenes.js';
 export { foe } from './foes.js';
 const Y = '#ffd34d', R = '#ff5148', K = '#15171c', W = '#ffffff';
 const g = (pts, f) => `<path d="M${pts}z" fill="${f}"/>`;
@@ -16,11 +16,12 @@ function slice(x, n, off, id) {
   const h = 460 / n;
   return `<defs>${Array.from({ length: n }, (_, i) => `<clipPath id="k-${id}-${i}"><path d="M-200 ${i * h - 70}L1000 ${i * h - 10}v${h + .6}L-200 ${i * h - 70 + h + .6}z"/></clipPath>`).join('')}</defs>` + Array.from({ length: n }, (_, i) => `<g transform="translate(${(i % 2 ? 1 : -1) * off * (.6 + (i * 37 % 5) / 6)} 0)"><g clip-path="url(#k-${id}-${i})">${x}</g></g>`).join('');
 }
-export function art(id, mut, cors) {
+export const homeArt = id => art(id, null, null, BOOK());
+export function art(id, mut, cors, over = '') {
   // 未有立繪的場面只放一張灰色圖片，不受異變影響
   if (!S[id]) return '<svg class="art" viewBox="0 0 800 360" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="800" height="360" fill="#b8b8b8"/></svg>';
   const [bg, f] = S[id], c = (cors || []).length;
-  let body = wrap(`<rect x="-200" width="1200" height="380" fill="${bg}"/>${f()}`, mut);
+  let body = wrap(`<rect x="-200" width="1200" height="380" fill="${bg}"/>${f()}${over}`, mut);
   if (mut === 'lie') body = slice(body, 6 + c * 2, 46 + c * 10, id); else if (c) body = slice(body, 4 + c * 2, 14 + c * 12, id);
   return `<svg class="art" viewBox="0 0 800 360" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${body}</svg>`;
 }
