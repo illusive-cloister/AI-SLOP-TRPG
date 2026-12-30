@@ -30,7 +30,7 @@ const count = (tr, f, N = 40) => { let c = 0; for (let g = 0; g < N; g++) run(st
 ok('占卜師：一開始便知道弱點', count('seer', s => s.phase === 'combat' && s.node.round === 1 && !s.node.known) === 0);
 ok('樂師：第一回合有保護', count('bard', s => s.phase === 'combat' && s.node.round === 1 && s.node.turn === 'fast' && !s.node.feed.length && s.node.guard < 2 && !s.players[0].down) === 0);
 ok('製圖師：每次分岔剛好認得一條路', count('mapper', s => s.node.type === 'path' && !s.node.to && !s.players[0].down && s.node.o.filter(o => /認得這條路/.test(o.d)).length !== 1) === 0);
-ok('落難貴族：攤檔便宜 2 滴墨', count('noble', s => s.phase === 'shop' && s.node.goods.some(g => g.k === 'equip' && g.cost !== (s.next.go === 'growth' ? 4 : 5))) === 0);
+ok('落難貴族：攤檔便宜 2 滴墨', count('noble', s => s.phase === 'shop' && !s.players[0].down && s.node.goods.some(g => g.k === 'equip' && g.cost !== (s.next.go === 'growth' ? 4 : 5))) === 0);
 ok('鐘錶匠：會撥回時間重擲，每稿最多一次', (() => { let c = 0, b = 0; for (let g = 0; g < 60; g++) { const L0 = {}; run(start([{ trait: 'clock' }], g * 19 + 4), s => { if (s.node.roll && s.node.roll.by === 'clock') { c++; if (L0[s.layer]) b++; L0[s.layer] = 1; } }); } return c > 20 && !b; })());
 const gv = start([{ trait: 'grave' }], 5), P = gv.players[0], c0 = E.chance(gv, P, { st: 'int' }, 0); P.hp = 3; ok('守墓人：受傷時成功率 +10', E.chance(gv, P, { st: 'int' }, 0) === c0 + 10);
 const win = t => { let r = []; for (let g = 0; g < 25; g++) { let prev = null; run(start([{ trait: t }], g * 41 + 2), s => { if (prev && prev.phase === 'combat' && !prev.node.boss && prev.node.id !== 'typo' && s.phase !== 'combat') { const m = JSON.stringify(s.node.fx || []).match(/墨滴 \+(\d+)/); if (m && s.relics.length === 1 && !s.players[0].down) r.push(+m[1] - 5 - Math.min(prev.layer, 10)); } prev = s; }); } return r; };

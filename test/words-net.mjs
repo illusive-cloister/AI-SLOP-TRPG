@@ -15,7 +15,7 @@ for (const k of ['tutorial', 'intro']) { const e = P[0].locator(`[data-set=${k}]
 const until = async f => { for (let i = 0; i < 150; i++) { const s = await db(); if (f(s)) return s; await new Promise(r => setTimeout(r, 200)); } throw Error('等不到'); };
 await until(s => !s.settings.tutorial && !s.settings.intro); await P[0].click('[data-a=start]');
 for (const p of P) await p.click('.stage [data-a=vote][data-v="0"]'); for (const p of P) await twice(p.locator('.stage [data-a=own]').first()); for (const p of P) await p.click('.stage [data-a=ready]');
-let s = await until(s => s.node.edit); for (const p of P) await p.locator('.wet').waitFor();
+{ const q = await until(s => s.node.edit || s.node.type === 'song'); if (q.node.type === 'song') { for (const p of P) await p.click('.stage [data-a=vote][data-v="0"]'); await until(s => s.phase === 'result'); for (const p of P) await p.click('.stage [data-a=ready]'); } } let s = await until(s => s.node.edit); for (const p of P) await p.locator('.wet').waitFor();
 await P[1].click('.wet'); await P[1].locator('.edit button.tile:not(:disabled)').first().click(); const pre = await P[1].locator('.wet').innerText();
 await P[1].screenshot({ path: '/tmp/w-net-preview.png' }); await new Promise(r => setTimeout(r, 300));
 ok('預覽只改自己的畫面', pre !== s.node.edit && await P[2].locator('.wet').innerText() === s.node.edit && (await db()).node.o.length === s.node.o.length);

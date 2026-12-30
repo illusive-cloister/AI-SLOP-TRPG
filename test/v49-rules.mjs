@@ -19,7 +19,7 @@ for (let g = 0; g < 320; g++) {
   const n = 1 + g % 4; let s = room(n, g), now = 9, last = null; for (let k = 0; k < 5000 && s.phase !== 'end' && s.node.type !== 'boss'; k++) { last = s; s = step(s, ++now, c); most = Math.max(most, (s.led || []).length); size = Math.max(size, JSON.stringify(s.led || []).length); }
   if (s.node.type !== 'boss') continue; met++; bosses[s.boss] = (bosses[s.boss] || 0) + 1; const en = s.node.en, t = en.join('\n'), names = s.players.filter(p => !p.ai).map(p => p.name);
   for (const r of last.led) kinds[r.k] = (kinds[r.k] || 0) + 1; long = Math.max(long, [...t].length);
-  if (/undefined|[{}]|null/.test(t)) errs.push('空位 ' + t); if (n === 1 && /你們/.test(t)) errs.push('單人 ' + t); if (s.led.length) errs.push('沒有由頭記起'); if (s.node.seep || s.node.say) errs.push('夾雜其他句子');
+  if (/undefined|[{}]|null/.test(t)) errs.push('空位 ' + t); if (n === 1 && /你們/.test(t.replace(/「[^」]*」/g, ''))) errs.push('單人 ' + t); if (s.led.length) errs.push('沒有由頭記起'); if (s.node.seep || s.node.say) errs.push('夾雜其他句子');
   const facts = en.length - 2; if (facts > 3) errs.push('太多'); const few = Object.values(TEXT).flatMap(b => b.few).some(x => t.includes(x.split('{')[0]) && x.split('{')[0].length > 5); if (facts === 3 && !few) full++;
   if (s.boss === 'proof') for (const l of en.slice(1, -1)) { const m = l.match(/^第(.)稿，〈(.+?)〉。/); if (m && !last.led.concat([]).some(r => E.draftName(r.L) === `第${m[1]}稿` && STORIES[r.s].n === m[2]) && !/倒|脫頁|撕|釘|缺/.test(l)) errs.push('找不到出處 ' + l); }
 }

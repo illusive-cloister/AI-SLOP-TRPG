@@ -12,7 +12,7 @@ const SAID = [
   ['看看各人從哪裡來，為甚麼走進去。', '看看你從哪裡來，為甚麼走進去。'], ['，異變和支持者加起來', '和異變加起來'], ['、異變和支持者加起來', '和異變加起來'],
   ['你們選了：', '你選了：'], ['隊友', '同伴']
 ];
-export const MULTI_ONLY = /投票|過半數|人同意|同意這樣|提議這樣|等待(：|其他|房主)|隊友|全隊|隊員|房主|匿名|票數|得票|共用(?!一隻)|其他玩家|(?<![很許])多人|湊墨|各人用自己的墨|平均分給/;
+export const MULTI_ONLY = /投票|過半數|人同意|同意這樣|提議這樣|等待(：|其他|房主)|隊友|全隊|隊員|房主|匿名|票數|得票|共用(?!一隻|一張)|其他玩家|(?<![很許])多人|湊墨|各人用自己的墨|平均分給/;
 // own：玩家自己寫的字，原樣保留。lone：沒有同伴
 export function soloText(t, own = [], lone = false) {
   const keep = own.filter(x => typeof x === 'string' && x && [...SAID.map(x => x[0]), '全隊'].some(w => x.includes(w))).sort((a, b) => b.length - a.length); keep.forEach((x, i) => { t = t.replaceAll(x, `\u0001${i}\u0002`); });

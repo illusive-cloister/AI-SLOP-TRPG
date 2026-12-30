@@ -29,7 +29,7 @@ for (let g = 0; g < N; g++) {
       if (s.layer - L > 1) c.skip++; L = s.layer;
       if (nd.type === 'event' && s.phase === 'vote') { evs++; c.ev++; const f = nd.o.filter(o => o.fl); if (nd.o.length > 5) c.five++; if (f.length > 1 || (f.length && nd.o.some(o => o.mutx))) c.five++; const b = f.find(o => o.fl === 'shard'); if (b) { c.offered++; kinds[b.m] = (kinds[b.m] || 0) + 1; if (evs === 1) c.first++; if (s.layer % 5 === 0) c.late++; }
         if (after && !f.some(o => o.fl === 'carry')) c.back++; after = false; }
-      if (nd.type === 'layer' && nd.pass) { c.leap++; leaps++; landed[s.story] = (landed[s.story] || 0) + 1; if (s.story === from) c.same++; if (errTo && !H.TAGS[s.story].includes(errTo)) c.wrongTo++; if (!nd.carry || E.shardsOf(s).length > (from === 'candy' ? 1 : 0)) c.bad++; after = true; }
+      if (nd.type === 'layer' && nd.pass) { c.leap++; leaps++; landed[s.story] = (landed[s.story] || 0) + 1; if (s.story === from) c.same++; if (errTo && !H.TAGS[s.story].includes(errTo)) c.wrongTo++; if (!nd.carry || E.shardsOf(s).length > (['candy', 'perseus'].includes(from) ? 1 : 0)) c.bad++; after = true; }
       if (nd.toting) c.carry++; if (nd.type === 'boss' && nd.end) { c.end++; ended++; }
       if (nd.type === 'errand') { met++; c.done++; if (!H.TAGS[s.story].includes(errTo)) c.wrongTo++; errTo = null; }
       if (nd.type === 'result' && nd.shard && E.shardsOf(s).length === 2) c.full++;

@@ -2,7 +2,7 @@
 // meta.grow = { s: { n: [節], t }, c: { 角色: { n: [節], sk 技能, t } }, fall 單人初讀連續輸了幾次, fr 最後計算的一局, ft 時間, w、got、ev 預留，原樣保存 }
 import { SHELF, CHAR_TREE, PAGES, AID, UI, POINTS, nodesIn, fitGw, sumPt, trimPts, convertPts } from './tree.js';
 import { STARTERS, SKILLS, TRAIT_SKILL } from './content.js';
-import { doneOf } from './annals.js';
+import { doneOf, worth } from './annals.js';
 import { bookOf, pages, runKey } from './book.js';
 const obj = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}), num = x => (Number.isFinite(x) ? x : 0);
 // 不認識的節原樣保留：可能由較新的版本存下
@@ -22,7 +22,7 @@ export function joinGrow(a, b, gone = []) {
 const cast = id => /^cast-/.test(id || ''), growOf = m => fitGrow(m.grow), mine = (m, id) => growOf(m).c[id] || fitOne();
 // 真正生效的節：下面的一節先要長了，數目不超過現有的點數；超出的由後面起略過，但不會從存檔刪去
 export function live(tree, n, pts) { const all = Object.values(tree).map(b => b.o.map(o => o.id)), out = []; for (const id of n) { const b = all.find(a => a.includes(id)); if (out.length < pts && b && b.slice(0, b.indexOf(id)).every(x => out.includes(x))) out.push(id); } return out; }
-export const shelfPts = m => doneOf(m.tl || {}).length, bookPts = (m, id) => (cast(id) ? 0 : PAGES.filter(n => pages(bookOf(m, id)) >= n).length);
+export const halves = m => doneOf(m.tl || {}).filter(k => worth(m.tl[k]) === 0.5).length, shelfPts = m => Math.floor(doneOf(m.tl || {}).reduce((n, k) => n + worth(m.tl[k]), 0) + 1e-9), bookPts = (m, id) => (cast(id) ? 0 : PAGES.filter(n => pages(bookOf(m, id)) >= n).length);
 const onShelf = m => live(SHELF, growOf(m).s.n, shelfPts(m)), onBook = (m, id) => live(CHAR_TREE, mine(m, id).n, bookPts(m, id));
 const sum = (tree, on, k) => nodesIn(tree).filter(o => on.includes(o.id)).reduce((n, o) => n + (o[k] || 0), 0);
 export const shelfLeft = m => Math.min(shelfPts(m), nodesIn(SHELF).length) - onShelf(m).length, bookLeft = (m, id) => bookPts(m, id) - onBook(m, id).length;
@@ -54,19 +54,24 @@ export function gwFor(m, c, solo) {
 export function fallen(m, s) { const g = growOf(m), k = runKey(s.born); if (s.purse || s.phase !== 'end' || g.fr === k) return false; const n = s.ending ? 0 : s.settings.diff === AID.diff ? Math.min(AID.max, g.fall + 1) : g.fall; m.grow = { ...g, fall: n, fr: k, ft: Math.max(Date.now(), g.ft + 1) }; return true; }
 
 /* ---------- 畫面 ---------- */
-// 一枝由下至上長。未長的照樣寫明全部內容
+// 一枝由上至下長：第一節在最上，日後的新節接在下面。未長的照樣寫明全部內容
 const tick = '<svg class="nk" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 22 12 12 22 2 12z"/></svg>';
 function treeView(tree, on, left, who, x, extra) {
-  return `<div class="tree">${Object.values(tree).map(b => `<section><h4>${b.n}</h4><ol reversed>${b.o.map((o, i) => { const got = on.includes(o.id), can = !got && (!i || on.includes(b.o[i - 1].id)); return `<li class="${got ? 'on' : can ? 'can' : ''}${o.big ? ' big' : ''}">${tick}<div><b>${o.n}</b>${got ? '<small class="red">已經長好</small>' : ''}<p class="sm">${o.d}</p><p class="sm dim">${o.x}</p>${got ? extra(o.id) : can ? (left > 0 ? `<button data-a="grow" data-v="${x.esc(who)}:${o.id}" aria-label="${UI.grow}：${o.n}">${UI.grow}</button>` : '') : `<small class="dim">${UI.lock}</small>`}</div></li>`; }).reverse().join('')}</ol></section>`).join('')}</div>${on.length ? `<div class="row"><button data-a="regrow" data-v="${x.esc(who)}">${UI.undo}</button><small class="dim">${UI.undoX}</small></div>` : ''}`;
+  return `<div class="tree">${Object.values(tree).map(b => `<section><h4>${b.n}</h4><ol>${b.o.map((o, i) => { const got = on.includes(o.id), can = !got && (!i || on.includes(b.o[i - 1].id)); return `<li class="${got ? 'on' : can ? 'can' : ''}${o.big ? ' big' : ''}">${tick}<div><b>${o.n}</b>${got ? '<small class="red">已經長好</small>' : ''}<p class="sm">${o.d}</p><p class="sm dim">${o.x}</p>${got ? extra(o.id) : can ? (left > 0 ? `<button data-a="grow" data-v="${x.esc(who)}:${o.id}" aria-label="${UI.grow}：${o.n}">${UI.grow}</button>` : '') : `<small class="dim">${UI.lock}</small>`}</div></li>`; }).join('')}</ol></section>`).join('')}</div>${on.length ? `<div class="row"><button data-a="regrow" data-v="${x.esc(who)}">${UI.undo}</button><small class="dim">${UI.undoX}</small></div>` : ''}`;
 }
 const going = x => (x.going ? `<p class="sm red">${UI.going}</p>` : ''), leftLine = (n, more) => `<p>${n > 0 ? `<b class="red">${UI.left.replace('{數}', n)}</b>` : more}</p>`;
 export function shelfView(m, x) {
   const on = onShelf(m), left = shelfLeft(m), pts = shelfPts(m);
-  return `<section class="shelf"><h3>${UI.shelf}</h3><p class="sm">${UI.shelfX}</p>${!on.length && pts ? `<p class="note">${UI.first}</p>` : ''}${leftLine(left, pts >= nodesIn(SHELF).length ? UI.full : UI.none)}${sum(SHELF, on, 'pt') ? '<p class="sm dim">多出來的配點，在捏角色的「能力」一頁分配。</p>' : ''}${going(x)}${treeView(SHELF, on, left, '', x, () => '')}</section>`;
+  return `<section class="shelf"><p class="sm">${UI.shelfX}</p>${halves(m) ? `<p class="sm">${UI.half.replace('{數}', halves(m))}</p>` : ''}${!on.length && pts ? `<p class="note">${UI.first}</p>` : ''}${leftLine(left, pts >= nodesIn(SHELF).length ? UI.full : UI.none)}${sum(SHELF, on, 'pt') ? '<p class="sm dim">多出來的配點，在捏角色的「能力」一頁分配。</p>' : ''}${going(x)}${treeView(SHELF, on, left, '', x, () => '')}</section>`;
 }
 export function bookTree(m, c, x) {
   if (c.cast) return ''; const on = onBook(m, c.id), left = bookLeft(m, c.id), n = pages(bookOf(m, c.id)), next = PAGES.find(p => p > n), q = mine(m, c.id);
   const chips = (k, a, label) => `<p class="sm"><b>${label}</b></p><div class="chips" role="group" aria-label="${label}">${a.map(([v, t]) => `<button data-a="growpick" data-v="${x.esc(c.id)}:${k}:${v}" class="${q[k] === v ? 'on' : ''}" aria-pressed="${q[k] === v}">${t}</button>`).join('')}</div>`;
   const extra = id => (id === 'h2' ? chips('sk', STARTERS.filter(k => goodSk(c, k)).map(k => [k, SKILLS[k].n]), UI.pickSk) + (goodSk(c, q.sk) ? `<p class="sm dim">${SKILLS[q.sk].d}</p>` : '') : '');
-  return `<section class="shelf"><h3>記得的本領</h3><p class="sm">${UI.bookX}</p>${leftLine(left, next ? UI.next.replace('{數}', next - n) : UI.bookFull)}${going(x)}${treeView(CHAR_TREE, on, left, c.id, x, extra)}</section>`;
+  return `<section class="shelf"><p class="sm">${UI.bookX}</p>${leftLine(left, next ? UI.next.replace('{數}', next - n) : UI.bookFull)}${going(x)}${treeView(CHAR_TREE, on, left, c.id, x, extra)}</section>`;
+}
+// 樹有自己的一頁。收藏和行記只放入口：長了多少節，有沒有還未用的
+export function treeDoor(m, c) {
+  if (c && c.cast) return ''; const on = c ? onBook(m, c.id) : onShelf(m), all = nodesIn(c ? CHAR_TREE : SHELF).length, dot = c ? bookDot(m, c) : shelfDot(m), left = c ? bookLeft(m, c.id) : shelfLeft(m);
+  return `<button class="tdoor" data-a="${c ? 'tree' : 'shelf'}"><b>${c ? UI.tree : UI.shelf}</b><span class="pc">${on.length}/${all} 節</span><small class="${dot ? 'red' : 'dim'}">${left > 0 ? UI.left.replace('{數}', left) : dot ? '還有一個選擇未作' : c ? UI.bookX : UI.shelfX}</small></button>`;
 }

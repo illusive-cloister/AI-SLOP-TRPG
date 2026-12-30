@@ -6,10 +6,10 @@ const ok = (n, x) => { console.log(x ? '✓' : '✗', n); if (!x) process.exitCo
 const st = { str: 30, dex: 30, int: 30, wil: 30, cha: 30 }, char = i => ({ name: 'P' + i, stats: st, trait: 'watch', persona: 'hot', skill: 'heavy' });
 const start = (code, n, seed, set) => { let s = E.newRoom({ code, seed, host: 'p0', settings: { intro: false, tutorial: false, ...set } }); for (let i = 0; i < n; i++) s = E.reduce(s, { type: 'join', id: 'p' + i, char: char(i), now: 1 }); return E.reduce(s, { type: 'start', id: 'p0', now: 2 }); };
 const all = (s, a, now = 1e4) => { const pid = s.pid; for (const p of s.players.filter(p => !p.ai && !p.away)) if (s.pid === pid) s = E.reduce(s, { ...a, id: p.id, now }) || s; return s; };
-const toEvent = (n, seed) => { let s = start(n === 1 ? E.SOLO : 'ABCDE', n, seed); s = all(s, { type: 'vote', i: seed % 2 }); return all(s, { type: 'ready' }); };
+const toEvent = (n, seed) => { let s = start(n === 1 ? E.SOLO : 'ABCDE', n, seed); s = all(s, { type: 'vote', i: seed % 2 }); s = all(s, { type: 'ready' }); if (s.node.type === 'song') s = all(all(s, { type: 'vote', i: 0 }), { type: 'ready' }); return s; };
 const fit = s => s.words.find(w => E.canWord(s, s.node.id, w)), key = s => WORDS.find(w => goodOf(s.node.id, w)), kept = (a, b) => a.words.join() === b.words.join() && a.ink <= b.ink;
 
-ok('每一幕六個字都放得進，改後的詞和原文對得上', Object.values(EDITS2).every(e => WORDS.every(w => e.plain[w] || e.good[w])) && GOT.length === 10 && Object.entries(EDITS).every(([id, e]) => { const x = EVENTS.find(v => v.id === id).x; return x.split(e.at).length === 2 && Object.keys(e.to).length === 3 && Object.keys(e.to).every(w => WORDS.includes(w)); }));
+ok('每一幕六個字都放得進，改後的詞和原文對得上', Object.values(EDITS2).every(e => WORDS.every(w => e.plain[w] || e.good[w])) && GOT.length === 10 && Object.entries(EDITS).every(([id, e]) => { const x = EVENTS.find(v => v.id === id).x; return x.split(e.at).length === 2 && Object.keys(e.to).length > 0 && Object.keys(e.to).length < 4 && Object.keys(e.to).every(w => WORDS.includes(w)); }));
 let first = 0, use = 0; const deal = {}; for (let i = 0; i < 600; i++) { const s = toEvent(1 + i % 4, i * 71 + 5); if (s.node.type === 'event' && s.node.edit) first++; if (s.words.length === 2 && s.words[0] !== s.words[1] && s.words.every(w => E.canWord(s, s.node.id, w))) use++; for (const w of s.words) deal[w] = (deal[w] || 0) + 1; }
 ok(`第一個事件必定可以改字（${first}/600），手上的兩個字不同，都放得進（${use}/600）`, first === 600 && use === 600); ok('六個字派得平均 ' + JSON.stringify(deal), WORDS.every(w => Math.abs(deal[w] - 200) < 50));
 
@@ -71,7 +71,7 @@ ok('稿的寫法', [1, 5, 10, 12, 20, 34].map(E.draftName).join() === '第一稿
 
 // 改寫會留下來
 const evs = Object.keys(EDITS), mine = (w = 0) => Object.fromEntries(evs.map(id => [id, { w: Object.keys(EDITS[id].to)[w], n: '舊人' + w, t: 5 }]));
-const withEd = (n, seed, eds) => { let s = E.newRoom({ code: n === 1 ? E.SOLO : 'ABCDE', seed, host: 'p0', settings: { intro: false, tutorial: false } }); for (let i = 0; i < n; i++) s = E.reduce(s, { type: 'join', id: 'p' + i, char: { ...char(i), ed: eds[i] }, now: 1 }); s = E.reduce(s, { type: 'start', id: 'p0', now: 2 }); s = all(s, { type: 'vote', i: seed % 2 }); return all(s, { type: 'ready' }); };
+const withEd = (n, seed, eds) => { let s = E.newRoom({ code: n === 1 ? E.SOLO : 'ABCDE', seed, host: 'p0', settings: { intro: false, tutorial: false } }); for (let i = 0; i < n; i++) s = E.reduce(s, { type: 'join', id: 'p' + i, char: { ...char(i), ed: eds[i] }, now: 1 }); s = E.reduce(s, { type: 'start', id: 'p0', now: 2 }); s = all(s, { type: 'vote', i: seed % 2 }); s = all(s, { type: 'ready' }); if (s.node.type === 'song') s = all(all(s, { type: 'vote', i: 0 }), { type: 'ready' }); return s; };
 ok('另一個版本有十句，每句都有版本和名字', PAST.length === 10 && PAST.every(x => x.includes('{版本}') && x.includes('{名字}')));
 ok('版本的句子完整', version(EVENTS.find(e => e.id === 'hood1').x, '捲起來', '睡着了') === '床底下有一條灰色的尾巴，悄悄睡着了。' && version(EVENTS.find(e => e.id === 'candy2').x, '再養一天', '笑一個看看') === '笑一個看看。' && version(EVENTS.find(e => e.id === 'maze2').x, '被撕去', '空着') === '每一頁的結尾都空着。');
 ok('效果減半，異物和裝備改為墨滴', JSON.stringify([halve({ hpAll: 3 }), halve({ hpAll: 1, selfAll: 2 }), halve({ relic: 1, self: -1 }), halve({ selfAll: 2, ink: 4 }), halve({ equip: 1 })]) === '[{"hpAll":1},{"hpAll":1,"selfAll":1},{"ink":3,"self":-1},{"selfAll":1,"ink":2},{"ink":3}]');

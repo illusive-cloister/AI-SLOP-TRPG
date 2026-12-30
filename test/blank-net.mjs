@@ -12,10 +12,10 @@ const db = async () => unpack(await (await fetch(`http://127.0.0.1:9000/rooms/${
 for (const p of P.slice(1)) { await p.fill('#roomcode', code); await p.click('form[data-f=join] button'); await p.locator('.code').waitFor(); }
 await P[0].waitForFunction(() => document.body.textContent.includes('3/4'));
 for (const k of ['tutorial', 'intro']) { const e = P[0].locator(`[data-set=${k}]`); if (await e.count() && await e.isChecked()) await e.click(); }
-const until = async f => { for (let i = 0; i < 150; i++) { const s = await db(); if (f(s)) return s; await new Promise(r => setTimeout(r, 200)); } throw Error('等不到'); };
+const until = async f => { for (let i = 0; i < 150; i++) { const s = await db(); if (f(s)) return s; await new Promise(r => setTimeout(r, 200)); } const s = await db(); throw Error('等不到 ' + s.phase + JSON.stringify([s.node.type, s.story, s.ready, s.votes])); };
 await until(s => !s.settings.tutorial && !s.settings.intro); await P[0].click('[data-a=start]');
 for (const p of P) await p.click('.stage [data-a=vote][data-v="0"]'); for (const p of P) await twice(p.locator('.stage [data-a=own]').first()); for (const p of P) await p.click('.stage [data-a=ready]');
-let s = await until(s => s.node.edit); for (const p of P) await p.locator('.wet').waitFor();
+{ const q = await until(s => s.node.edit || s.node.type === 'song'); if (q.node.type === 'song') { for (const p of P) await p.click('.stage [data-a=vote][data-v="0"]'); await until(s => s.phase === 'result'); for (const p of P) await p.click('.stage [data-a=ready]'); } } let s = await until(s => s.node.edit); for (const p of P) await p.locator('.wet').waitFor();
 const A = P[1], bad = '<b>x</b>'; await A.click('.wet'); await A.locator('.edit .tile.void').click(); await A.locator('#bk').waitFor();
 await A.click('[data-a=rewrite]'); ok('空的寫不出來，有一句說明', (await A.locator('#bkn').innerText()).length > 6 && (await db()).players[1].blank === 1);
 await A.locator('#bk').pressSequentially('南無'); await P[2].locator('.stage [data-a=vote]').first().click(); await until(s => Object.keys(s.votes).length === 1); await new Promise(r => setTimeout(r, 400));

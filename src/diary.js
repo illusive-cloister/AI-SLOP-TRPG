@@ -48,12 +48,13 @@ export function homeNotes(m, now, x) {
 export const oldBox = (m, x) => `<h2>由誰收下這 ${m.old} 篇？</h2><p style="margin-top:12px">舊的紀錄沒有寫明是哪位角色的冒險，所以由你決定。只可以選一次。</p><div class="opts">${m.chars.map(c => `<button data-a="giveold" data-v="${x.esc(c.id)}"><b>${x.esc(c.name)}</b><small class="dim">現在有 ${B.pages(B.bookOf(m, c.id))} 篇</small></button>`).join('')}</div><button class="q" data-a="close">遲些再選</button>`;
 
 // 一本行記
-export function diaryView(m, c, x, news, tree = '') {
+export function diaryView(m, c, x, news, tree = '', who = '') {
   const b = B.bookOf(m, c.id), n = B.pages(b), next = B.LEVELS.find(([k]) => k > n), xs = Object.entries(b.x).reverse(), old = B.oldEdits(m, c), full = xs.length >= B.X_MAX, past = Object.values(B.oldPast(m, c.id)).reverse();
   const field = (id, label, v, max, ph) => `<label class="gap" for="${id}"><b>${label}</b>　<small class="dim">最多 ${max} 字</small></label><input type="text" id="${id}" maxlength="${max}" value="${x.esc(v)}" placeholder="${ph}" autocomplete="off">`;
   return `<div class="wrap dy"><header class="top"><b>行記</b><button class="q" data-a="home">返回</button></header>
   <div class="row pl">${x.av(c)}<div><h2>${n >= 7 && b.ti ? `《${x.esc(b.ti)}》` : `${x.esc(c.name)}的行記`}</h2><p>${n ? `${n} 篇` : '還是空白的。'}${next ? `　<small class="dim">到 ${next[0]} 篇時，${next[1]}。</small>` : ''}</p></div></div>
-  ${n ? '' : '<p>每走完一稿，行記便多一篇；寫下結局再多兩篇，難度愈高愈多。中途倒下，已經寫好的也不會消失。</p>'}
+  ${who}
+  ${n ? '' : '<p>每走完一稿，行記便多一篇；寫下結局再多幾篇，難度愈高愈多。中途倒下，已經寫好的也不會消失。</p>'}
   ${n >= 7 ? field('dy-ti', '題名', b.ti, B.TITLE_MAX, '替這本行記取一個名字') : ''}${n >= 42 ? field('dy-ps', '後記', b.ps, B.NOTE_MAX, '寫下結局時會出現的一句話') : ''}${n >= 7 ? `<div class="row"><button data-a="sign" data-v="${x.esc(c.id)}">儲存</button></div>` : ''}
   ${tree}<h3>經歷　<small class="dim">${xs.length}/${B.X_MAX}</small></h3>${news ? `<div class="note">${UI.oldNews}</div>` : ''}<p class="sm">${UI.carry}。${UI.carryD}</p>
   ${xs.length ? `<ul class="fx">${xs.map(([, r]) => `<li><b>${x.esc(B.recTitle(r))}</b>　<span class="dim">${story(r)}</span><br>${x.esc(B.recText(r, c.name))}<br><small class="dim">${B.recTip(r)}</small></li>`).join('')}</ul>` : '<p class="dim">還沒有。每局結束時，可以選一件做過的事寫下來。</p>'}
