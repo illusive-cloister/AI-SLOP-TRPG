@@ -4,7 +4,7 @@
 //   past[角色] = { 原來的鍵: 經歷 } 舊頁：只供重看。放在最外層，舊版本的頁面才不會刪去
 //   todo = [{ b 哪一局, c 角色, o: [可選的經歷], e: 1 這一局已經完結 }]；old 舊存檔折成的篇數；oldTo 由哪個角色收下；oldT 轉換的時間
 //   kit = { 角色: { x: [帶着的經歷], k 裝備一格, v 選了哪一件, kp: { v 紀念品, w 挑好的字 } } }；rep = { 用處: { v 指定的代表, t 時間 } }
-//   back = { v 帶回來的裝備或空, t 時間, r 最後一次改動它的一局 }；take = [{ b 哪一局, c 角色, g: [身上的裝備], k: [這一局的紀念品], e }]；took = [選過了的局]
+//   back = { v 帶回來的裝備或空, t 時間, r 最後一次改動它的一局 }；take = [{ b 哪一局, c 角色, g: [身上的裝備], e }]（v0.55 或以前另有 k: [這一局的紀念品]，讀到便收入收藏）；took = [選過了的局]
 //   armOk 有資格挑一件用過的武器、armT 挑了的時間；pn 舊頁的提示：1 未看、2 已看
 import { STORIES, EVENTS, EQUIP } from './content.js';
 import { WORDS, EDITS, toOf, goodOf } from './words.js';
@@ -123,7 +123,9 @@ export const fitRep = x => Object.fromEntries(Object.entries(obj(x)).filter(([k,
 export const fitPast = x => Object.fromEntries(Object.entries(obj(x)).filter(([id]) => id !== '__proto__').map(([id, a]) => [id, Object.fromEntries(Object.entries(obj(a)).filter(([k]) => k.length < 24 && k !== '__proto__').map(([k, r]) => [k, fitRec(r)]).filter(x => x[1]))]).filter(([, a]) => Object.keys(a).length));
 export const fitBack = b => { b = obj(b); return { v: canBring(b.v) ? b.v : '', t: Number.isFinite(b.t) ? b.t : 0, r: typeof b.r === 'string' ? b.r.slice(0, 12) : '' }; };
 const strs = (a, f) => (Array.isArray(a) ? a : []).filter(x => typeof x === 'string' && f(x));
-export const fitTake = a => (Array.isArray(a) ? a : []).map(obj).filter(t => typeof t.b === 'string' && typeof t.c === 'string').map(t => ({ b: t.b, c: t.c, g: strs(t.g, canBring).slice(0, 5), k: strs(t.k, id => !!keepOf(id)).slice(0, 12), ...(t.solo ? { solo: 1 } : {}), ...(t.e ? { e: 1 } : {}) })).filter(t => t.g.length + t.k.length).slice(-3);
+// 舊資料：未決定帶不帶的紀念品
+export const takeKeeps = a => [...new Set((Array.isArray(a) ? a : []).flatMap(t => strs(obj(t).k, id => !!keepOf(id))))];
+export const fitTake = a => (Array.isArray(a) ? a : []).map(obj).filter(t => typeof t.b === 'string' && typeof t.c === 'string').map(t => ({ b: t.b, c: t.c, g: strs(t.g, canBring).slice(0, 5), ...(t.solo ? { solo: 1 } : {}), ...(t.e ? { e: 1 } : {}) })).filter(t => t.g.length).slice(-3);
 export const fitTook = a => [...new Set(strs(a, x => /^[a-z0-9]{1,12}$/.test(x)))].slice(-20);
 // 每次讀取和合併都跑一次，跑多少次結果都一樣：用不着的經歷連原來的鍵移到舊頁，未寫完的一篇只留下用得着的
 const DAY6 = 216e5;
@@ -201,21 +203,24 @@ export function packOf(m, id, solo) {
 export const setPack = (m, id, q) => { m.kit = fitPacks({ ...m.kit, [id]: { ...packOf(m, id), ...q } }); };
 export function carryOf(m, id, solo) { const b = bookOf(m, id), q = packOf(m, id, solo); return { bk: fitCarry({ n: pages(b), ti: b.ti, ps: b.ps, x: q.x.map(k => b.x[k]) }), kit: fitKit(q), kp: q.kp || null }; }
 
-/* ---------- 帶一件東西回來 ---------- */
+/* ---------- 紀念品和帶回來的裝備 ---------- */
+// 這一局得到的紀念品，全部自動收入收藏。s.keeps 是全隊的，個人的結局另記在 p.q.e
+export const keepsNow = (s, p) => [...new Set([...(p && p.q && p.q.e !== undefined ? [((p.tale || {}).y || 'stray') + p.q.e] : []), ...(s.keeps || [])])].filter(id => keepOf(id));
+export function gainKeeps(m, s, p) { const n = keepsNow(s, p).filter(id => !m.keeps.includes(id)); if (!p || !n.length) return false; m.keeps = [...m.keeps, ...n]; return true; }
 const tick = b => Math.max(Date.now(), (fitBack(b).t || 0) + 1); // 一定比上一次新，兩部裝置合併時才分得出先後
 // 出發了：帶着的裝備由這一刻起只在房間裡，倒下或放棄便沒有了。同一局只清一次，不會清走這一局帶回來的
 export function leftHome(m, s, p) { const k = runKey(s.born), b = fitBack(m.back); if (!p || !p.kit || p.kit.k !== 'back' || b.r === k || b.v !== p.kit.v) return false; m.back = { v: '', t: tick(b), r: k }; return true; }
 // 寫下結局之後，記下可以帶走哪些
 export function offerTake(m, s, p, over) {
   const k = runKey(s.born); if (!s.ending || !p || !p.cid || m.gone.includes(p.cid) || m.took.includes(k)) return false;
-  const g = ['hand', 'head', 'body', 'feet', 'charm'].map(x => p[x]).filter(canBring), mine = p.q && p.q.e !== undefined ? [((p.tale || {}).y || 'stray') + p.q.e] : [], ks = [...new Set([...mine, ...(s.keeps || [])])].filter(id => keepOf(id));
-  const t = fitTake([{ b: k, c: p.cid, g, k: ks, solo: !s.purse, e: over }])[0], was = m.take.find(x => x.b === k); if (JSON.stringify(t) === JSON.stringify(was)) return false;
+  const g = ['hand', 'head', 'body', 'feet', 'charm'].map(x => p[x]).filter(canBring);
+  const t = fitTake([{ b: k, c: p.cid, g, solo: !s.purse, e: over }])[0], was = m.take.find(x => x.b === k); if (JSON.stringify(t) === JSON.stringify(was)) return false;
   m.take = fitTake([...m.take.filter(x => x.b !== k), ...(t ? [t] : [])]); return true;
 }
-// v：g:裝備、k:紀念品，或空（甚麼也不帶）。每局只可以選一次
+// v：g:裝備，或空（甚麼也不帶）。每局只可以選一次
 export function take(m, b, v) {
-  const t = m.take.find(x => x.b === b), [k, id] = [v[0], v.slice(2)]; if (!t || (v && !(k === 'g' ? t.g : t.k).includes(id))) return false;
-  if (k === 'g') { m.back = { v: id, t: tick(m.back), r: b }; setPack(m, t.c, { k: 'back', v: id }); } else if (k === 'k') { if (!m.keeps.includes(id)) m.keeps = [...m.keeps, id]; setPack(m, t.c, { kp: { v: id } }); }
+  const t = m.take.find(x => x.b === b), [k, id] = [v[0], v.slice(2)]; if (!t || (v && !(k === 'g' && t.g.includes(id)))) return false;
+  if (k === 'g') { m.back = { v: id, t: tick(m.back), r: b }; setPack(m, t.c, { k: 'back', v: id }); }
   m.take = m.take.filter(x => x !== t); m.took = fitTook([...m.took, b]); return true;
 }
 // 用過三種武器的舊帳號，可以挑一件當作已經帶回來。只有一次

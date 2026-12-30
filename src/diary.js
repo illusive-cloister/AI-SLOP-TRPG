@@ -34,7 +34,7 @@ export function askBox(m, v, x) {
 const slotOf = id => EQUIP[id].k;
 export function takeBox(m, k, x) {
   const t = (m.take || []).find(t => t.b === k); if (!t) return ''; const row = (v, ic, n, d) => `<button data-a="takeit" data-v="${x.esc(`${k}:${v}`)}"${v[0] === 'g' && m.back.v && m.back.v !== v.slice(2) ? '' : ` data-cost="帶走「${x.esc(n)}」，其餘的留在書裡"`}><b>${ic}${x.esc(n)}</b><small>${d}</small></button>`;
-  return `<div class="write"><h3>${UI.take}</h3><p>${UI.takeD}${UI.backD}</p>${t.g.length ? `<h4>${UI.takeGear}</h4><div class="opts">${t.g.map(id => row('g:' + id, art(id, slotOf(id)), EQUIP[id].n, `${SLOTS[slotOf(id)]}。${EQUIP[id].d}`)).join('')}</div>` : ''}${t.k.length ? `<h4>${UI.takeKeep}</h4><div class="opts">${t.k.map(id => { const q = B.keepOf(id); return row('k:' + id, art(id, 'keep'), q.n, B.keepText(q) + UI.keepNote); }).join('')}</div>` : ''}<button class="q" data-a="takeit" data-v="${x.esc(k)}:" data-cost="${UI.takeNo}，全部留在書裡">${UI.takeNo}</button></div>`;
+  return `<div class="write"><h3>${UI.take}</h3><p>${UI.takeD}${UI.backD}</p><div class="opts">${t.g.map(id => row('g:' + id, art(id, slotOf(id)), EQUIP[id].n, `${SLOTS[slotOf(id)]}。${EQUIP[id].d}`)).join('')}</div><button class="q" data-a="takeit" data-v="${x.esc(k)}:" data-cost="${UI.takeNo}，全部留在書裡">${UI.takeNo}</button></div>`;
 }
 export const takeAsk = (m, v, x) => { const id = v.slice(v.indexOf(':') + 3), a = EQUIP[id].n, b = EQUIP[m.back.v].n; return `<h2>${UI.take}</h2><p style="margin-top:12px">${UI.takeAsk.replace('{換}', () => a).replace('{裝備}', () => b)}</p><div class="row"><button class="go" data-a="close">${UI.askNo}</button><button data-a="takeyes" data-v="${x.esc(v)}">選「${a}」</button></div>`; };
 export const homeLine = (m, t, id) => GEAR.home[(parseInt(t.b, 36) || 0) % GEAR.home.length].replaceAll('{名字}', () => nameIn(m, t.c, () => null)).replaceAll('{裝備}', EQUIP[id].n);
@@ -50,7 +50,7 @@ export const oldBox = (m, x) => `<h2>由誰收下這 ${m.old} 篇？</h2><p styl
 
 const NODE = '<svg class="nk" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 22 12 12 22 2 12z"/></svg>';
 // 一本行記
-export function diaryView(m, c, x, news, tree = '', who = '', at = 'rec', tag = '') {
+export function diaryView(m, c, x, news, tree = '', who = '', at = 'rec', tag = '', stat = '') {
   const b = B.bookOf(m, c.id), n = B.pages(b), next = B.LEVELS.find(([k]) => k > n), xs = Object.entries(b.x).reverse(), old = B.oldEdits(m, c), full = xs.length >= B.X_MAX, past = Object.values(B.oldPast(m, c.id)).reverse();
   const field = (id, label, v, max, ph) => `<label class="gap" for="${id}"><b>${label}</b>　<small class="dim">最多 ${max} 字</small></label><input type="text" id="${id}" maxlength="${max}" value="${x.esc(v)}" placeholder="${ph}" autocomplete="off">`;
   // 書脊：篇數到了便自己長出來的節，不用點數。題名和後記就在那一節填寫
@@ -60,8 +60,8 @@ export function diaryView(m, c, x, news, tree = '', who = '', at = 'rec', tag = 
   <div class="row pl">${x.av(c)}<div><h2>${n >= 7 && b.ti ? `《${x.esc(b.ti)}》` : `${x.esc(c.name)}的行記`}</h2><p>${n ? `${n} 篇` : '還是空白的。'}${next ? `　<small class="dim">到 ${next[0]} 篇時，${next[1]}。</small>` : ''}</p></div></div>
   ${n ? '' : '<p>每走完一稿，行記便多一篇；寫下結局再多幾篇，難度愈高愈多。中途倒下，已經寫好的也不會消失。</p>'}
   ${who}
-  <div class="chips tabs1 t3" role="group" aria-label="行記的分頁">${[['rec', '經歷', `${xs.length}/${B.X_MAX}`], ['tree', '書脊', tag], ['old', UI.old, past.length]].map(([k, t, m]) => `<button data-a="dtab" data-v="${k}" class="${at === k ? 'on' : ''}" aria-pressed="${at === k}"><b>${t}</b>${m === '' ? '' : ` <small>${m}</small>`}</button>`).join('')}</div>
-  ${at === 'tree' ? `${tree ? '' : `<p class="sm">${x.esc(c.name)}沒有旁枝可以長。書脊照樣會隨篇數長高。</p>`}${trunk()}${tree}` : at === 'old' ? `<p class="sm">${past.length ? UI.oldD : UI.oldNone}</p>${past.length ? `<ul class="fx">${past.map(r => `<li><b>${x.esc(B.recTitle(r))}</b>　<span class="dim">${story(r)}</span><br>${x.esc(B.recText(r, c.name))}</li>`).join('')}</ul>` : ''}` : `${news ? `<div class="note">${UI.oldNews}</div>` : ''}<p class="sm">${UI.carry}。${UI.carryD}</p>
+  <div class="chips tabs1" role="group" aria-label="行記的分頁">${[['rec', '經歷', `${xs.length}/${B.X_MAX}`], ['tree', '書脊', tag], ['old', UI.old, past.length], ['stat', '統計', '']].map(([k, t, m]) => `<button data-a="dtab" data-v="${k}" class="${at === k ? 'on' : ''}" aria-pressed="${at === k}"><b>${t}</b>${m === '' ? '' : ` <small>${m}</small>`}</button>`).join('')}</div>
+  ${at === 'stat' ? stat : at === 'tree' ? `${tree ? '' : `<p class="sm">${x.esc(c.name)}沒有旁枝可以長。書脊照樣會隨篇數長高。</p>`}${trunk()}${tree}` : at === 'old' ? `<p class="sm">${past.length ? UI.oldD : UI.oldNone}</p>${past.length ? `<ul class="fx">${past.map(r => `<li><b>${x.esc(B.recTitle(r))}</b>　<span class="dim">${story(r)}</span><br>${x.esc(B.recText(r, c.name))}</li>`).join('')}</ul>` : ''}` : `${news ? `<div class="note">${UI.oldNews}</div>` : ''}<p class="sm">${UI.carry}。${UI.carryD}</p>
   ${xs.length ? `<ul class="fx">${xs.map(([, r]) => `<li><b>${x.esc(B.recTitle(r))}</b>　<span class="dim">${story(r)}</span><br>${x.esc(B.recText(r, c.name))}<br><small class="dim">${B.recTip(r)}</small></li>`).join('')}</ul>` : '<p class="dim">還沒有。每局結束時，可以選一件做過的事寫下來。</p>'}
   ${old.length && !full ? `<h3>以前改過的字</h3><p class="sm">這些字是用「${x.esc(c.name)}」這個名字改的，可以補寫進來。</p><div class="opts">${old.map(([ev, r]) => `<button data-a="writeold" data-v="${x.esc(c.id)}:${ev}"><b>${x.esc(B.recTitle(r))}</b><span class="pc">${story(r)}</span><small class="dim">寫進行記</small></button>`).join('')}</div>` : ''}`}</div>`;
 }

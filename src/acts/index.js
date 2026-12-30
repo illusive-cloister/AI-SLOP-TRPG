@@ -26,6 +26,7 @@ import * as sirensMore from './more/sirens.js';
 import * as raksha5 from './more/raksha5.js';
 import * as trio from './more/trio.js';
 import { EDITS2, MARKS, SOFTEN } from '../edits2.js';
+import { GOOD_NEW } from '../more.js';
 // 三幕的原樣，只供更新前已走到一半的冒險使用
 export const THREE = { hood, candy, mermaid, snow, maze, skin, bird, raksha, perseus, rapunzel, seven, sirens };
 // v0.42 至 v0.50 加長過的三個故事
@@ -45,3 +46,7 @@ for (const k of [...Object.values(MORE), raksha5]) if (k.EDITS2) for (const [id,
 for (const D of [DATA, MID]) for (const [id, w, mark, x] of MARKS) { const m = Object.values(D).find(m => m.ACTS.some(a => a.id === id)), a = m.ACTS.find(a => a.id === id), last = m.ACTS[m.ACTS.length - 1]; a.editMark = { ...a.editMark, [w]: mark }; last.since = { ...last.since, [mark]: x }; }
 for (const a of ALL_ACTS) if (EDITS2[a.id].at) a.edit.at = EDITS2[a.id].at;
 for (const [id, t, k, fx] of SOFTEN) ALL_ACTS.find(a => a.id === id).o.find(o => o.t.startsWith(t))[k] = fx;
+// 新的字多出來的路。edit 是各份資料共用的；記號要逐份補上，因為最後一幕的 since 各有一份
+for (const g of GOOD_NEW) {
+  EDITS2[g.act].good[g.w] = { x: g.x, t: g.t }; for (const D of [DATA, MID, THREE]) for (const m of Object.values(D)) { const a = m.ACTS.find(a => a.id === g.act), last = m.ACTS[m.ACTS.length - 1]; if (!a) continue; a.edit.to[g.w] = { a: g.a, ok: g.ok, fx: g.fx }; if (g.mark) a.editMark = { ...a.editMark, [g.w]: g.mark }; if (g.since) last.since = { ...last.since, [g.mark]: g.since }; }
+}

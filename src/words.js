@@ -2,8 +2,10 @@
 import { ALL_ACTS } from './acts/index.js';
 import { BLANK } from './blank.js';
 import { EDITS2, SAME } from './edits2.js';
+import { NEW_WORDS } from './words-new.js';
+export { NEW_WORDS };
 export { EDITS2 };
-export const WORDS = ['睡', '忘', '笑', '空', '歸', '光'];
+export const OLD_WORDS = ['睡', '忘', '笑', '空', '歸', '光'], WORDS = [...OLD_WORDS, ...NEW_WORDS]; // 每一局抽三個舊的、三個新的
 export const BAG_MAX = 5, EDIT_INK = 2, WORD_COST = 3; // 字囊最多放幾個字、每次改字用多少墨、攤檔的價錢
 
 // at：原文裡可以改的詞，在原文中只可出現一次。to：接受哪些字；a 是改後的詞，ok 是結果，fx 是效果

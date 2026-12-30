@@ -1,5 +1,6 @@
 // v0.51：十二個故事的加長、各自的現象、必經的一處、特色節點、連過兩關、撤退、走到一半的舊存檔
-import * as E from '../src/engine.js'; import * as C from '../src/content.js'; import { ACTS, ACTS_MID, RULE, LOCAL } from '../src/acts.js'; import { NODES } from '../src/nodes.js'; import { EDITS, EDITS2, WORDS } from '../src/words.js'; import { fitTale } from '../src/tales.js'; import { BLANK } from '../src/blank.js';
+import * as E from '../src/engine.js'; import * as C from '../src/content.js'; import { ACTS, ACTS_MID, RULE, LOCAL } from '../src/acts.js'; import { NODES } from '../src/nodes.js'; import { EDITS, EDITS2, WORDS } from '../src/words.js';
+import { ANY } from '../src/edits2.js'; import { fitTale } from '../src/tales.js'; import { BLANK } from '../src/blank.js';
 const ok = (n, x, more) => { console.log(x ? '✓' : '✗', n); if (!x) { process.exitCode = 1; if (more !== undefined) console.log(more); } }, copy = x => structuredClone(x), st = { str: 30, dex: 30, int: 30, wil: 30, cha: 30 }, ALL = Object.keys(ACTS);
 let R = 7; const rnd = n => { R = (R * 1103515245 + 12345) & 0x7fffffff; return (R >> 8) % n; };
 const start = (n, seed, c = {}, set = {}) => { let s = E.newRoom({ code: n === 1 ? E.SOLO : 'ABCDE', seed, host: 'p0', settings: { diff: 1, tutorial: false, intro: false, timer: 60, ...set } }); for (let i = 0; i < n; i++) s = E.reduce(s, { type: 'join', id: 'p' + i, char: { name: '名' + i, stats: st, trait: ['reader', 'cook', 'clock', 'healer'][i], persona: 'hot', skill: 'heavy', look: { height: 'tall', voice: 'low' }, tale: fitTale({ w: 'city', i: '一把鑰匙' }), ...c }, now: 1 }); return E.reduce(s, { type: 'start', id: 'p0', now: 2 }); };
@@ -16,7 +17,7 @@ const fxOf = s => (s.node.fx || []).join('｜'), has = (x, a) => a.some(l => x.i
 /* ---------- 資料 ---------- */
 ok('十二個故事：三個五幕、六個四幕、三個三幕', ['raksha', 'maze', 'snow'].every(k => ACTS[k].acts.length === 5) && ['bird', 'perseus', 'sirens'].every(k => ACTS[k].acts.length === 3) && ALL.filter(k => ACTS[k].acts.length === 4).length === 6);
 ok('每個故事都有自己的現象、特色節點、營火、攤檔和戰鬥句，會重複的每組十句或以上', ALL.every(k => RULE[k] && NODES[k].lead && NODES[k].pass && [NODES[k].path, NODES[k].scene, NODES[k].done, NODES[k].leave, LOCAL[k].REST.x, LOCAL[k].SHOP, ...Object.values(LOCAL[k].FIGHT)].every(a => new Set(a).size >= 10) && LOCAL[k].DEAR.length && LOCAL[k].WORLD.length));
-ok('每一幕都有可以改的詞、六個字都有結果、專屬做法，並接得上岔路', ALL.every(k => ACTS[k].acts.every((a, i) => C.EVENTS.find(e => e.id === a.id).x.split(EDITS[a.id].at).length === 2 && WORDS.every(w => EDITS2[a.id].good[w] || EDITS2[a.id].plain[w]) && (!i || ACTS[k].paths.to[a.id].length > 9))));
+ok('每一幕都有可以改的詞、六個字都有結果、專屬做法，並接得上岔路', ALL.every(k => ACTS[k].acts.every((a, i) => C.EVENTS.find(e => e.id === a.id).x.split(EDITS[a.id].at).length === 2 && WORDS.every(w => EDITS2[a.id].good[w] || EDITS2[a.id].plain[w] || ANY[w]?.length >= 10) && (!i || ACTS[k].paths.to[a.id].length > 9))));
 
 const anyOf = k => Object.keys(C.EQUIP).find(id => C.EQUIP[id].k === k && !C.EQUIP[id].own), HAND = anyOf('hand'), BODY = anyOf('body');
 /* ---------- 亂玩 ---------- */

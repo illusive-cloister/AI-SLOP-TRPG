@@ -14,7 +14,7 @@ const good = id => W.WORDS.find(w => W.goodOf(id, w)), bk = (...x) => ({ bk: { n
   ok(u.node.ed.a === '貓貓' && !E.shut(u.node) && u.phase === 'vote' && u.node.o.length === s.node.o.length && u.done.hood1.x === '貓貓', '隨手寫的字：故事照樣接受，留在原幕，日後重遇仍在句子裡');
   ok(!((u.deeds || {}).p0 || []).some(r => r.k === 'w'), '隨手寫的字不寫進行記'); ok(v && v.node.o.some(o => o.gw) && E.shut(v.node), '寫中一個字，也走得到另一條路', [k, short]); const z = D(v, 0, { type: 'vote', i: v.node.o.findIndex(o => o.gw) }); ok(z.phase === 'result' && z.deeds.p0.some(r => r.k === 'w' && r.w === k), '走了那條路，便可以寫進行記');
   const w2 = D(u, 0, { type: 'word', w: u.words[0] }); ok(w2 && w2.node.ed.a !== '貓貓' && w2.node.ed.fx.length && w2.edT === 1, '寫過之後，字囊的字仍然可以再改，好處只算一次'); }
-{ const s = at([char('a')], 'hood1'); s.ink = 40; s.words = [...W.WORDS]; let t = s, n = 0; for (let i = 0; i < 30; i++) { const w = t.words.find(w => !W.goodOf('hood1', w)), u = w && D(t, 0, { type: 'word', w }); if (!u) break; if (u.ink > t.ink) n = 99; t = u; n++; } ok(n === W.WORDS.filter(w => !W.goodOf('hood1', w)).length && t.ink < s.ink, '不停改字只會用去墨，不會愈改愈多'); }
+{ const s = at([char('a')], 'hood1'); s.ink = 40; s.w6 = [...W.WORDS]; s.words = [...W.WORDS]; let t = s, n = 0; for (let i = 0; i < 30; i++) { const w = t.words.find(w => !W.goodOf('hood1', w)), u = w && D(t, 0, { type: 'word', w }); if (!u) break; if (u.ink > t.ink) n = 99; t = u; n++; } ok(n === W.WORDS.filter(w => !W.goodOf('hood1', w)).length && t.ink < s.ink, '不停改字只會用去墨，不會愈改愈多'); }
 
 /* ---- 帶着的經歷 ---- */
 const S0 = { hood: 'hood1' }, optSt = id => C.EVENTS.find(e => e.id === id).o.find(o => o.st).t;

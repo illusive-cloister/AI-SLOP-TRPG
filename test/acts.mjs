@@ -11,7 +11,7 @@ for (const k of KS) {
   for (const x of Object.keys(A.end.since)) if (!['none', 'edit', 'fight', ...marks[Z]].includes(x)) bad.push(`${k} 結尾用了沒有的記號 ${x}`);
   for (const x of A.end.mess) if (x.no && !marks.flat().includes(x.no)) bad.push(`${k} 排除了沒有的記號 ${x.no}`);
   evs.forEach((e, i) => {
-    const d = EDITS[e.id], last = i === Z; if (!A.acts[i].go !== last) bad.push(e.id + ' 過場'); if (e.x.split(d.at).length !== 2 || !Object.keys(d.to).length || Object.keys(d.to).length > 3) bad.push(e.id + ' 改字'); for (const [w, t] of Object.entries(d.to)) if (!WORDS.includes(w) || BAD.test(version(e.x, d.at, t.a))) bad.push(e.id + ' ' + w);
+    const d = EDITS[e.id], last = i === Z; if (!A.acts[i].go !== last) bad.push(e.id + ' 過場'); if (e.x.split(d.at).length !== 2 || !Object.keys(d.to).length || Object.keys(d.to).length > 4) bad.push(e.id + ' 改字' + Object.keys(d.to).length); for (const [w, t] of Object.entries(d.to)) if (!WORDS.includes(w) || BAD.test(version(e.x, d.at, t.a))) bad.push(e.id + ' ' + w);
     if (e.o.length !== 3 || e.o.filter(o => !o.st).length < (['maze5', 'snow5', 'skin4'].includes(e.id) ? 0 : 2)) bad.push(e.id + ' 要有兩個不擲骰的選項'); for (const o of e.o) if (!o.st && o.okf.relic) bad.push(e.id + ' 不擲骰卻有異物'); if (last && e.o.some(o => (o.okf || {}).prog)) bad.push(e.id + ' 最後一幕不可抄近路');
     for (const w of [...WAYS[e.id], ...Object.values(WAY[e.id] || {})]) if (w.okf.relic || Math.abs(w.okf.prog || 0) > 1 || (last && w.okf.prog)) bad.push(e.id + ' 專屬做法的效果'); if (BAD.test([e.x, ...e.o.flatMap(o => [o.t, o.ok, o.no || ''])].join())) bad.push(e.id + ' 用了保留的字');
   });
