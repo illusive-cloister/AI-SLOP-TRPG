@@ -2,7 +2,7 @@
 import { mergeInto } from './stories/index.js';
 import * as FT from './fight-text.js';
 import { GEAR15 as G15 } from './set-text.js';
-import { DATA } from './acts/index.js';
+import { DATA, actsIn } from './acts/index.js';
 export const STATS = { str: '體魄', dex: '靈巧', int: '知識', wil: '意志', cha: '魅力' };
 
 export const TRAITS = {
@@ -43,7 +43,7 @@ export const STORIES = {
   bird: { door: '門後只有風，和一粒石子落水的聲音。', n: '填海', src: '取材自《山海經》精衛與燭龍', cast: ['銜石的鳥', '沒有盡頭的海'], enemy: 'dragon' }
 };
 
-export const EVENTS = Object.entries(DATA).flatMap(([s, m]) => m.ACTS.map(a => ({ id: a.id, s, n: a.n, x: a.x, o: a.o.map(({ mark, ...o }) => o) }))); // 正文在 src/acts/
+export const EVENTS = Object.entries(DATA).flatMap(([s, m]) => actsIn(m).map(a => ({ id: a.id, s, n: a.n, x: a.x, o: a.o.map(({ mark, ...o }) => o) }))); // 正文在 src/acts/
 
 // 基礎異變：每稿必定出現一個。mod 改變判定，ex 是加進每個事件的額外選項。
 export const MUTS = {

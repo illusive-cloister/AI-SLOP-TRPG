@@ -2,7 +2,7 @@
 // 狀態是純資料，亂數種子也在裡面，所以每個人的畫面必定一致。
 import { STATS, TRAITS, PERSONAS, STORIES, EVENTS, MUTS, CORS, SLOTS, EQUIP, RELICS, SKILLS, STARTERS, TRAIT_SKILL, BARE, PATHS, PACE, NARR, ENEMIES, BOSSES, HG, HG_LINES, HG_REST, HG_REST_SOLO, PROLOGUE, TIP_FIGHT, NOTES, NOTES_SOLO, NOTE_KEY } from './content.js';
 import { MOVES } from './moves.js';
-import { ACTS, ACTS_OLD, ACTS_MID, RULE, RULED, LOCAL, fitCoda } from './acts.js';
+import { ACTS, ACTS_OLD, ACTS_MID, RULE, RULED, LOCAL, fitCoda, firstOf, varies, fitVa } from './acts.js';
 import lore from './lore.js';
 import { WORDS, OLD_WORDS, NEW_WORDS, BAG_MAX, EDIT_INK, WORD_COST, EDITS, EDITS2, GOT, PAST, version, halve, toOf, goodOf, sameAs } from './words.js';
 import { MAIN_NEXT, GAIN, ANY, ANY_X, ED_FIT, ED_OFF } from './edits2.js';
@@ -411,7 +411,7 @@ function wayBack(p, r) { const f = wayFor(r.e, r.t); if (!f) return null; const 
 const optOf = (nd, r) => nd.o.findIndex(o => o.st && o.t === r.t && !o.mutx && !o.fl && !o.who);
 function carriedHere(s, id) {
   const e = EVENTS.find(e => e.id === id), out = []; if (!e) return out;
-  for (const p of cast(s)) ((p.bk || {}).x || []).forEach((r, i) => { if (!(p.ru || []).includes(i) && (usable(r) || r.k === 'o') && (r.k === 'e' ? r.s === s.story && errandOf(r.s).from === id && canTake(s, r.s) : r.e === id) && !(r.k === 'o' && !wayBack(p, r))) out.push({ id: p.id, i, k: r.k }); });
+  for (const p of cast(s)) ((p.bk || {}).x || []).forEach((r, i) => { if (!(p.ru || []).includes(i) && (usable(r) || r.k === 'o') && (r.k === 'e' ? r.s === s.story && errandOf(r.s).from === firstOf(id) && canTake(s, r.s) : r.e === id) && !(r.k === 'o' && !wayBack(p, r))) out.push({ id: p.id, i, k: r.k }); });
   return out;
 }
 function notice(s, node, list) {
@@ -745,7 +745,7 @@ export function fitLines(x) {
 }
 function makePlayer(id, c) {
   const lines = fitLines(c.lines), gw = c.ai ? null : fitGw(c.gw);
-  return { id, cid: clean(c.cid, 24), name: clean(c.name, 12) || '無名氏', bio: clean(c.bio, BIO_MAX), facts: fitFacts(c.facts), look: c.ai ? {} : fitLook(c.look), color: Math.abs(c.color | 0) % 6, stats: Object.fromEntries(Object.entries(c.stats).map(([k, v]) => [k, Math.min(STAT_CAP, v)])), ...(gw ? { gw } : {}), trait: TRAITS[c.trait] && (c.ai || !TRAITS[c.trait].own) ? c.trait : 'scribe', persona: PERSONAS[c.persona] || c.persona === 'hg' || (c.ai && c.persona === 'mate') ? c.persona : 'calm', skill: STARTERS.includes(c.skill) || (c.ai && SKILLS[c.skill]) ? c.skill : 'read', learn: [], tick: {}, cd: {}, known: fitNotes(c.known), ed: fitEdits(c.ed), tale: fitTale(c.tale), ...(c.co && !c.ai ? { co: fitCoda(c.co) } : {}), ...(!c.ai && Number.isInteger(c.sk) && c.sk > 0 ? { sk: Math.min(99999, c.sk) } : {}), op: Array.isArray(c.op) ? c.op.filter(i => Number.isInteger(i) && ENTER[i]).slice(-5) : [], q: {}, lines,
+  return { id, cid: clean(c.cid, 24), name: clean(c.name, 12) || '無名氏', bio: clean(c.bio, BIO_MAX), facts: fitFacts(c.facts), look: c.ai ? {} : fitLook(c.look), color: Math.abs(c.color | 0) % 6, stats: Object.fromEntries(Object.entries(c.stats).map(([k, v]) => [k, Math.min(STAT_CAP, v)])), ...(gw ? { gw } : {}), trait: TRAITS[c.trait] && (c.ai || !TRAITS[c.trait].own) ? c.trait : 'scribe', persona: PERSONAS[c.persona] || c.persona === 'hg' || (c.ai && c.persona === 'mate') ? c.persona : 'calm', skill: STARTERS.includes(c.skill) || (c.ai && SKILLS[c.skill]) ? c.skill : 'read', learn: [], tick: {}, cd: {}, known: fitNotes(c.known), ed: fitEdits(c.ed), tale: fitTale(c.tale), ...(c.co && !c.ai ? { co: fitCoda(c.co) } : {}), ...(!c.ai && fitVa(c.va).length ? { va: fitVa(c.va) } : {}), ...(!c.ai && Number.isInteger(c.sk) && c.sk > 0 ? { sk: Math.min(99999, c.sk) } : {}), op: Array.isArray(c.op) ? c.op.filter(i => Number.isInteger(i) && ENTER[i]).slice(-5) : [], q: {}, lines,
     ...(c.dr && !c.ai ? { dr: 1 } : {}), ...(c.nx && !c.ai ? { nx: 1 } : {}), ...(!c.ai && Object.hasOwn(BOSSES, c.lb) ? { lb: c.lb } : {}), ...(c.kn && !c.ai ? { kn: 1 } : {}), ...(c.pl && !c.ai ? { pl: fitPlot(c.pl) } : {}), ...(c.mt && !c.ai ? { mt: fitMt(c.mt) } : {}), ...(!c.ai && (c.re || (c.pl && c.pl.re)) ? { re: fitRe(c.re || c.pl.re) } : {}), ...(!c.ai && c.nt ? { nt: fitNt(c.nt) } : {}), ...(!c.ai && fitCarry(c.bk) ? { bk: fitCarry(c.bk) } : {}), ...(!c.ai ? roomBag(c.kit, c.kp) : {}), ...(c.ai && c.bare !== undefined ? { bare: SKILLS[c.bare] ? c.bare : null } : {}), ai: !!c.ai, away: false, down: false, scar: 0, hand: null, head: null, body: null, feet: null, charm: null, fresh: true, saved: false, hp: 0, self: 0 };
 }
 
@@ -958,7 +958,7 @@ function enterLayer(s, o, now) {
   const first = s.layer === 0, came = rise(s), { out, back: was } = s.risen, back = came.back ? came : was ? { back: was } : {}; delete s.risen; s.then = null;
   s.layer += o.rift ? 2 : 1; // rift：v0.20 或以前的隨機裂縫，只有舊存檔仍會遇到
   startActs(s); s.prog = 0; s.story = o.story; s.mut = o.mut; s.seen.push(o.story); s.rerolls = 0;
-  s.cors = rollCors(s, s.layer);
+  pickAlt(s); s.cors = rollCors(s, s.layer);
   for (const p of s.players) {
     p.fresh = true;
     if (!first) { heal(s, p, 'hp', 3); heal(s, p, 'self', 3); }
@@ -1017,7 +1017,7 @@ function openEvent(s, now) {
   if (!s.pastN) keep(e => hasPast(s, e.id)); // 這一局還未重遇改過的故事，便先選它
   keep(e => cast(s).some(p => (WAY[e.id] || {})[p.trait] || (WAYS[e.id] || []).some(w => w.c === 'trait:' + p.trait))); // 其次是隊中特質用得着的事件
   keep(e => waysOf(s, e.id).length);
-  const e = pick(s, pool); s.used.push(e.id);
+  const e = pick(s, pool); s.used.push(e.id); if (varies(e.id)) for (const p of s.players) if (!p.ai) p.va = fitVa([...(p.va || []), e.id]);
   const m = MUTS[s.mut], o = e.o.map(x => ({ ...x }));
   const rc = carriedHere(s, e.id), take = !actsOf(s) && rc.some(c => c.k === 'e') && errandOf(s.story), flex = take ? { t: take.take[0], ok: take.take[1], okf: { errand: s.story }, fl: 'take' } : rc.length ? null : flexFor(s, e.id); if (!flex && !rc.length) o.push({ ...m.ex[s.exN++ % m.ex.length], mutx: true });
   const node = { type: 'event', id: e.id, n: e.n, x: e.x, ...(act && act.indoor ? {} : { at: fill(s, fresh(s, 'at' + s.mut, m.at)) }), o };
@@ -1049,13 +1049,20 @@ const GOES = { event: '前面有事發生', fight: '前面有敵人', rest: '前
 // oldA：更新前已走到一半的一稿，照舊走三幕。
 // oldL：更新前已走到一半的一稿，照舊規則走完
 // oldB：v0.50 或以前走到一半的一稿，照舊的幕數和現象走完
-const actsOf = s => (s.layer && s.oldL !== s.layer && (s.oldA === s.layer ? ACTS_OLD : s.oldB === s.layer ? ACTS_MID : ACTS)[s.story]) || null;
+const ALTED = new Map();
+const altered = (s, A) => { if (!A || !A.alt || !s.alt) return A; const k = s.story + '|' + s.alt.join(); if (!ALTED.has(k)) ALTED.set(k, { ...A, acts: A.acts.map((a, i) => (A.alt[a.id] || []).find(x => x.id === s.alt[i]) || a) }); return ALTED.get(k); };
+// 走進故事時，每一幕抽一款：先抽最少人見過的，都見過便抽隔得最久的
+function pickAlt(s) {
+  delete s.alt; const A = ACTS[s.story]; if (!A || !A.alt) return; const hs = s.players.filter(p => !p.ai);
+  s.alt = A.acts.map(a => { const l = [a.id, ...(A.alt[a.id] || []).map(x => x.id)]; if (l.length < 2) return a.id; const age = id => hs.map(p => fitVa(p.va).indexOf(id)), n = id => age(id).filter(i => i >= 0).length, m = Math.min(...l.map(n)), c = l.filter(id => n(id) === m); return m ? c.reduce((x, y) => (Math.max(...age(y)) < Math.max(...age(x)) ? y : x)) : pick(s, c); });
+}
+const actsOf = s => (s.layer && s.oldL !== s.layer && altered(s, (s.oldA === s.layer ? ACTS_OLD : s.oldB === s.layer ? ACTS_MID : ACTS)[s.story])) || null; // 每幕有幾款寫法的故事，按這一稿抽定的 s.alt 換上
 const isNew = s => !!s.layer && ![s.oldL, s.oldA, s.oldB].includes(s.layer) && !!actsOf(s), local = s => (isNew(s) && LOCAL[s.story]) || null;
 const detMax = A => (A.acts.length > 4 ? 2 : 1);
 export const actCount = s => (actsOf(s) ? actsOf(s).acts.length : 0);
 export const acting = s => !!actsOf(s);
 export const actNow = s => (actsOf(s) ? Math.min(actCount(s), (s.act || 0) + (s.did ? 1 : 0)) : 0);
-function startActs(s) { Object.assign(s, { act: 0, did: 0, marks: [], det: 0, dn: 0, skip: 0, edL: 0, rl: {} }); }
+function startActs(s) { delete s.alt; Object.assign(s, { act: 0, did: 0, marks: [], det: 0, dn: 0, skip: 0, edL: 0, rl: {} }); }
 const RUN_INK = 3; // 信差每稿第一次沒有繞路，順路送一封信
 // 這一幕正文之前的句子：沒有經過岔路時的過場，以及最後一幕按之前選擇加的一句
 const tell1 = (nd, x) => { (nd.pf = nd.pf || []).push(x); }; // 走進這一頁便生效的得失：不寫進正文，畫面排在角色的反應之下、選項之上
@@ -1075,7 +1082,7 @@ function actStep(s, now) {
   const n = (s.extra || 0) + (s.owe || 0), A = actsOf(s), rl = s.rl || (s.rl = {}); s.owe = 0; s.extra = 0; s.pace = 0;
   if (s.did) {
     s.did = 0; s.act++; rl.hair = (rl.hair || 0) + 1; if (s.act >= A.acts.length) return waitOpen(s) ? openWait(s, now, 'tail') : openCoda(s, now);
-    if (isNew(s) && !rl.mid && A.acts[s.act - 1].id === NODES[s.story].at) { s.owe = n; return openMid(s, now); } // 每個故事必經的一處，不算繞路。抄近路或耽擱了，留到之後才計
+    if (isNew(s) && !rl.mid && firstOf(A.acts[s.act - 1].id) === NODES[s.story].at) { s.owe = n; return openMid(s, now); } // 每個故事必經的一處，不算繞路。抄近路或耽擱了，留到之後才計
     const last = s.layer === 4 && !s.endless && !s.fireN && s.act === A.acts.length - 1; // 第四稿之前沒有歇過腳，最後一次岔路不可錯過
     if (n >= 0 && !canLeap(s) && !last && (n > 0 || (s.dn || 0) >= detMax(A))) { s.skip = 1; return openEvent(s, now); } // 每稿繞路有上限，繞夠了便直接往下一幕；可以跨頁時仍要經過岔路，否則會錯過
     return openPath(s, now, n < 0);
@@ -1160,7 +1167,7 @@ function openPath(s, now, must, not, only) { // not：重抽時，原本那條�
   const N = A && !not && !only && nodeOpen(s); if (N) { const at = types.map((k, i) => (['event', 'fight'].includes(k) || (k === 'rest' && needFire) ? -1 : i)).filter(i => i >= 0); if (at.length) types[pick(s, at)] = 'node'; else if (types.length > 1) types.splice(int(s, types.length + 1), 0, 'node'); if (types.includes('node')) s.rl.nd = 1; } // 特殊節點佔用不用戰鬥的一條路；那條路是必須的營火時才另加一條
   if (A && !only && waitOpen(s) && types.length > 1 && rnd(s) < WAIT_WAY) types.splice(int(s, types.length + 1), 0, 'wait');
   const pace = shuffle(s, [1, 2, 3]);
-  const o = types.map((k, i) => { if (k === 'wait') return waitOption(s); if (k === 'node') return { t: fresh(s, 'node-' + N, NODES[N].path), d: '', to: k }; if (A) { const id = A.acts[s.act] && A.acts[s.act].id, b = k === 'event' ? id : k; return { t: fresh(s, s.story + b, k === 'event' ? A.paths.to[id] : A.paths[k]), d: '', to: k }; } const t = fresh(s, k, PATHS[k]); return { t, d: fresh(s, 'pace' + pace[i], PACE[pace[i]]), to: k, pace: pace[i] }; });
+  const o = types.map((k, i) => { if (k === 'wait') return waitOption(s); if (k === 'node') return { t: fresh(s, 'node-' + N, NODES[N].path), d: '', to: k }; if (A) { const id = A.acts[s.act] && firstOf(A.acts[s.act].id), b = k === 'event' ? id : k; return { t: fresh(s, s.story + b, k === 'event' ? A.paths.to[id] : A.paths[k]), d: '', to: k }; } const t = fresh(s, k, PATHS[k]); return { t, d: fresh(s, 'pace' + pace[i], PACE[pace[i]]), to: k, pace: pace[i] }; });
   const free = shuffle(s, o.map((_, i) => i)); for (const p of cast(s)) if (p.trait === 'mapper' && free.length) { const q = o[free.pop()]; q.d += `（${p.name}認得這條路：${GOES[q.to]}）`; }
   const R = RULE[ruleOf(s)], odd = !R ? '' : canLeap(s) && shardsOf(s).length < SHARD_MAX ? fresh(s, 'thin', R.thin) : shutIn(s) && !deadEnd(s) && shardsOf(s).length >= SHARD_MAX ? fresh(s, 'shut', R.shut) : '';
   if (canLeap(s)) { s.lp = 0; o.push(leapOption(s)); } // 必須放在最後：要過半數同意才算
@@ -1171,7 +1178,7 @@ function openPath(s, now, must, not, only) { // not：重抽時，原本那條�
 // 走過有人想託付東西的一幕之後，必經的一處和岔路都可能遇到他，由岔路走過去便算繞了一次路。那一幕是最後一幕的故事，在結尾之前直接出現。看完才決定接不接。
 // s.rl.wl 已經看過。fk 是要回去的岔口，只有 v0.54 或以前走到一半的冒險才有
 const WAIT_MID = 0.5, WAIT_WAY = 0.85;
-const waitOpen = s => { const e = errandOf(s.story), A = actsOf(s); return !!e && !!A && !(s.rl || {}).wl && canTake(s, s.story) && A.acts.slice(0, s.act).some(a => a.id === e.from); };
+const waitOpen = s => { const e = errandOf(s.story), A = actsOf(s); return !!e && !!A && !(s.rl || {}).wl && canTake(s, s.story) && A.acts.slice(0, s.act).some(a => firstOf(a.id) === e.from); };
 // 走完最後一幕之後，會不會先遇到他
 const tailNext = s => waitOpen({ ...s, act: s.act + 1 });
 const waitSay = (s, k, list) => fresh(s, 'wait-' + k, list).replace(/\{(誰|託付)\}/g, (_, x) => (x === '誰' ? WHO[s.story] : errandOf(s.story).it));
@@ -1819,7 +1826,7 @@ function advance(s, now) {
 }
 function fall(s, now) {
   const left = Object.keys(STORIES).filter(k => !s.seen.includes(k)), st = pick(s, left.length ? left : Object.keys(STORIES).filter(k => k !== s.story));
-  startActs(s); s.oldL = 0; s.oldA = 0; s.oldB = 0; s.then = null; s.story = st; s.mut = pick(s, Object.keys(MUTS).filter(k => k !== s.mut)); s.seen.push(st); s.pace = 1; showLayer(s, ['你們仍在同一稿，但腳下已經是另一個故事'], now);
+  startActs(s); s.oldL = 0; s.oldA = 0; s.oldB = 0; s.then = null; s.story = st; s.mut = pick(s, Object.keys(MUTS).filter(k => k !== s.mut)); s.seen.push(st); s.pace = 1; pickAlt(s); showLayer(s, ['你們仍在同一稿，但腳下已經是另一個故事'], now);
 }
 // 一個場景完結：推進探索步數，到頂便離開這一稿
 function nextStep(s, now) {

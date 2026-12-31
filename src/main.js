@@ -55,7 +55,7 @@ const newChar = () => ({ id: 'c' + Date.now().toString(36) + Math.random().toStr
 const edit = c => { const id = c.id; ds = null; dsNew = false; dsMood = 'calm'; ds = S.standOf(id, () => { if (view === 'edit' && draft.id === id && !dsNew) { ds = S.standOf(id); keep(); } }); draft = structuredClone(c); draft.look = fitLook(draft.look); draft.lines = E.fitLines(draft.lines); draft.facts = [...(draft.facts || [])]; draft.tale = Q.fitTale(draft.tale); draft.stats = { ...T.statsOf(meta, draft) }; ptWas = JSON.stringify(draft.stats); begin(draft, meta.chars.some(x => x.id === id)); go('edit'); cutStart(); };
 const curChar = () => meta.chars.find(c => c.id === meta.cur) || castOf(meta.cur) || meta.chars[0];
 const me_ = () => st && net && st.players.find(p => p.id === net.uid);
-const charFor = c => ({ cid: c.id, name: c.name, bio: c.bio, facts: c.facts, look: c.look, color: c.color, stats: T.statsOf(meta, c), trait: c.trait, persona: c.persona, skill: c.skill, lines: c.lines, known: meta.notes, ed: meta.edits, sk: meta.sk, tale: c.tale, op: meta.ops, co: meta.coda, dr: meta.items.includes('~drip'), nx: meta.nx, lb: meta.lb, nt: fitNt(meta.nt), mt: fitMt(meta.mt), kn: fitPlot(meta.plot).d, ...B.carryOf(meta, c.id, !!(net && net.solo)), gw: T.gwFor(meta, c, !!(net && net.solo)) });
+const charFor = c => ({ cid: c.id, name: c.name, bio: c.bio, facts: c.facts, look: c.look, color: c.color, stats: T.statsOf(meta, c), trait: c.trait, persona: c.persona, skill: c.skill, lines: c.lines, known: meta.notes, ed: meta.edits, sk: meta.sk, tale: c.tale, op: meta.ops, co: meta.coda, va: meta.va, dr: meta.items.includes('~drip'), nx: meta.nx, lb: meta.lb, nt: fitNt(meta.nt), mt: fitMt(meta.mt), kn: fitPlot(meta.plot).d, ...B.carryOf(meta, c.id, !!(net && net.solo)), gw: T.gwFor(meta, c, !!(net && net.solo)) });
 const TX = () => ({ esc, going: !!soloSave() }), dot = '<i class="dot" role="img" aria-label="有新的一節可以長"></i>';
 let ptWas = ''; // 打開捏人頁時的配點。沒有改過便不寫回，因為重新分配樹時可能暫時少了點數
 const DX = { esc, av: c => av(c), cast: castOf };
@@ -679,6 +679,7 @@ function onState(s) {
   if (mp && mp.q && s.phase !== 'lobby') {
     const c = curChar();
     if (s.node && s.node.type === 'open' && c && c.id === mp.cid && openedAt !== s.born) { openedAt = s.born; if (unseen()) meta.opened.push(openKey(c)); meta.ops = [...meta.ops, mp.q.o].slice(-5); saveMeta(); }
+    if (mp.va) { const v = [...meta.va.filter(id => !mp.va.includes(id)), ...mp.va]; if (v.join() !== meta.va.join()) { meta.va = v; saveMeta(); } } // 見過哪些寫法
     if (s.node && s.node.type === 'coda' && mp && mp.co && JSON.stringify(mp.co[s.story]) !== JSON.stringify(meta.coda[s.story])) { meta.coda = { ...meta.coda, [s.story]: mp.co[s.story] }; saveMeta(); }
     if (mp.nt) { const n = joinNt(meta.nt, mp.nt); if (JSON.stringify(n) !== JSON.stringify(fitNt(meta.nt))) { meta.nt = n; saveMeta(); } }
     if (s.layer) { const w = (s.words || []).filter(w => W.WORDS.includes(w) && !meta.wd.includes(w)); if (w.length) { meta.wd = [...meta.wd, ...w]; saveMeta(); } }
