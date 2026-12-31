@@ -1,4 +1,5 @@
 // 自己寫的字多出來的做法。{字} 甚麼都可能是，所以每一句只把它當作一件東西、一個名字或一種聲音。種類次序見 WAY_K，收益在 WAY_FX
+import { mergeInto } from './stories/index.js';
 export const WAY_K = ['heal', 'heal', 'heal', 'self', 'self', 'self', 'ink', 'ink', 'gift', 'gift'];
 export const WAY_FX = { heal: { hpAll: 8 }, self: { selfAll: 6 }, ink: { ink: 12 }, gift: { relic: 1, equip: 1 } };
 // 每個故事十組：[做法, 結果]
@@ -148,6 +149,7 @@ export const WAY = {
     ['邀請賽壬坐到台下，聽「{字}」表演', '她們從來沒有坐過觀眾席，撥開花，坐得很直。甚麼聲音也沒有，她們卻聽得入神。「原來從這裡看，海這樣好看，」右邊的說。白骨起立鼓掌，也不知道是為誰鼓的。觀眾送的禮物漂到船邊，一件很怪，一件合用。']
   ]
 };
+mergeInto(WAY, 'OWN_WAY'); // 新故事的在 stories/ 之下，在這裡併入
 // 結果之後：字跟着隊伍走
 export const FOLLOW = [
   '走出幾步，回頭一看，「{字}」跟了上來。',

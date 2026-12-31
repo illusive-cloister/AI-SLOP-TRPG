@@ -1,4 +1,5 @@
 // 敵人的習慣：開打時寫在名字下面。規則在 engine.js 的戰鬥一節，數字在這裡
+import { mergeInto } from './stories/index.js';
 export const CAP = 5, EAT = 1, THORN = 1, HASTE = 8, HASTE_MAX = 40, ODD_HIT = 50, ODD_UP = 2, EYE = 2, BIG = { 1: 1.3, 2: 1.6, 3: 1.75 }, ODD_MIN = 20, STRAY_P = 0.2;
 export const HABITS = {
   wolf: { n: '記得你的台詞', d: '同一個人連續兩次對牠用同一招，第二次的傷害減半。輪流用不同的招式。' },
@@ -14,4 +15,6 @@ export const HABITS = {
   slipper: { n: '愈跳愈快', d: `每個回合速度 +${HASTE}。用任何減弱它攻擊、減慢它或打斷它的招式，都會令它回到原來的速度。` },
   bones: { n: '記不清歌詞', d: `它每一招都要擲骰，${ODD_HIT} 或以下才打中，但打中會特別痛。` }
 };
+mergeInto(HABITS, 'HABITS'); // 新故事的在 stories/ 之下，在這裡併入
 export const CHARGERS = { oven: [1, 0], bull: [0, 1], statue: [1] }; // 每一輪之中：1 是先蓄力、再出大招，0 是普通出手
+mergeInto(CHARGERS, 'CHARGERS'); // 新故事的在 stories/ 之下，在這裡併入

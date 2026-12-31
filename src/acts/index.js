@@ -26,7 +26,7 @@ import * as sevenMore from './more/seven.js';
 import * as sirensMore from './more/sirens.js';
 import * as raksha5 from './more/raksha5.js';
 import * as trio from './more/trio.js';
-import { EDITS2, MARKS, SOFTEN } from '../edits2.js';
+import { EDITS2, MARKS, SOFTEN } from '../edits2.js'; import { mergeInto } from '../stories/index.js';
 import { GOOD_NEW } from '../more.js'; import { PLAIN_NEW } from '../plain-new.js';
 // 三幕的原樣，只供更新前已走到一半的冒險使用
 export const THREE = { hood, candy, mermaid, snow, maze, skin, bird, raksha, perseus, rapunzel, seven, sirens };
@@ -35,6 +35,7 @@ const MORE1 = { candy: candyMore, raksha: rakshaMore, rapunzel: rapunzelMore };
 const rakshaAll = { ...rakshaMore, ORDER: raksha5.ORDER, ACTS: [rakshaMore.ACT, ...raksha5.ACTS], GO: { ...rakshaMore.GO, ...raksha5.GO }, SINCE: { ...rakshaMore.SINCE, ...raksha5.SINCE }, PATHS: { ...rakshaMore.PATHS, ...raksha5.PATHS }, RULE: { ...rakshaMore.RULE, notice: { ...rakshaMore.RULE.notice, str: raksha5.NOTICE_STR } } };
 // 加寫的幕按 ORDER 插進去。想再加長一個故事，在 more/ 加一個檔案，再在這裡加一行。ACTS 是新幕（可以沒有，也可以幾幕），舊檔案的 ACT 只有一幕
 export const MORE = { hood: hoodMore, candy: { ...candyMore, ...trio.candy }, mermaid: mermaidMore, snow: snowMore, maze: mazeMore, skin: skinMore, bird: birdMore, raksha: { ...rakshaAll, ...trio.raksha }, perseus: perseusMore, rapunzel: { ...rapunzelMore, ...trio.rapunzel }, seven: sevenMore, sirens: sirensMore };
+mergeInto(THREE, 'ACTS'); mergeInto(MORE, 'MORE'); // 新故事的幕在 stories/ 之下：ACTS 是前三幕，MORE 是其餘的幕、節點、本地句子和自己的現象
 const addOf = x => x.ACTS || (x.ACT ? [x.ACT] : []);
 const longer = (m, x) => ({ ...m, ACTS: x.ORDER.map((id, i) => { const a = [...addOf(x), ...m.ACTS].find(a => a.id === id); return { ...a, ...((x.GO || {})[id] ? { go: x.GO[id] } : {}), ...(i === x.ORDER.length - 1 ? { since: { ...a.since, ...x.SINCE } } : {}) }; }) });
 const make = more => Object.fromEntries(Object.entries(THREE).map(([k, m]) => [k, more[k] ? longer(m, more[k]) : { ...m, ACTS: m.ACTS.map(a => ({ ...a })) }]));

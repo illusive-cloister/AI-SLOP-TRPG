@@ -1,6 +1,7 @@
 // 裝備、異物、紀念品的圖示。與成就印章（feats.js 的 seal）同一套：24×24、實心底（每類一個顏色）、底色鏤空，只用直線。
 // 底的外形代表類別：武器是菱形、頭面是尖頂、衣着有領口、鞋履是梯形、飾物是吊牌、異物是缺角方塊、紀念品是摺角的紙、受託的紀念品是六角。
 // 每件是 [鏤空, 鏤空之上的細節（與底同色）]。新物件未有圖示時，自動用該類別的底加一個小菱形。
+import { mergeInto } from './stories/index.js';
 export const PLATE = {
   hand: 'M12 .5L23.5 12 12 23.5.5 12z', head: 'M12 1L23 9v14H1V9z', body: 'M1 2h7l4 4.5L16 2h7v20H1z', feet: 'M6 2h12l5.5 20H.5z', charm: 'M2 1h20v13L12 23.5 2 14z',
   relic: 'M4 .5h16V4h3.5v16H20v3.5H4V20H.5V4H4z', keep: 'M3 1h12.5L21 6.5V23H3z', errand: 'M6 1.5h12L24 12l-6 10.5H6L0 12z'
@@ -134,6 +135,7 @@ export const ICON = {
   'mt:mtA': ['M5 8.4h14v9.2H5z', 'M7 10.8h10V12H7zM7 14h4.4v1.2H7z'],
   'mt:mtC': ['M14.8 6.4l3.4 3.4-8.4 8.4-4.4 1 1-4.4z', 'M13 8.4l3.4 3.4-1 1L12 9.4z']
 };
+mergeInto(ICON, 'ICON'); // 新故事的在 stories/ 之下，在這裡併入
 // 受託的紀念品（errand-故事＋0、1、2、own）：每個故事一個圖，下面的方點是第幾件，菱形是物主那一份
 const ERRAND = {
   maze: ['M6.6 4.6h10.8v2H6.6zM15.4 4.6h2v10.8h-2zM6.6 13.4h10.8v2H6.6zM6.6 8.4h2v7h-2zM6.6 8.4h7v1.8h-7z', ''],
@@ -149,6 +151,7 @@ const ERRAND = {
   seven: ['M7.8 6.8h3.4L12 4h1.8l-.4 2.8h2.8l2.4 3.4-2.4 5.4H7.8l-2.4-5.4z', 'M18.6 10.2l-3.2-.8 1.4-2.6h2z'],
   sirens: ['M9 4.4h9v2.4h-7.2v5.8l-2.4 2.8L5.6 13 9 10.4zM16.2 4.4H18v6l-2.4 2.8-2.6-2.6 3.2-2z', '']
 };
+mergeInto(ERRAND, 'ERRAND_ICON'); // 新故事的在 stories/ 之下，在這裡併入
 const PIP = ['M11 17.4h2v2h-2z', 'M9 17.4h2v2H9zM13 17.4h2v2h-2z', 'M7.4 17.4h2v2h-2zM11 17.4h2v2h-2zM14.6 17.4h2v2h-2z'], OWNER = 'M12 16.4l2.4 2.3L12 21l-2.4-2.3z';
 const SPARE = 'M12 8.4l3.6 3.8L12 16l-3.6-3.8z';
 // kind：hand、head、body、feet、charm、relic、keep。on 為 false 時只畫虛線外框，與未得到的成就一樣

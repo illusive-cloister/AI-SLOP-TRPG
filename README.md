@@ -28,7 +28,7 @@
 - `src/origins.js`：不同特質留意到的事，以及特質獨有的選項。`node test/origins.mjs` 檢查執行者並量度出現次數。
 - `src/stand.js`：玩家上傳的立繪。負責縮小、保留透明、存在裝置（IndexedDB）和顯示。測試是 `node test/stand.mjs`。
 - `src/pack.js`、`src/dict.js`：房間資料的壓縮格式。`dict.js` 一個字也不可改。多人立繪與資料庫規則的測試是 `node test/net-stand.mjs`，需要模擬器。
-- `src/stories/`：新故事，一個檔案一個故事，包括事件、改字、專屬做法、碎片、託付和插圖。加故事時加一個檔案，再在 `index.js` 加一行，並把 `engine.js` 的 `VER` 加一。
+- `src/stories/`：新故事，一個檔案一個故事，所有資料都可以放在裡面，自動併入各張表。步驟和欄位見 [tools/new-story.md](tools/new-story.md)；`node tools/story-check.mjs <編號>` 會列出還欠甚麼。`src/blank-way.js` 是玩家自己寫的字多出來的做法。
 - `src/seep.js`：角色原本的世界在途中重提的句子，每種世界十句。
 - `src/shards.js`：碎片、跨頁和跨層任務的文字、標籤與圖示。新增一種碎片只需要改這個檔案：`MOTIFS` 加一項、最少兩個故事貼標籤、`BORROW` 和 `PASS` 各十句。新增故事時，`TAGS`、`TRACE`、`CARRY` 都要有。`node test/shards.mjs` 會檢查有沒有漏。
 - `src/slip.js`：旁白開口一小幕的文字。測試是 `node test/slip.mjs`。

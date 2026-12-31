@@ -1,5 +1,6 @@
 // v0.59 裝備與套裝的文字。全部公開可用，沒有主線劇透，沒有寫任何數值。
 // 代入詞：{名字}（穿着的人）、{敵名}、{招}（敵人那一招）
+import { mergeInto } from './stories/index.js';
 
 // 十五件新裝備
 export const GEAR15 = {
@@ -47,6 +48,7 @@ export const SET = {
   // 樂評
   sirens: { n: '散場之後', x: '主唱沒有開口，伴奏用的鈴沒有舌，觀眾有一半綁着。即使如此，全場沒有人離開。樂評人給了很高的評價，寄出評論的船至今還在原地。' },
 };
+mergeInto(SET, 'SET'); // 新故事的在 stories/ 之下，在這裡併入
 
 // 套裝效果發生的一刻，只寫看見甚麼
 export const FIRE = {

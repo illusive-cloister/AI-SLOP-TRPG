@@ -144,6 +144,7 @@ export const EQUIP = {
   laces: { ...G15.laces, k: 'body', d: '魅力 +5，速度 +10', st: { cha: 5 }, spd: 10 },
   mastcoat: { ...G15.mastcoat, k: 'body', d: '體魄 +5，意志 +5', st: { str: 5, wil: 5 } }
 };
+mergeInto(EQUIP, 'EQUIP'); // 新故事的在 stories/ 之下，在這裡併入
 
 // 異物：全隊共用
 export const RELICS = {
