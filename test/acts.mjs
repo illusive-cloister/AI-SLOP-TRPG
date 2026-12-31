@@ -1,12 +1,15 @@
 // 分幕的故事：次序、記號、結尾、繞路、舊存檔、跨頁和墜落
-import * as E from '../src/engine.js'; import * as C from '../src/content.js'; import { ACTS, ACTS_OLD, fitCoda } from '../src/acts.js'; import { EDITS, WORDS, version } from '../src/words.js'; import { WAYS } from '../src/ways.js'; import { WAY } from '../src/origins.js'; import { fitTale } from '../src/tales.js'; import { join, meta } from '../src/store.js';
+import * as E from '../src/engine.js'; import * as C from '../src/content.js'; import { ACTS, ACTS_OLD, fitCoda, firstOf } from '../src/acts.js'; import { EDITS, WORDS, version } from '../src/words.js'; import { WAYS } from '../src/ways.js'; import { WAY } from '../src/origins.js'; import { fitTale } from '../src/tales.js'; import { join, meta } from '../src/store.js';
 const ok = (n, x) => { console.log(x ? '✓' : '✗', n); if (!x) process.exitCode = 1; };
 const KS = Object.keys(ACTS), bad = [], BAD = /[{}]|undefined|從前(?!面)|我不記得|切書|封面|訂單|未完(?!成)|slop/i;
-for (const k of KS) {
-  const A = ACTS[k], evs = A.acts.map(a => C.EVENTS.find(e => e.id === a.id)); if (A.acts.length < 3 || A.acts.length > 5 || evs.some(e => !e || e.s !== k)) bad.push(k + ' 幕數');
+// 每幕有幾款寫法的故事：逐款當作一份來查；picked 是某一稿實際抽到的幕
+const sheets = k => { const A = ACTS[k], n = 1 + Math.max(0, ...Object.values(A.alt || {}).map(l => l.length)); return Array.from({ length: n }, (_, j) => ({ ...A, acts: A.acts.map(a => (j && ((A.alt || {})[a.id] || [])[j - 1]) || a) })); };
+const picked = (k, alt) => ACTS[k].acts.map((a, i) => (alt && ((ACTS[k].alt || {})[a.id] || []).find(x => x.id === alt[i])) || a);
+for (const k of KS) for (const A of sheets(k)) {
+  const evs = A.acts.map(a => C.EVENTS.find(e => e.id === a.id)); if (A.acts.length < 3 || A.acts.length > 5 || evs.some(e => !e || e.s !== k)) bad.push(k + ' 幕數');
   if (Object.keys(C.MUTS).some(m => !A.mut[m])) bad.push(k + ' 異變'); if (A.end.mess.length < 10) bad.push(k + ' 結尾不足十段');
-  for (const [p, a] of [...['fight', 'rest', 'shop'].map(p => [p, A.paths[p]]), ...A.acts.slice(1).map(a => [a.id, A.paths.to[a.id]])]) if (new Set(a).size < 10) bad.push(k + ' ' + p);
-  const marks = A.acts.map(a => [...a.marks, ...Object.values(a.editMark)].filter(Boolean)), Z = A.acts.length - 1, S = A.acts[Z].since; if (!S || !S.none || !A.end.since.none || !A.end.since.edit) bad.push(k + ' 欠預設句');
+  for (const [p, a] of [...['fight', 'rest', 'shop'].map(p => [p, A.paths[p]]), ...A.acts.slice(1).map(a => [a.id, A.paths.to[firstOf(a.id)]])]) if (new Set(a).size < 10) bad.push(k + ' ' + p);
+  const marks = A.acts.map((_, i) => sheets(k).flatMap(B => [...B.acts[i].marks, ...Object.values(B.acts[i].editMark)]).filter(Boolean)), Z = A.acts.length - 1, S = A.acts[Z].since; if (!S || !S.none || !A.end.since.none || !A.end.since.edit) bad.push(k + ' 欠預設句');
   for (const x of Object.keys(S || {})) if (x !== 'none' && x !== 'tally' /* 看穿着留下的記號，v59 測試另查 */ && !marks.slice(0, Z).flat().includes(x)) bad.push(`${k} 沒有人留下的記號 ${x}`);
   for (const x of Object.keys(A.end.since)) if (!['none', 'edit', 'fight', ...marks[Z]].includes(x)) bad.push(`${k} 結尾用了沒有的記號 ${x}`);
   for (const x of A.end.mess) if (x.no && !marks.flat().includes(x.no)) bad.push(`${k} 排除了沒有的記號 ${x.no}`);
@@ -30,8 +33,8 @@ function run(n, g, opt = {}) {
     const nd = s.node;
     if (s.pid !== last) {
       last = s.pid; if (JSON.stringify(s).includes('undefined')) bad.push('undefined');
-      if (nd.type === 'layer') { cur = ACTS[s.story] ? { dn: 0, k: s.story, ev: [], coda: null, path: [], det: 0, max: 0, L: s.layer, words: (nd.words || []).length, x2: nd.x2, mut: s.mut, side: 0 } : null; if (cur) vis.push(cur); }
-      if (cur && nd.type === 'event' && ACTS[cur.k].acts.some(a => a.id === nd.id)) { cur.ev.push(nd.id); cur.at = (cur.at || 0) + (nd.at ? 1 : 0); cur.det = 0; if (cur.ev.length === ACTS[cur.k].acts.length) { cur.go = nd.go; cur.marks = [...s.marks]; } if (/[{}]|undefined/.test(JSON.stringify([nd.x, nd.go, nd.o.map(o => [o.t, o.ok])]).replace(/[{}]/g, m => m))) cur.bad = 1; }
+      if (nd.type === 'layer') { cur = ACTS[s.story] ? { dn: 0, k: s.story, ev: [], coda: null, path: [], det: 0, max: 0, L: s.layer, words: (nd.words || []).length, x2: nd.x2, mut: s.mut, side: 0, acts: picked(s.story, s.alt) } : null; if (cur) vis.push(cur); }
+      if (cur && nd.type === 'event' && cur.acts.some(a => a.id === nd.id)) { cur.ev.push(nd.id); cur.at = (cur.at || 0) + (nd.at ? 1 : 0); cur.det = 0; if (cur.ev.length === ACTS[cur.k].acts.length) { cur.go = nd.go; cur.marks = [...s.marks]; } if (/[{}]|undefined/.test(JSON.stringify([nd.x, nd.go, nd.o.map(o => [o.t, o.ok])]).replace(/[{}]/g, m => m))) cur.bad = 1; }
       if (nd.type === 'tempt' || nd.ch !== undefined || nd.mt || nd.see2) { if (cur && !cur.coda && !s.then) cur.side++; gaps[s.layer] = (gaps[s.layer] || 0) + 1; }
       if (cur && nd.type === 'path' && !nd.to) { cur.path.push(nd.o.map(o => o.to)); if (!nd.x && !nd.pre) cur.bad = 1; }
       if (cur && nd.type === 'coda') { cur.coda = nd; cur.end = [...s.marks]; }
@@ -48,13 +51,13 @@ function run(n, g, opt = {}) {
   return { gaps, vis, s, stuck: s.phase !== 'end' && 'long' };
 }
 const all = [], stuck = []; let twice = 0; for (let g = 0; g < 240; g++) { const r = run(1 + g % 4, g, { hp: 1, straight: g % 3 === 0, leap: g % 5 === 0 }); if (r.stuck) stuck.push(r.stuck); all.push(...r.vis); if (Object.values(r.gaps || {}).some(n => n > 1)) twice++; }
-const want = v => ACTS[v.k].acts.map(a => a.id).join(), done = all.filter(v => v.coda);
+const want = v => v.acts.map(a => a.id).join(), done = all.filter(v => v.coda);
 ok(`每局都走得完${stuck.length ? '：' + stuck[0] : ''}`, !stuck.length);
 ok(`各幕依次出現，走完才有結尾（${done.length}／${all.length} 次走到結尾）`, done.length > 20 && done.every(v => v.ev.join() === want(v)) && all.every(v => want(v).startsWith(v.ev.join())));
 ok('兩幕之間最多繞路一次；自己的事只在走完一稿之後，每次最多一件', all.every(v => v.max <= 1 && !v.side) && !twice); ok(`三、四幕的故事每稿通常只繞路一次（多過一次 ${all.filter(v => v.dn > 1).length}／${all.length}，都因為撤退或耽擱）`, all.filter(v => v.dn > 1).length < all.length * 0.15); ok('一般的岔路必有往下一幕的路', all.flatMap(v => v.path).filter(p => p.includes('event')).length > all.length * 0.6 && all.flatMap(v => v.path).every(p => p.filter(x => x === 'event').length <= 1 && new Set(p).size === p.length));
 ok('每稿兩個字，第一稿多一個空白的字（墜落進來的不另給）；異變用這個故事自己的句子', all.every(v => (v.words === 3 || v.words === 0 || v.L > 1) && v.x2 === ACTS[v.k].mut[v.mut]) && all.some(v => v.L > 1 && v.words === 2)); ok('文字沒有漏字', all.every(v => !v.bad));
-ok('最後一幕和結尾都回應之前的選擇', done.every(v => { const A = ACTS[v.k], Z = A.acts.length - 1, S = A.acts[Z].since; const m = v.marks.slice(0, Z).reverse().find(x => x && S[x]) || 'none'; return v.go && v.go.endsWith(S[m]) && v.coda.x.startsWith(A.end.since[v.end[Z]] || A.end.since.none) && !v.end.includes(A.end.mess[v.coda.i].no); }));
-ok('室內的一幕沒有戶外的環境句', done.every(v => v.at === ACTS[v.k].acts.filter(a => !a.indoor).length));
+ok('最後一幕和結尾都回應之前的選擇', done.every(v => { const A = { ...ACTS[v.k], acts: v.acts }, Z = A.acts.length - 1, S = A.acts[Z].since; const m = v.marks.slice(0, Z).reverse().find(x => x && S[x]) || 'none'; return v.go && v.go.endsWith(S[m]) && v.coda.x.startsWith(A.end.since[v.end[Z]] || A.end.since.none) && !v.end.includes(A.end.mess[v.coda.i].no); }));
+ok('室內的一幕沒有戶外的環境句', done.every(v => v.at === v.acts.filter(a => !a.indoor).length));
 { let w = 0, n = 0; for (let g = 0; g < 400; g++) { let s = E.newRoom({ code: E.SOLO, seed: g * 13, host: 'p0', settings: { diff: 1, tutorial: false, intro: false, timer: 0 } }); s = E.reduce(s, { type: 'join', id: 'p0', char: { name: '甲', stats: st, trait: 'watch', skill: 'heavy' }, now: 1 }); s = E.reduce(s, { type: 'start', id: 'p0', now: 2 }); const i = s.node.o.findIndex(o => ACTS[o.story]); if (i < 0) continue; s = E.reduce(s, { type: 'vote', id: 'p0', i, now: 3 }); for (let k = 0; k < 4 && ['own', 'layer'].includes(s.node.type); k++) s = E.reduce(s, { type: 'ready', id: 'p0', now: 4 }); if (s.node.type === 'song') s = E.reduce(E.reduce(s, { type: 'vote', id: 'p0', i: 0, now: 5 }), { type: 'ready', id: 'p0', now: 6 }); n++; if (s.node.type === 'event' && s.words.every(x => E.canWord(s, s.node.id, x))) w++; } ok(`出發的第一幕必定改得到字（${w}/${n}）`, n > 0 && w === n); }
 // 看過的結尾
 { const co = Object.fromEntries(KS.map(k => [k, Array.from({ length: ACTS[k].end.mess.length - 1 }, (_, i) => i)])); let hit = 0, n = 0; for (let g = 0; g < 60; g++) for (const v of run(1, g + 900, { hp: 1, straight: 1, co }).vis) if (v.coda && v.k && n++ < 999 && v.coda.i === ACTS[v.k].end.mess.length - 1) hit++; ok(`未看過的結尾先出（${hit}/${n}）`, n > 5 && hit === n);

@@ -35,24 +35,30 @@ const MORE1 = { candy: candyMore, raksha: rakshaMore, rapunzel: rapunzelMore };
 const rakshaAll = { ...rakshaMore, ORDER: raksha5.ORDER, ACTS: [rakshaMore.ACT, ...raksha5.ACTS], GO: { ...rakshaMore.GO, ...raksha5.GO }, SINCE: { ...rakshaMore.SINCE, ...raksha5.SINCE }, PATHS: { ...rakshaMore.PATHS, ...raksha5.PATHS }, RULE: { ...rakshaMore.RULE, notice: { ...rakshaMore.RULE.notice, str: raksha5.NOTICE_STR } } };
 // 加寫的幕按 ORDER 插進去。想再加長一個故事，在 more/ 加一個檔案，再在這裡加一行。ACTS 是新幕（可以沒有，也可以幾幕），舊檔案的 ACT 只有一幕
 export const MORE = { hood: hoodMore, candy: { ...candyMore, ...trio.candy }, mermaid: mermaidMore, snow: snowMore, maze: mazeMore, skin: skinMore, bird: birdMore, raksha: { ...rakshaAll, ...trio.raksha }, perseus: perseusMore, rapunzel: { ...rapunzelMore, ...trio.rapunzel }, seven: sevenMore, sirens: sirensMore };
-mergeInto(THREE, 'ACTS'); mergeInto(MORE, 'MORE'); // 新故事的幕在 stories/ 之下：ACTS 是前三幕，MORE 是其餘的幕、節點、本地句子和自己的現象
+mergeInto(THREE, 'ACTS'); mergeInto(MORE, 'MORE');
+// 同一幕的其他寫法：{ 故事: { 第一款的編號: [其餘各款] } }。每次走進故事，每一幕抽一款，優先抽未見過的（engine.js 的 pickAlt）。舊故事想補第二款，在這裡加一項便可以
+export const ALT = mergeInto({}, 'ALT'); // 新故事的幕在 stories/ 之下：ACTS 是前三幕，MORE 是其餘的幕、節點、本地句子和自己的現象
 const addOf = x => x.ACTS || (x.ACT ? [x.ACT] : []);
 const longer = (m, x) => ({ ...m, ACTS: x.ORDER.map((id, i) => { const a = [...addOf(x), ...m.ACTS].find(a => a.id === id); return { ...a, ...((x.GO || {})[id] ? { go: x.GO[id] } : {}), ...(i === x.ORDER.length - 1 ? { since: { ...a.since, ...x.SINCE } } : {}) }; }) });
 const make = more => Object.fromEntries(Object.entries(THREE).map(([k, m]) => [k, more[k] ? longer(m, more[k]) : { ...m, ACTS: m.ACTS.map(a => ({ ...a })) }]));
+// 其他寫法跟第一款共用過場句子以外的資料；最後一幕的每一款都接得住前面各幕留下的記號
+const withAlt = D => { for (const [k, t] of Object.entries(ALT)) { const m = D[k], last = m.ACTS[m.ACTS.length - 1], more = (MORE[k] || {}).SINCE; m.ALT = Object.fromEntries(Object.entries(t).map(([id, a]) => [id, a.map(x => ({ ...x, ...(id === last.id ? { since: { ...x.since, ...more } } : {}) }))])); } return D; };
+export const actsIn = m => [...m.ACTS, ...Object.values(m.ALT || {}).flat()]; // 一個故事的所有幕，連其他寫法
+const lastOf = m => { const l = m.ACTS[m.ACTS.length - 1]; return [l, ...((m.ALT || {})[l.id] || [])]; };
 // MID：v0.50 或以前走到一半的一稿照舊走完
-export const DATA = make(MORE), MID = make(MORE1);
-export const ALL_ACTS = Object.values(DATA).flatMap(m => m.ACTS);
+export const DATA = withAlt(make(MORE)), MID = make(MORE1);
+export const ALL_ACTS = Object.values(DATA).flatMap(actsIn);
 for (const k of [...Object.values(MORE), raksha5]) if (k.EDITS2) for (const [id, e] of Object.entries(k.EDITS2)) EDITS2[id] = e;
 
 // 三招新技能的專屬做法
-for (const { act, ...w } of WAY58) for (const D of [DATA, MID]) for (const m of Object.values(D)) for (const a of m.ACTS) if (a.id === act && !a.ways.includes(w)) a.ways = [...a.ways, w];
+for (const { act, ...w } of WAY58) for (const D of [DATA, MID]) for (const m of Object.values(D)) for (const a of actsIn(m)) if (a.id === act && !a.ways.includes(w)) a.ways = [...a.ways, w];
 // 改字的正文（src/edits2.js）補回的記號、換過的可改詞和緩和過的效果，套用到各幕的資料上
-for (const D of [DATA, MID]) for (const [id, w, mark, x] of MARKS) { const m = Object.values(D).find(m => m.ACTS.some(a => a.id === id)), a = m.ACTS.find(a => a.id === id), last = m.ACTS[m.ACTS.length - 1]; a.editMark = { ...a.editMark, [w]: mark }; last.since = { ...last.since, [mark]: x }; }
+for (const D of [DATA, MID]) for (const [id, w, mark, x] of MARKS) { const m = Object.values(D).find(m => actsIn(m).some(a => a.id === id)), a = actsIn(m).find(a => a.id === id); a.editMark = { ...a.editMark, [w]: mark }; for (const last of lastOf(m)) last.since = { ...last.since, [mark]: x }; }
 for (const a of ALL_ACTS) if (EDITS2[a.id].at) a.edit.at = EDITS2[a.id].at;
 for (const [id, t, k, fx] of SOFTEN) ALL_ACTS.find(a => a.id === id).o.find(o => o.t.startsWith(t))[k] = fx;
 // 新的字多出來的路。edit 是各份資料共用的；記號要逐份補上，因為最後一幕的 since 各有一份
 for (const g of GOOD_NEW) {
-  EDITS2[g.act].good[g.w] = { x: g.x, t: g.t }; for (const D of [DATA, MID, THREE]) for (const m of Object.values(D)) { const a = m.ACTS.find(a => a.id === g.act), last = m.ACTS[m.ACTS.length - 1]; if (!a) continue; a.edit.to[g.w] = { a: g.a, ok: g.ok, fx: g.fx }; if (g.mark) a.editMark = { ...a.editMark, [g.w]: g.mark }; if (g.since) last.since = { ...last.since, [g.mark]: g.since }; }
+  EDITS2[g.act].good[g.w] = { x: g.x, t: g.t }; for (const D of [DATA, MID, THREE]) for (const m of Object.values(D)) { const a = actsIn(m).find(a => a.id === g.act); if (!a) continue; a.edit.to[g.w] = { a: g.a, ok: g.ok, fx: g.fx }; if (g.mark) a.editMark = { ...a.editMark, [g.w]: g.mark }; if (g.since) for (const last of lastOf(m)) last.since = { ...last.since, [g.mark]: g.since }; }
 }
 // 新字逐幕的寫法
 for (const [id, a] of Object.entries(PLAIN_NEW)) Object.assign(EDITS2[id].plain, a);

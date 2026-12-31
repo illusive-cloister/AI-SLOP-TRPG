@@ -25,9 +25,9 @@ export function inkBox(x, to, n = 1) {
   n = Math.max(1, Math.min(has, n)); return `<h2 id="ask-t">${put(U.ink.ask, { 數: n, 乙: x.esc(t.name) })}</h2><p class="sm">你有 ${has} 滴墨。送出之後立即到對方手上，不能收回。</p>${ms.length > 1 ? `<div class="chips" role="group" aria-label="送給誰">${ms.map(p => btn('inkto', x.esc(p.id), `${x.esc(p.name)}${p.away ? '（離線）' : `　${p.ink || 0} 滴`}`, p === t ? 'on' : '', !!p.away)).join('')}</div>` : ''}${amount('amt', n, has)}<div class="row"><button class="go" data-a="inkyes" data-cost="送出之後不能收回">${U.ink.yes}</button><button data-a="close">${U.ink.no}</button></div>`;
 }
 export const inkAsk = (x, to, n) => put(U.ink.ask, { 數: n, 乙: (x.st.players.find(p => p.id === to) || {}).name || '' });
-export const giftable = (x, k) => x.st.purse && x.me && mates(x).some(p => !p.away && x.me[k] && !x.C.EQUIP[x.me[k]].own) && !['lobby', 'end', 'combat'].includes(x.st.phase);
+export const giftable = (x, k) => x.st.purse && x.me && mates(x).some(p => !p.away && x.me[k] && !x.C.EQUIP[x.me[k]].own && !x.E.onLoan(x.me, k)) && !['lobby', 'end', 'combat'].includes(x.st.phase);
 export function gearBox(x, k) {
-  const g = x.E.gearIn(x.me, k); if (!g) return ''; const row = p => { const t = x.E.gearIn(p, k), ok = x.E.canOffer(x.st, x.me, p, k); return btn('offerto', `${k}:${x.esc(p.id)}`, `<b>${x.esc(p.name)}</b><small>${p.away ? '離線，暫時不能收' : !t ? '這一格是空的' : x.C.EQUIP[p[k]].own ? `「${t.n}」不能離開主人` : p[k] === x.me[k] ? '已經有一件一樣的' : `用「${t.n}」交換：${t.d}`}</small>`, '', !ok, `對方收下後，「${g.n}」便歸對方`); };
+  const g = x.E.gearIn(x.me, k); if (!g) return ''; const row = p => { const t = x.E.gearIn(p, k), ok = x.E.canOffer(x.st, x.me, p, k); return btn('offerto', `${k}:${x.esc(p.id)}`, `<b>${x.esc(p.name)}</b><small>${p.away ? '離線，暫時不能收' : !t ? '這一格是空的' : x.C.EQUIP[p[k]].own ? `「${t.n}」不能離開主人` : x.E.onLoan(p, k) ? `「${t.n}」是借來的，不能轉手` : p[k] === x.me[k] ? '已經有一件一樣的' : `用「${t.n}」交換：${t.d}`}</small>`, '', !ok, `對方收下後，「${g.n}」便歸對方`); };
   return `<h2>把「${g.n}」送給誰？</h2><p class="sm">${g.d}。對方收下才算數。對方同一格已有裝備，便會互相交換。轉手不會回復生命或自我。${x.st.offer ? '<br><b>正在等另一件裝備有人收下，請稍後再試。</b>' : ''}</p><div class="opts">${mates(x).map(row).join('')}</div><button data-a="close">${U.ink.no}</button>`;
 }
 

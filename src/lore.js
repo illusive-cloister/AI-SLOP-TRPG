@@ -1,7 +1,7 @@
 // 九個故事各自的現象。規矩只寫在這裡和製作筆記，不可寫進畫面、說明、更新紀錄或 README；數字有變，便必定有一句話。
 // 句子在 src/acts/more/ 各檔案的 RULE。H 是 engine.js 借給這裡用的工具。s.rl 只屬於這一稿；s.vo（寄存的聲音）和 s.ownL（自我上限）會跨到下一稿
 import { RULE } from './acts.js';
-import { STATS, STORIES } from './content.js';
+import { STATS, STORIES } from './content.js'; import { setCount } from './sets.js';
 const CN = ['', '一', '兩', '三', '四', '五', '六', '七', '八', '九', '十'], CN1 = ['', '一', '二', '三', '四', '五', '六', '七', '八'];
 const EYE = 5, EYES = 3, VOICE = 10, FACE = 25, STEP = 5, STEPS = 2, THREAD = 5, STONE = 2, SEVEN0 = 3;
 const SINK = [0, 1, 2, 3], SONG_SELF = [1, 2, 3];
@@ -65,6 +65,8 @@ export default H => {
     // 每一幕開頭
     lead(s, node, A) {
       const r = rl(s), last = s.act === A.acts.length - 1, k = H.ruleOf(s), pre = (g, m) => { node.pre = say(s, k, g, m); };
+      // kind 是共用的現象，新故事直接在 RULE 寫。worn：旁人按隊中穿這一套最多的人反應；曾經說過真話的，後兩幕多一句
+      if ((RULE[k] || {}).kind === 'worn') { const p = up(s).slice().sort((a, b) => setCount(b, k) - setCount(a, k))[0], n = p ? setCount(p, k) : 0; if (p) pre(n > 2 ? 'bow' : n ? 'peek' : 'plain', { 名字: p.name }); if (p && s.act > 1 && s.marks.includes('truth')) node.pre = [node.pre, say(s, k, 'truth', { 名字: p.name })].filter(Boolean).join('\n\n'); }
       if (k === 'hood' && s.act) { if (last && r.step) { pre('late'); node.rm = { all: -STEP * r.step }; told(node, `狼先到了：這一幕全部判定 −${STEP * r.step}，狼的生命 +${10 * r.step}%`); } else if (r.sw && r.step) { pre('step'); told(node, `繞了路，狼領先${CN[r.step]}步：${ahead(r)}`); } else if (!r.step) pre('ahead'); r.sw = 0; }
       if (k === 'maze') { const n = r.th ?? THREAD; if (n > 0) pre(n > 2 ? 'long' : 'short'); if (r.sp) { node.pre = [say(s, k, 'spend'), node.pre].filter(Boolean).join('\n\n'); r.sp = 0; told(node, n ? `繞了路，線團短了一段，還有${CN[n]}段` : '繞了路，線團用完了'); } }
       if (k === 'bird' && !s.act) { const p = up(s).filter(p => p.sk > 0); if (p.length) { const q = H.pick(s, p); pre('know', { 數: q.sk > 10 ? `${q.sk} 粒` : CN[q.sk] + '粒' }); } }

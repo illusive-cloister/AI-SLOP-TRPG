@@ -2,7 +2,7 @@
 import { mergeInto } from './stories/index.js';
 import * as FT from './fight-text.js';
 import { GEAR15 as G15 } from './set-text.js';
-import { DATA } from './acts/index.js'; import { MUTS_NEW } from './muts-text.js'; import { CORS_RENAME, CORS_NEW } from './cors-text.js';
+import { DATA, actsIn } from './acts/index.js'; import { MUTS_NEW } from './muts-text.js'; import { CORS_RENAME, CORS_NEW } from './cors-text.js';
 export const STATS = { str: '體魄', dex: '靈巧', int: '知識', wil: '意志', cha: '魅力' };
 
 export const TRAITS = {
@@ -43,7 +43,7 @@ export const STORIES = {
   bird: { door: '門後只有風，和一粒石子落水的聲音。', n: '填海', src: '取材自《山海經》精衛與燭龍', cast: ['銜石的鳥', '沒有盡頭的海'], enemy: 'dragon' }
 };
 
-export const EVENTS = Object.entries(DATA).flatMap(([s, m]) => m.ACTS.map(a => ({ id: a.id, s, n: a.n, x: a.x, o: a.o.map(({ mark, ...o }) => o) }))); // 正文在 src/acts/
+export const EVENTS = Object.entries(DATA).flatMap(([s, m]) => actsIn(m).map(a => ({ id: a.id, s, n: a.n, x: a.x, o: a.o.map(({ mark, ...o }) => o) }))); // 正文在 src/acts/
 
 // 基礎異變：每稿必定出現一個。mod 改變判定，ex 是加進每個事件的額外選項。
 export const MUTS = {
@@ -261,8 +261,9 @@ export const SKILLS = {
 };
 export const STARTERS = ['heavy', 'dash', 'read', 'talk', 'calm', 'flurry', 'trip', 'cover', 'trap', 'salve', 'taunt', 'hum', 'stare', 'wish', 'blot', 'chat', 'decoy'];
 // 每種特質的專屬技能
+mergeInto(SKILLS, 'SKILLS'); export const LEAD_LINES = mergeInto({}, 'LEAD_LINES'), LAND_LINES = mergeInto({}, 'LAND_LINES');
 // 能否連續使用，一律寫進說明。之後新增技能也由這裡補上；cool 是用過之後第幾回合才能再用，自己寫好限制的技能不用補
-export const LIMIT = k => (k.sure || k.cool ? '' : k.base ? '每回合都可以用。' : '用過之後，要隔一回合才能再用。');
+export const LIMIT = k => (k.sure || k.once || k.cool ? '' : k.base ? '每回合都可以用。' : '用過之後，要隔一回合才能再用。');
 for (const k of Object.values(SKILLS)) k.d += LIMIT(k);
 // 沒有武器時不會多一招，只用基本的「攻擊」。內置角色可以用 bare 指定自己的一招。fist 只為讀取舊存檔的戰鬥紀錄而保留
 export const BARE = null;
@@ -576,4 +577,7 @@ export const NOTES = [
 ];
 
 // 新故事放在 src/stories/，在這裡併入
-mergeInto(STORIES, 'STORY'); mergeInto(ENEMIES, 'ENEMY'); for (const k of Object.keys(DATA)) Object.assign(STORIES[k], DATA[k].STORY);
+mergeInto(STORIES, 'STORY'); mergeInto(ENEMIES, 'ENEMY');
+// 故事首領：某些故事最後一幕之後必定要打的一場。不是終局首領，也不會在別的故事出現，所以不列入 ENEMIES 的名單，只能按編號查到
+export const STORY_BOSS = mergeInto({}, 'STORY_BOSS'); for (const [k, b] of Object.entries(STORY_BOSS).flatMap(([k, b]) => [[k, b], ...(b.alt ? [[k, b.alt]] : [])])) Object.defineProperty(ENEMIES, b.id, { value: { ...b, s: k }, enumerable: false });
+ for (const k of Object.keys(DATA)) Object.assign(STORIES[k], DATA[k].STORY);
