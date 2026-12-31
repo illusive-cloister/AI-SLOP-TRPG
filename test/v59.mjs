@@ -22,7 +22,7 @@ const wearSet = (p, k, n = 3) => { for (const x of Object.keys(C.SLOTS)) p[x] = 
 /* 資料 */
 { const bad = [], gear = Object.keys(C.EQUIP).filter(id => !C.EQUIP[id].own); for (const k in C.STORIES) { const X = SETS[k]; if (!X || new Set(X.items.map(id => C.EQUIP[id].k)).size !== X.items.length || !X.at[2] || !X.at[3] || !TX.SET[k].n || !TX.SET[k].x) bad.push(k); }
   for (const id of gear) { if (!setOf(id)) bad.push(id); if (!Object.hasOwn(ICON, id)) bad.push('圖' + id); const h = setBox(id, {}); if (ODD.test(h) || !h.includes('兩件')) bad.push('述' + id); } for (const k in TX.FIRE) if (new Set(TX.FIRE[k]).size < 10) bad.push('句' + k);
-  ok(!bad.length && gear.length === 36, '十二個故事各一套，每套三件都在不同的格；三十六件都有歸屬、說明和圖示', bad); }
+  ok(!bad.length && gear.length === 39, '每個故事各一套，每套三件都在不同的格；每一件都有歸屬、說明和圖示', bad); }
 /* 收藏 */
 { const m = { items: ['axe', 'cloak'] }; const a = setItem('hood', m), b = setItem('hood', { items: SETS.hood.items }); ok(!a.includes(TX.SET.hood.x) && !a.includes(C.EQUIP.nightcap.n) && a.includes('sil') && a.includes(SETS.hood.at[3]) && b.includes(TX.SET.hood.x) && setDone({ items: SETS.hood.items }, 'hood'), '收藏：未得到的只有剪影，齊了才看得到那段話，規則一直看得見'); }
 /* 隨機走動：每局給每人一套，看每種效果都發生過、沒有漏代入的字 */

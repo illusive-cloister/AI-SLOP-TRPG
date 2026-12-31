@@ -248,6 +248,7 @@ export const SKILLS = {
 };
 export const STARTERS = ['heavy', 'dash', 'read', 'talk', 'calm', 'flurry', 'trip', 'cover', 'trap', 'salve', 'taunt', 'hum', 'stare', 'wish', 'blot', 'chat', 'decoy'];
 // 每種特質的專屬技能
+mergeInto(SKILLS, 'SKILLS');
 // 能否連續使用，一律寫進說明。之後新增技能也由這裡補上；cool 是用過之後第幾回合才能再用，自己寫好限制的技能不用補
 export const LIMIT = k => (k.sure || k.cool ? '' : k.base ? '每回合都可以用。' : '用過之後，要隔一回合才能再用。');
 for (const k of Object.values(SKILLS)) k.d += LIMIT(k);
