@@ -45,7 +45,7 @@ const PUT = /\{([^{}]+)\}/g, safe = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'
 export function likeWay(tpl, t) { const keys = [], re = tpl.split(PUT).map((x, i) => (i % 2 ? (keys.push(x), '(.+?)') : safe(x))).join(''), m = t.match(new RegExp(`^${re}$`)); return m && Object.fromEntries(keys.map((k, i) => [k, m[i + 1]])); }
 export const wayFor = (e, t) => { for (const w of [...(WAYS[e] || []), ...Object.entries(WAY[e] || {}).map(([k, w]) => ({ ...w, c: 'trait:' + k }))]) { const m = likeWay(w.t, t); if (m) return { w, m }; } return null; };
 export function usable(r) {
-  if (!r) return false; if (r.k === 'w') return r.w !== BLANK && !!goodOf(r.e, r.w); if (r.k === 'e') return true; // o（只有這個角色才想得到的做法）由 v0.57 起不再寫進行記，因為本來就會出現；寫下了的移到舊頁
+  if (!r) return false; if (r.k === 'w') return r.w === BLANK ? !!fitBlank(r.x) : !!goodOf(r.e, r.w); if (r.k === 'e') return true; // o（只有這個角色才想得到的做法）由 v0.57 起不再寫進行記，因為本來就會出現；寫下了的移到舊頁
   return r.k === 'g' && EVENTS.some(e => e.id === r.e && e.o.some(o => o.st && o.t === r.t));
 }
 const bare = x => x.replace(/^[，。]+|[，。]+$/g, '');

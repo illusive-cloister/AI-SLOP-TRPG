@@ -11,8 +11,8 @@ export function setBox(id, p, on) {
 }
 // 換上之後會多了或沒有了哪些效果
 export const setMove = (p, id) => { const a = p ? setDiff(p, id) : [], f = b => a.filter(x => x[2] === b).map(([k, n]) => `「${setName(k)}」${NUM[n]}件的效果`).join('、'), lose = f(false), get = f(true); return `${lose ? `<b class="red">會失去${lose}</b>` : ''}${get ? `<b>會得到${get}</b>` : ''}`; };
-// 狀態欄：身上每一套的件數和生效的效果
-export const setList = p => { const a = setsOn(p).sort((x, y) => y[1] - x[1]); return a.length ? `<div class="setl"><b>套裝</b>${a.map(([k, n]) => `<p><b>${setName(k)}</b> ${n}/${SETS[k].items.length}${Object.keys(SETS[k].at).filter(i => setOn(p, k, +i)).map(i => `<small>${NUM[i]}件：${SETS[k].at[i]}</small>`).join('') || '<small class="dim">再多一件便有效果</small>'}</p>`).join('')}</div>` : ''; };
+// 狀態欄：身上每一套的件數，以及每一級的效果。未生效的用灰色並寫明還差幾件
+export const setList = p => { const a = setsOn(p).sort((x, y) => y[1] - x[1]); return a.length ? `<div class="setl"><b>套裝</b>${a.map(([k, n]) => `<p><b>${setName(k)}</b> ${n}/${SETS[k].items.length}${Object.keys(SETS[k].at).map(i => { const on = setOn(p, k, +i); return `<small class="${on ? 'on' : 'off'}"><i>${NUM[i]}件　${on ? '有效' : `還差${NUM[i - n]}件`}</i>${SETS[k].at[i]}</small>`; }).join('')}</p>`).join('')}<small class="dim">湊齊三件時，兩件的效果仍然有效。</small></div>` : ''; };
 // 收藏：未得到的只有剪影，齊了才看得到那段話
 export function setItem(k, m) {
   const X = SETS[k], has = id => m.items.includes(id), n = X.items.filter(has).length, done = setDone(m, k);
