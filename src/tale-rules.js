@@ -16,7 +16,7 @@ export default ({ isNew, fresh, pick, rnd, humans, standing, cast, inkHere, inkO
   function denied(s, n, out) { const r = rl(s); r.de = 0; r.dn = 1; out.push('帳賴掉了：欠帳變成 0，不可以再付。花衣人記住了'); if (n) out.push(inkNote(s, gainInk(s, n))); }
   // 裝備變舊：暫時由身上拿走，離開故事才復原
   function age(s, out) {
-    const can = standing(s).filter(p => !p.ai).flatMap(p => KS.filter(k => p[k] && !EQUIP[p[k]].own && !onLoan(p, k)).map(k => [p, k]));
+    const can = standing(s).filter(p => !p.ai).flatMap(p => KS.filter(k => p[k] && !(p.ag && p.ag[k]) && !EQUIP[p[k]].own && !onLoan(p, k)).map(k => [p, k])); // 同一格已經有一件變舊的，不再抽中，免得蓋過第一件
     if (!can.length) { const p = nameOf(s); const d = p.down ? 0 : hurt(s, p, 'self', Math.min(N.bare, p.self - 1), out); if (d) out.push(`沒有裝備可以變舊：${p.name} 自我 −${d}`); return ''; }
     const [p, k] = pick(s, can), id = p[k], h = p.hp, m = p.self, a = { ...p.ag, [k]: { id, ...(isForged(p, id) ? { f: 1 } : {}), ...(fromHome(p, id) ? { b: 1 } : {}) } };
     wear(s, p, k, null); a.hp = (a.hp || 0) + h - p.hp; a.self = (a.self || 0) + m - p.self; p.ag = a; out.push(`${p.name}的「${EQUIP[id].n}」變舊了：加成、技能和套裝暫時不算，離開這個故事便復原`);

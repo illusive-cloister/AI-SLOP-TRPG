@@ -8,7 +8,8 @@ const scan = name => { const out = [], w = document.createTreeWalker(document.bo
   for (let i = 1; i < chars.length; i++) if (chars[i].bl === chars[i - 1].bl && chars[i].y - chars[i - 1].y > 12 && /[「『（〈《]/.test(chars[i - 1].c)) out.push('行尾上引號：' + chars.slice(Math.max(0, i - 8), i + 4).map(x => x.c).join(''));
   const s = chars.map(x => x.c).join(''); for (let i = s.indexOf(name); name && i >= 0; i = s.indexOf(name, i + 1)) if (Math.abs(chars[i].y - chars[i + name.length - 1].y) > 12) out.push('名字拆開：' + s.slice(Math.max(0, i - 6), i + 10));
   if (document.documentElement.scrollWidth > innerWidth) out.push('橫向溢出 ' + document.querySelector('h1,h2')?.textContent);
-  for (const k of document.querySelectorAll('t-k')) if (k.checkVisibility()) { const q = k.getBoundingClientRect(); if (q.right > innerWidth + 1 || q.height > parseFloat(getComputedStyle(k).fontSize) * 2.3) out.push('段落過長：' + k.textContent); } return out; };
+  for (const k of document.querySelectorAll('t-k')) if (k.checkVisibility() && !k.closest('.ev details:not([open])>summary')) { // 收起的戰鬥記錄只有一行，寫不下的用省略號，點開才全部顯示
+    const q = k.getBoundingClientRect(); if (q.right > innerWidth + 1 || q.height > parseFloat(getComputedStyle(k).fontSize) * 2.3) out.push('段落過長：' + k.textContent); } return out; };
 const NAME = '阿爾法貝塔', found = new Set(), views = new Set(), errs = [];
 const run = async (width, evil) => { const p = await b.newPage({ viewport: { width, height: 760 } }); p.on('pageerror', e => errs.push(String(e)));
   const check = async t => { views.add(t); for (const x of await p.evaluate(scan, evil ? '' : NAME)) if (!evil || !x.startsWith('行首')) found.add(`${width} ${t} ${x}`); }, put = (id, i, t) => p.fill(id, evil ? EVIL[i % EVIL.length] : t);
