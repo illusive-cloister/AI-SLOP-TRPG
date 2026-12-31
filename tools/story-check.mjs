@@ -9,9 +9,23 @@ if (only && !keys.includes(only)) { console.log(`沒有「${only}」這個故事
 const blanks = (x, allow) => (JSON.stringify(x).match(/\{[^{}"]*\}/g) || []).filter(m => !allow.includes(m));
 let lack = 0;
 for (const k of only ? [only] : keys) {
-  const R = [], need = (n, ok, where, tip = '') => R.push([n, !!ok, where, tip]), s = C.STORIES[k] || {}, d = D.DATA[k], acts = d ? d.ACTS : [], more = D.MORE[k] || {}, foe = s.enemy;
+  const R = [], need = (n, ok, where, tip = '') => R.push([n, !!ok, where, tip]), s = C.STORIES[k] || {}, d = D.DATA[k], first = d ? d.ACTS : [], acts = d ? D.actsIn(d) : [], more = D.MORE[k] || {}, foe = s.enemy;
   need('名稱、出處、門前預兆、兩個人物、開場', s.n && s.src && s.door && (s.cast || []).length === 2 && s.intro, 'STORY');
-  need('三至五幕', acts.length >= 3 && acts.length <= 5, 'ACTS、MORE', `現有 ${acts.length} 幕`);
+  need('三至五幕', first.length >= 3 && first.length <= 5, 'ACTS、MORE', `現有 ${first.length} 幕`);
+  if (d && d.ALT) { // 每幕抽一款
+    const T = Object.entries(d.ALT), M = more.SINCE || {}, end = (d.END || {}).since || {}, last = first[first.length - 1], ids = T.flatMap(([, l]) => l.map(a => a.id)), all = acts.map(a => a.id);
+    need('其他寫法：都對得上第一款，編號不重複', T.every(([id, l]) => first.some(a => a.id === id) && l.length) && new Set(all).size === all.length, 'ALT', `${T.map(([id, l]) => `${id}：${l.length + 1} 款`).join('，')}`);
+    const lost = acts.flatMap(a => { const z = a.id === last.id || (d.ALT[last.id] || []).some(x => x.id === a.id); return [...a.o.map(o => o.mark), ...(z ? [] : Object.values(a.editMark || {}))].filter(m => m && !has(z ? end : M, m) && !(!z && last.since && has(last.since, m))).map(m => a.id + ' ' + m); });
+    need('其他寫法：每一款留下的記號，最後一幕或結尾都有句子接住', !lost.length, 'MORE.SINCE、ACTS.END.since', lost.join('、'));
+    need('其他寫法：岔路、節點和託付按第一款的編號寫', ![...Object.keys(more.PATHS || {}), (more.NODE || {}).at, (H.ERRANDS[k] || {}).from].some(x => ids.includes(x)), 'MORE.PATHS、MORE.NODE.at、ERRANDS.from');
+  }
+  { const lastIds = [first[first.length - 1], ...Object.values((d || {}).ALT || {}).flat()].filter(a => a && (a.id === first[first.length - 1].id || (((d || {}).ALT || {})[first[first.length - 1].id] || []).includes(a))), w = lastIds.filter(a => [...a.o, ...(a.ways || []), ...Object.values(a.origin || {})].some(o => (o.okf || {}).prog || (o.nof || {}).prog)); need('最後一幕沒有「抄近路」或「耽擱」（之後已經沒有路）', !w.length, '拿走 okf 的 prog', w.map(a => a.id).join('、')); }
+  const sb = C.STORY_BOSS[k]; if (sb) {
+    need('故事首領：出場、開打、過半、打贏的正文，四招，兩種對象都有', sb.lead && sb.x && sb.p2 && sb.fall && sb.at.length === 4 && ['one', 'all'].every(t => sb.at.some(a => a.to === t)), 'STORY_BOSS'); need('故事首領：習慣和插圖', sb.habit && sb.habit.n && sb.habit.d && has(FO.FOES, sb.id), 'STORY_BOSS.habit、FOES');
+    if (sb.act) need('故事首領：專用動作和各十句', sb.act.n && sb.act.d && (sb.half || []).length >= 10 && (sb.tell || []).length >= 10, 'STORY_BOSS 的 act、half、tell');
+  }
+  if (acts.some(a => a.o.some(o => (o.okf || {}).suit))) need('一次換上整套：換上時的一句，交還時十句', has(ST.SUIT_FX, k) && ((more.RULE || {}).kept || []).length >= 10, 'SUIT_FX、MORE.RULE.kept');
+  for (const a of acts) if (a.o.some(o => o.worn)) { const w = ST.WEAR[a.id] || {}; need(`「${a.n}」：看穿着的兩段（一兩件、整套）`, [1, 3].every(n => w[n] && w[n].see && w[n].ok && w[n].no && w[n].okf && w[n].nof), 'WEAR'); }
   for (const a of acts) {
     const E = W.EDITS2[a.id], e = a.edit, lost = W.WORDS.filter(w => !E || !(has(E.good, w) || has(E.plain, w)));
     need(`「${a.n}」：正文有可以改的詞，只出現一次`, e && a.x.split(e.at).length === 2, 'ACTS 或 MORE', e ? `「${e.at}」` : '');

@@ -84,3 +84,6 @@ export const WEAR = {
     since: '門邊的木柱上多了一個「正」字，刻得很淺，差一筆才寫完。旁邊的地上有幾根灰毛。',
   },
 };
+mergeInto(FIRE, 'FIRE'); mergeInto(WEAR, 'WEAR'); // 新故事的在 stories/ 之下，在這裡併入。WEAR 可以按件數分兩段：{ 幕: { 1: 一兩件, 3: 整套 } }
+// 一次換上整套時的一句
+export const SUIT_FX = mergeInto({}, 'SUIT_FX');

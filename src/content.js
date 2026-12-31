@@ -563,4 +563,7 @@ export const NOTES = [
 ];
 
 // 新故事放在 src/stories/，在這裡併入
-mergeInto(STORIES, 'STORY'); mergeInto(ENEMIES, 'ENEMY'); for (const k of Object.keys(DATA)) Object.assign(STORIES[k], DATA[k].STORY);
+mergeInto(STORIES, 'STORY'); mergeInto(ENEMIES, 'ENEMY');
+// 故事首領：某些故事最後一幕之後必定要打的一場。不是終局首領，也不會在別的故事出現，所以不列入 ENEMIES 的名單，只能按編號查到
+export const STORY_BOSS = mergeInto({}, 'STORY_BOSS'); for (const [k, b] of Object.entries(STORY_BOSS)) Object.defineProperty(ENEMIES, b.id, { value: { ...b, s: k }, enumerable: false });
+ for (const k of Object.keys(DATA)) Object.assign(STORIES[k], DATA[k].STORY);
