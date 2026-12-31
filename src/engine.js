@@ -38,7 +38,7 @@ import { T as RE, fitRe, joinRe, activeRe, copyOf } from './replay.js';
 import { END_NOTES, END_KEYS, FOUND, NOTE_ODDS, HELLO_ALONE_NEW, REST_ALONE_NEW, fitNt } from './more.js';
 import { BOLD_X } from './word-text.js';
 
-export const VER = 44; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
+export const VER = 45; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
 export { inkOf, inkSum, hasBlank } from './purse.js';
 const VER_ACTS = 17, VER_GAP = 25, VER_PURSE = 26, VER_NOTE = 28; // 由這幾版起：改好的故事依次出現；故事長短不一、自己的事改在兩稿之間；多人各有一份墨；改字留在原幕、經歷由玩家決定用不用
 export const LAYERS = 5, GOAL = 5; // GOAL：走完一稿需要的探索步數
@@ -986,10 +986,13 @@ function openDoor(s, now) {
 function gap(s, now, then) {
   if (s.endless || !s.layer || s.layer >= LAYERS || s.gapL === s.layer) return false;
   s.gapL = s.layer; Object.assign(s, { next: null, extra: 0, owe: 0, pace: 0, then }); const { back } = rise(s);
-  if (!(openSee(s, now) || openRoom(s, now) || openChapter(s, now) || openMt(s, now) || openTempt(s, now))) { s.then = null; if (back) s.risen.back = back; return false; }
-  if (back) s.node.pre = [back, s.node.pre].filter(Boolean).join('\n\n'); return true;
+  if (back) s.risen.back = back;
+  if (!(openSee(s, now) || openRoom(s, now) || openChapter(s, now) || openMt(s, now) || openTempt(s, now))) { s.then = null; return false; }
+  tellRisen(s); return true;
 }
-// 倒下的人重新站起來，離隊的人歸隊。效果的句子留到翻開下一稿時才顯示
+// 站起來和歸隊的句子，寫在兩稿之間的第一頁：有個人劇情便在那裡，沒有便在選門那頁。舊存檔停在兩稿之間時，留到選門那頁
+function tellRisen(s) { const o = s.risen; if (!o) return; delete s.risen; if (o.out.length) s.node.rs = o.out; if (o.back) s.node.pre = [o.back, s.node.pre].filter(Boolean).join('\n\n'); }
+// 倒下的人重新站起來，離隊的人歸隊。句子由 tellRisen 寫出；直接跨進另一個故事的，留到翻開下一稿時才顯示
 function rise(s) {
   const o = s.risen || (s.risen = { out: [] });
   for (const p of s.players) if (p.down) { p.down = false; led(s, 'fell', p); deed(s, p.id, { k: 'd', s: s.story }); p.scar += 1; p.hp = Math.ceil(maxHp(s, p) / 2); p.self = Math.ceil(maxSelf(s, p) / 2); o.out.push(`${p.name}被重新釘回書中，生命與自我上限 −1`); }
@@ -1884,7 +1887,7 @@ function advance(s, now) {
   s.next = null; if ((nx.go === 'tail' || nx.go === 'coda') && !actsOf(s)) nx.go = 'after'; // 舊規則的一稿沒有結尾
   switch (nx.go) {
     case 'pro': return openPrologue(s, nx.k, now);
-    case 'door': return askLeap(s, now, { go: 'door' }) || gap(s, now, { go: 'door' }) || openDoor(s, now);
+    case 'door': return askLeap(s, now, { go: 'door' }) || gap(s, now, { go: 'door' }) || (openDoor(s, now), tellRisen(s));
     case 'leap': return leap(s, now);
     case 'enter': return enterLayer(s, nx.o, now);
     case 'tail': return askLeap(s, now, { go: 'coda' }) || openCoda(s, now);

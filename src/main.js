@@ -241,12 +241,15 @@ const gap = (t, seed, pct) => { if (!E.hasCor(st, 'blank')) return t; let h = st
 const mask = (t, i) => gap(t, i, (st.pid + i) % 2 ? 30 : 8), hint = (t, i) => gap(t, i + 50, (st.pid + i) % 2 ? 8 : 45);
 const odds = (n, i) => (E.hasCor(st, 'blank') ? ((st.pid + i) % 2 ? `${String(n).slice(0, -1)}▢` : '▢▢') : n) + '%'; // 文字缺得多時，成功率只缺個位
 const dots = ids => ids.map(id => st.players.find(p => p.id === id)).filter(Boolean).map(p => av(p, true)).join('');
-const corBox = () => st.cors.length ? `<div class="cor sm"><b class="red">侵蝕異變</b>　${st.cors.map(c => `<b>${C.CORS[c].n}</b>：${C.CORS[c].d}`).join('<br>')}</div>` : '';
-const mutLine = () => st.mut && st.layer && st.node.type !== 'own' ? `<span>異變「${C.MUTS[st.mut].n}」：${C.MUTS[st.mut].d}</span>` : '';
+const corBox = () => st.cors.length ? `<div class="cor sm"><b class="red cort">侵蝕異變</b>${st.cors.map(c => `<b>${C.CORS[c].n}</b>：${C.CORS[c].d}`).join('<br>')}</div>` : '';
+// 兩稿之間：這一稿走完了，下一稿未翻開。個人劇情、選門和選門之後自己的事都在這裡，畫面一律標明
+const between = () => !!st.layer && !!st.node && st.phase !== 'end' && (!!st.then || st.node.type === 'door' || (st.node.type === 'own' && !!st.next && st.next.go === 'enter'));
+const betwBox = () => (!between() ? '' : `<div class="betw"><b>兩稿之間</b><p>${E.draftName(st.layer)}走完了，下一稿還未翻開。</p>${st.node.rs ? `<ul>${st.node.rs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>`);
+const mutLine = () => st.mut && st.layer && !between() && st.node.type !== 'own' ? `<span>異變「${C.MUTS[st.mut].n}」：${C.MUTS[st.mut].d}</span>` : '';
 const steps = (n, all, x, w) => `<span class="prog" role="img" aria-label="${x}"><small class="wide">${w}</small> ${Array.from({ length: all }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')} ${n}/${all}</span>`;
 const progBar = () => st.layer && !['door', 'cross', 'boss'].includes(st.node.type) ? E.acting(st) ? steps(E.actNow(st), E.actCount(st), `這一稿共 ${E.actCount(st)} 幕，現在是第 ${Math.max(1, E.actNow(st))} 幕`, '幕') : steps(st.prog, E.GOAL, `這一稿走了 ${st.prog} 步，共 ${E.GOAL} 步`, '探索') : '';
 // 頂欄：第幾稿、哪個故事、走了幾步
-const where = () => st.node && st.node.type === 'duel' ? TITLE : st.layer ? `<span class="at"><b>${E.draftName(st.layer)}</b><small class="wide">${st.endless ? '無限冒險' : '共五稿'}</small><span>${E.titleOf(st)}</span></span>${E.replaying(st) ? `<small class="dim">${RT.UI.tag}</small>` : ''}${progBar()}${carryLine()}` : TITLE;
+const where = () => st.node && st.node.type === 'duel' ? TITLE : between() ? `<span class="at"><b>兩稿之間</b><small class="wide">${st.endless ? '無限冒險' : '共五稿'}</small></span>${carryLine()}` : st.layer ? `<span class="at"><b>${E.draftName(st.layer)}</b><small class="wide">${st.endless ? '無限冒險' : '共五稿'}</small><span>${E.titleOf(st)}</span></span>${E.replaying(st) ? `<small class="dim">${RT.UI.tag}</small>` : ''}${progBar()}${carryLine()}` : TITLE;
 // 新的一稿的標題：（異變）的（故事）．侵蝕
 const layerHead = () => { const [mut, story] = E.titleParts(st), co = st.cors.map(c => C.CORS[c].n).join('、'); return head({ n: '' }).replace('<h2></h2>', `<h2 class="ttl"><span class="mu"><i>${mut}的</i></span><span>${story}</span>${co ? `<span class="co"><i>．${co}</i></span>` : ''}</h2>`); };
 const head = (nd, extra = '') => `<div class="meta sm dim">${mutLine()}<span class="clock" id="clock"></span></div><h2>${esc(nd.n)}</h2>${extra}`;
@@ -263,7 +266,7 @@ const placeOf = e => `有${H.MOTIFS[e.to].n}的故事`;
 const ownRow = () => { const p = me_(), n = p && progress(p); return n ? `<div class="has"><b>自己的事</b><p>${Q.taskText(p, p.q.g).n}<br><small>${p.q.gd ? '已經做到了。' : DOIT[p.q.g]}</small></p><small>${n[0]}/${n[1]}</small></div>` : ''; };
 function carryBox() {
   if (!st.layer || st.phase === 'end') return ''; const a = E.shardsOf(st), e = st.errand && H.errandOf(st.errand), i = net.solo && !st.endless ? E.doing(st) : -1, k = i >= 0 && CH[i].task, n = k ? k.step.length : 0;
-  return `<section class="carry" aria-label="帶在身上"><div><b>碎片</b><p>${shardRow(a)}</p><small>${a.length}/${H.SHARD_MAX}</small></div>${e ? `<div class="has"><b>委託</b><p>${e.it}<br><small>送到${shIcon(e.to)}${placeOf(e)}</small></p></div>` : ''}${k ? `<div class="has"><b>約好的事</b><p>${k.n}</p>${n ? `<small>${Math.min(st.plot.r.t || 0, n - 1)}/${n}</small>` : ''}</div>` : ''}${ownRow()}</section>`;
+  return `<section class="carry" aria-label="帶在身上"><div><b>碎片</b><p>${shardRow(a)}</p><small>${a.length}/${H.SHARD_MAX}</small></div>${e ? `<div class="has"><b>委託</b><p>${e.it}<br><small>送到${shIcon(e.to)}${placeOf(e)}</small></p></div>` : ''}${k ? `<div class="has"><b>約好的事</b><p>${esc(k.n)}<br><small>${esc(k.d)}</small></p>${n ? `<small>${Math.min(st.plot.r.t || 0, n - 1)}/${n}</small>` : ''}</div>` : ''}${ownRow()}</section>`;
 }
 const carryLine = () => { if (!st.layer || st.phase === 'end') return ''; const a = E.shardsOf(st), e = st.errand && H.errandOf(st.errand); return a.length || e ? `<span class="carry1">${a.length ? `<span>碎片 ${shardRow(a)}</span>` : ''}${e ? `<span>委託　${e.it}，送到${placeOf(e)}</span>` : ''}</span>` : ''; };
 const fullNote = () => `<div class="note full"><b>${E.shardsOf(st).map(shIcon).join('')}兩塊碎片都在手上了</b><p>${st.layer % E.LAYERS ? '紙上很快會裂開一道縫，可以走進另一個故事。走不走由你們決定，不會自動跳過去。' : ''}</p></div>`;
@@ -344,7 +347,12 @@ const pays = o => ['hp', 'self', 'hpAll', 'selfAll', 'ink'].some(k => ((o.okf ||
 // 某個角色因為特質而留意到的事，全隊都看見。劇情部分不加解釋用的標籤，只有頭像；多人時加名字
 const byName = p => (net.solo ? '' : `<small class="dim">${esc(p.name)}</small><br>`);
 // 走進這一頁便自動生效的得失：一律排在角色的反應之下、選項之上
-const autoBox = nd => { const a = [...(nd.fx || []), ...(nd.pf || [])]; return a.length ? `<ul class="auto" aria-label="已經生效">${a.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''; };
+const autoBox = nd => { const a = [...(nd.fx || []), ...(nd.pf || [])]; return fxView(a, 'auto', ' aria-label="已經生效"'); };
+// 得到異物或裝備：由得失之中抽出來，每件一格白框，寫圖示、名稱和效果。其餘的得失照舊逐行列
+const GOT_R = new Map(Object.entries(C.RELICS).map(([id, x]) => [x.n, id])), GOT_E = new Map(Object.entries(C.EQUIP).map(([id, x]) => [x.n, id]));
+const gotOf = f => { const m = /(?:獲得|要回|得到|換成)(?:異物)?「([^」]+)」/.exec(f); if (!m || f.includes('但位置已經有')) return null; const back = m[0].startsWith('要回'), r = GOT_R.get(m[1]), e = r ? null : GOT_E.get(m[1]); return r || e ? { id: r || e, k: r ? 'relic' : C.EQUIP[e].k, x: r ? C.RELICS[r] : C.EQUIP[e], t: `${back ? '要回' : '得到'}${r ? '異物' : '裝備'}`, more: /^(?:獲得|要回)異物/.test(f) ? '' : f.split('：')[0] } : null; };
+const gotBox = g => `<div class="gain">${icon(g.id, g.k)}<div><small>${g.t}${g.k === 'relic' ? '' : `　${C.SLOTS[g.k]}`}</small><b>${g.x.n}</b><p>${g.k === 'relic' ? g.x.d : gearD(g.x)}</p>${g.more ? `<small>${esc(g.more)}</small>` : ''}</div></div>`;
+const fxView = (a, cls = 'fx', at = '') => { if (!a || !a.length) return ''; const g = a.map(gotOf), rest = a.filter((_, i) => !g[i]); return g.filter(Boolean).map(gotBox).join('') + (rest.length ? `<ul class="${cls}"${at}>${rest.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''); };
 const seepView = nd => { const p = nd.seep && st.players.find(p => p.id === nd.seep.id); return p ? `<div class="see">${av(p, true)}<p>${byName(p)}${esc(nd.seep.x)}</p></div>` : ''; };
 const oddView = nd => { const o = nd.odd, p = o && st.players.find(p => p.id === o.id); return !p ? '' : o.t ? `<div class="say">${av(p)}<div>${byName(p)}「${esc(o.t)}」</div></div>` : `<div class="see">${av(p, true)}<p>${esc(o.x)}</p></div>`; };
 const seeView = nd => { const p = nd.see && st.players.find(p => p.id === nd.see.id); return p ? `<div class="see">${av(p, true)}<p>${byName(p)}${esc(nd.see.x)}</p></div>` : ''; };
@@ -358,7 +366,7 @@ const bitsView = nd => (nd.bits || []).map(b => {
   if (b.k === 'task') { const k = CH[b.i].task; return `<div class="note"><b>${b.i < CH_N ? '和迴觀約好的事' : '約好的事'}：${esc(k.n)}</b><br>${esc(k.d)}</div>`; }
   return b.k === 'admin' ? `<p class="marg">${esc(b.x)}</p>` : para(b.x);
 }).join('') + (net.solo && E.canTell(st) ? '<div class="row"><button data-a="tell">' + esc(CH[E.doing(st)].task.label || '說說出門之前的事') + '</button></div>' : '');
-const facts = a => (a && a.length ? `<ul class="fx told">${a.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''); // 白話寫明得失
+const facts = a => fxView(a, 'fx told'); // 白話寫明得失
 const goView = nd => (nd.go ? nd.go.split('\n\n').map(x => para(x)).join('') : '');
 const preView = nd => (nd.pre ? `<p style="margin-top:14px" class="dim">${esc(nd.pre)}</p>` : '');
 // 最後一幕：上面是她剩下的格子，下面是自己的格子，中間只有對話
@@ -422,28 +430,30 @@ function boldBar(nd, my) {
   return `<div class="boldbar"><button data-a="bold" data-v="1" ${poor ? 'disabled' : cost(txt('付 {墨} 滴墨，成功率 +{率}%'))}><b>${BOLD.btn}</b><small>${poor ? BOLD.poor.replace('{墨}', E.BOLD_INK) : txt(BOLD.sub) + whose}</small></button></div>`;
 }
 // 戰鬥過程逐項播放：記下每一項何時開始，重畫畫面也不會由頭播過
-let play = {}, playKey = '', playEnd = 0, roller = null, nextRow = null;
+const NEAR = 9; let openEv = new Set(), play = {}, playKey = '', playEnd = 0, roller = null, nextRow = null;
 const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 function feedView(list, fight) {
-  const key = `${st.born}.${st.stats.fights}`, t = performance.now(); if (key !== playKey) { playKey = key; play = {}; playEnd = 0; if (list.length > 6) list.slice(0, -4).forEach(x => { play[x.q] = -9e9; }); }
+  const key = `${st.born}.${st.stats.fights}`, t = performance.now(); if (key !== playKey) { playKey = key; play = {}; playEnd = 0; openEv = new Set(); if (list.length > 6) list.slice(0, -4).forEach(x => { play[x.q] = -9e9; }); }
   for (const x of list) if (play[x.q] === undefined) { const s = calm() ? -9e9 : Math.max(t, playEnd); play[x.q] = s; if (!calm()) playEnd = s + (x.id || x.foe ? 720 : 300); }
   // 未輪到播放的項目先不畫，時間到再補上，畫面不會留下空洞
   const later = list.filter(x => play[x.q] > t + 15); list = list.filter(x => play[x.q] <= t + 15);
   clearTimeout(nextRow); if (later.length) nextRow = setTimeout(() => { if (view === 'room' && st && st.phase !== 'lobby') render(); }, Math.max(20, play[later[0].q] - t)); else if (fight && playEnd > t) nextRow = setTimeout(() => { if (view === 'room' && st && st.phase === 'combat') render(); }, playEnd - t + 30);
   if (playEnd > t && !roller) roller = setInterval(() => { const n = performance.now(); document.querySelectorAll('.roll').forEach(e => { e.textContent = n > +e.dataset.e ? e.dataset.r : 1 + Math.floor(Math.random() * 100); }); if (n > playEnd + 200) { clearInterval(roller); roller = null; } }, 60);
-  let rd = 0; const row = (x, full) => { // full：展開的部分連動作描寫一起顯示，收起的只留結果
+  // 每次出手一行：誰、哪一招、結果、傷害；按一下那一行才看描寫。按開了的，重畫之後仍然打開
+  let rd = 0; const row = x => {
     const s = play[x.q], d = `animation-delay:${Math.round(s - t)}ms`, d2 = `animation-delay:${Math.round(s - t + 520)}ms`, h = x.rd !== rd ? `<li class="rd sm">第 ${rd = x.rd} 回合</li>` : '';
-    if (x.turn) return h + `<li class="note" style="${d}">${esc(x.turn)}</li>`; if (x.note) return h + `<li style="${d}" class="sm">${esc(x.note)}</li>`;
-    if (x.foe) return h + `<li class="foeact" style="${d}"><b>敵人行動：${esc(x.foe)}</b>　${x.r ? `擲出 ${x.r}，需要 ${x.odds} 或以下。` : ''}${x.miss ? '' : `攻擊${x.t.map(esc).join('、')}`}${x.cut ? `，擋下 ${x.cut} 點` : ''}<div class="res" style="${d2}">${x.hit.length > 1 && x.hit.every(h => h.endsWith('毫髮無損')) ? '全部人毫髮無損' : x.hit.map(esc).join('，')}${x.fx.map(f => `<br>${esc(f)}`).join('')}${x.b && full ? `<em class="mv sm">${esc(x.b)}</em>` : ''}${x.say ? sayBox(x.say) : ''}</div></li>`;
-    const mv = full ? x.a || (C.SKILLS[x.sk] || {}).x : '', p = st.players.find(q => q.id === x.id) || { name: x.name, color: 0 }, sk = x.sk === 'flee' ? '尋找退路' : C.SKILLS[x.sk].n;
-    return h + `<li style="${d}"><span class="boing" style="${d}">${av(p)}</span><div><b>${esc(x.name)}</b> 使出<b>${sk}</b><small class="dim need1">　${C.STATS[x.st]}判定，需要 ${x.target} 或以下</small>${mv ? `<em class="mv sm">${esc(mv)}</em>` : ''}<div class="res" style="${d2}"><b class="${x.k}">${E.ROLL_NAMES[x.k]}</b>${x.bk ? `，傷害 ${x.bk}，未扣` : x.dmg ? `，傷害 ${x.dmg}${x.weak ? '（擊中弱點）' : ''}` : ''}${x.fx.length ? '。' + x.fx.map(esc).join('，') : ''}${x.b && full ? `<em class="mv sm">${esc(x.b)}</em>` : ''}</div></div><span class="d ${x.k}"><span class="roll" data-r="${x.r}" data-e="${s + 520}">${s + 520 < t ? x.r : '…'}</span><small class="need2">需要 ${x.target}</small></span></li>`;
+    const line = (cls, sum, body = '', after = '') => h + `<li class="ev ${cls}" style="${d}"><details data-ev="${x.q}" ${openEv.has(x.q) ? 'open' : ''}><summary>${sum}</summary>${body ? `<div class="evb sm">${body}</div>` : ''}</details>${after}</li>`, tail = a => (a.length ? `<span class="efx">　${a.map(esc).join('，')}</span>` : '');
+    if (x.turn) return line('note', `<span class="t">${esc(x.turn)}</span>`); if (x.note) return h + `<li style="${d}" class="sm">${esc(x.note)}</li>`;
+    if (x.foe) return line('foeact', `<span class="t"><b>敵人「${esc(x.foe)}」</b><span class="res" style="${d2}">　${x.hit.length > 1 && x.hit.every(h => h.endsWith('毫髮無損')) ? '全部人毫髮無損' : x.hit.map(esc).join('，')}${tail(x.fx)}</span></span>`, `<p>${x.r ? `擲出 ${x.r}，需要 ${x.odds} 或以下。` : ''}${x.miss ? '沒有打中' : `攻擊${x.t.map(esc).join('、')}`}${x.cut ? `，擋下 ${x.cut} 點` : ''}。</p>${x.b ? `<p class="mv">${esc(x.b)}</p>` : ''}`, x.say ? sayBox(x.say) : '');
+    const mv = x.a || (C.SKILLS[x.sk] || {}).x || '', p = st.players.find(q => q.id === x.id) || { name: x.name, color: 0 }, sk = x.sk === 'flee' ? '尋找退路' : C.SKILLS[x.sk].n;
+    return line('', `<span class="boing" style="${d}">${av(p, true)}</span><span class="t"><b>${esc(x.name)}</b>「${sk}」<span class="res" style="${d2}">　<b class="${x.k}">${E.ROLL_NAMES[x.k]}</b>${x.bk ? `，傷害 ${x.bk}，未扣` : x.dmg ? `，傷害 ${x.dmg}${x.weak ? '（擊中弱點）' : ''}` : ''}${tail(x.fx)}</span></span><span class="d ${x.k}"><span class="roll" data-r="${x.r}" data-e="${s + 520}">${s + 520 < t ? x.r : '…'}</span></span>`, `<p>${C.STATS[x.st]}判定：擲出 ${x.r}，需要 ${x.target} 或以下。</p>${mv ? `<p class="mv">${esc(mv)}</p>` : ''}${x.b ? `<p class="mv">${esc(x.b)}</p>` : ''}`);
   };
-  const ol = (a, full) => (rd = 0, a.length ? `<ol class="feed">${a.map(x => row(x, full)).join('')}</ol>` : ''), top = Math.max(0, ...list.map(x => x.rd || 0));
-  // 戰鬥後只展開最後兩回合。戰鬥中展開整個回合：由自己上一次行動的那一回合開頭算起。自己最慢時，下一回合可能已經開始，不可只看最新的回合，一直到最新一項，全部列出；之前的收起
-  const mineAt = list.map(x => x.id).lastIndexOf(net && net.uid), rdAt = list.findIndex(x => (x.rd || 0) >= top), mineRd = mineAt < 0 ? -1 : list.findIndex(x => (x.rd || 0) >= (list[mineAt].rd || 0)), from = fight ? Math.max(0, mineRd < 0 ? rdAt : Math.min(rdAt, mineRd)) : list.findIndex(x => (x.rd || 0) >= top - 1);
+  const ol = a => (rd = 0, a.length ? `<ol class="feed">${a.map(row).join('')}</ol>` : ''), top = Math.max(0, ...list.map(x => x.rd || 0));
+  // 戰鬥後只展開最後兩回合。戰鬥中展開整個回合：由自己上一次行動的那一回合開頭算起。自己最慢時，下一回合可能已經開始，不可只看最新的回合，一直到最新一項，全部列出；之前的收起。人多而太長時，由自己上一次出手開始
+  const mineAt = list.map(x => x.id).lastIndexOf(net && net.uid), rdAt = list.findIndex(x => (x.rd || 0) >= top), mineRd = mineAt < 0 ? -1 : list.findIndex(x => (x.rd || 0) >= (list[mineAt].rd || 0)), from = fight ? Math.max(0, mineRd < 0 ? rdAt : list.length - Math.min(rdAt, mineRd) > NEAR ? Math.min(mineAt, list.length - 1) : Math.min(rdAt, mineRd)) : list.findIndex(x => (x.rd || 0) >= top - 1);
   const near = list.slice(Math.max(0, from)), old = list.slice(0, Math.max(0, from));
   const rest = (old.length ? `<details class="pl past-feed" data-p="feed" ${openPl === 'feed' ? 'open' : ''}><summary style="display:block"><b>更早的回合</b></summary>${ol(old)}</details>` : '');
-  return fight ? [ol(near, true), rest] : ol(near, true) + rest;
+  return fight ? [ol(near), rest] : ol(near) + rest;
 }
 // 手機戰鬥只站一人：播放結果時站行動或被攻擊的人，其餘時間站輪到的人。只由播放進度和狀態推算
 function onStage() {
@@ -458,11 +468,12 @@ function orderBar() {
   const nd = st.node, up = E.bySpeed(st, E.standing(st)), f = up.filter(p => E.isFast(st, p)), s = up.filter(p => !E.isFast(st, p)), chip = p => `<span class="${nd.turn === 'slow' && f.includes(p) ? 'done' : ''}">${av(p, true)}${esc(p.name)} ${E.speedOf(st, p)}${st.acts[p.id] && st.acts[p.id] !== 'whisper' ? '<b class="pickd">已選</b>' : ''}</span>`;
   return `<div class="order sm" aria-label="行動次序"><b>行動次序（數字是速度）</b><div>${f.length ? `<span class="grp ${nd.turn === 'fast' ? 'now' : ''}">${f.map(chip).join('')}</span><i></i>` : ''}<span class="grp foe1">${esc(nd.n)} ${nd.spd}</span>${s.length ? `<i></i><span class="grp ${nd.turn === 'slow' ? 'now' : ''}">${s.map(chip).join('')}</span>` : ''}</div></div>`;
 }
-// 正在生效的效果，按敵人、全隊、各人分行
+// 戰鬥中所有生效的效果合成一格：先敵人，再全隊，再各人。名字獨立一行；這一場的在前，由故事帶來的長期效果在後
 function effView() {
-  const all = E.effectsOf(st); if (!all.length) return '';
-  const who = [...new Set(all.map(x => x.w))], name = w => { const p = st.players.find(q => q.id === w); return w === 'foe' ? `<b class="red">${esc(st.node.n)}</b>` : w === 'all' ? '<b>全隊</b>' : `<b>${esc(p.name)}</b>`; };
-  return `<div class="effs sm"><b>身上的效果</b>${who.map(w => `<div>${name(w)}${all.filter(x => x.w === w).map(x => `<span class="eff"><b>${x.n}</b>${x.d}<small>（${x.t}）</small></span>`).join('')}</div>`).join('')}</div>`;
+  const all = E.effectsOf(st).map(x => ({ ...x })), names = [...st.players].sort((a, b) => b.name.length - a.name.length);
+  for (const [n, d] of E.statusOf(st)) { const p = names.find(p => d.startsWith(p.name)), w = p ? p.id : 'all'; if (!all.some(x => x.w === w && x.n === n)) all.push({ w, n, d: (p ? d.slice(p.name.length).replace(/^的/, '') : d).replace(/。$/, ''), t: '', long: 1 }); }
+  if (!all.length) return ''; const me = net.uid, box = (w, name, cls = '') => { const a = all.filter(x => x.w === w); return a.length ? `<div class="${cls}"><h5>${name}</h5>${a.map(x => `<p><b>${esc(x.n)}</b>　${esc(x.d)}${x.t ? `<small>（${esc(x.t)}）</small>` : ''}</p>`).join('')}</div>` : ''; };
+  return `<section class="effs sm" aria-label="身上的效果"><h4>身上的效果</h4>${box('foe', `敵人　${esc(st.node.n)}`, 'ef0')}${box('all', net.solo && st.players.length < 2 ? '你' : '全隊')}${[...st.players].sort((a, b) => (b.id === me) - (a.id === me)).map(p => box(p.id, esc(p.name) + (p.id === me ? '（你）' : ''))).join('')}</section>`;
 }
 function combatView() {
   const nd = st.node, my = me_(), e = nd.boss ? C.BOSSES[nd.id] : C.ENEMIES[nd.id], A = nd.atk, wait = E.awaited(st), mine = wait.some(p => p.id === net.uid), took = mine && st.acts[net.uid];
@@ -482,8 +493,9 @@ function combatView() {
   const strikes = my && E.canStrike(st, my) ? `<details class="pl" data-p="strike" ${openPl === 'strike' ? 'open' : ''}><summary style="display:block"><b>用「${C.RELICS.strike.n}」改掉這一招</b></summary><p class="sm">揀一個字，連同 ${W.EDIT_INK} 滴墨用掉。它的下一招會甚麼也做不到。每場戰鬥一次。</p><div class="row">${[...new Set(st.words)].map(w => `<button data-a="strike" data-v="${esc(w)}"${cost(`用去「${w}」和 ${W.EDIT_INK} 滴墨`)}>${w}</button>`).join('')}</div></details>` : '';
   const copyist = nd.tr === 'nodder' && nd.turn === 'slow' && !nd.off && nd.cp, best = copyist && st.players.find(p => p.id === copyist.id); // 較慢的一組未出手，它學哪一招仍未定
   const next = copyist && best ? `<div class="intent calm"><b>敵人在記住這一回合最重的一招</b><span>暫時是${best.id === net.uid ? '你' : esc(best.name)}的「${copyist.n}」。這一回合有人打得更重，便會改學那一招</span></div>` : nd.tr === 'nodder' && nd.turn === 'slow' && !nd.off ? '<div class="intent calm"><b>敵人在記住這一回合最重的一招</b><span>暫時沒有人傷到它。這一回合一直沒有的話，它下回合只會點頭</span></div>' : E.isIdle(A) ? `<div class="intent ${A.wind ? 'wind' : 'calm'}"><b>${A.wind ? `敵人準備蓄力，下一招是「${esc(A.next)}」` : A.by ? `敵人的下一招已經改成「${esc(A.by)}」` : A.nod ? '上一回合沒有人傷到它，它只會點頭' : '敵人站不穩，下一次不會出手'}</b><span>${A.wind ? '這一次不會攻擊，大招在下一次' : '不會受到攻擊'}</span></div>` : `<div class="intent${A.big ? ' big' : ''}"><b>敵人的${A.big ? '大招' : '下一招'}：${esc(A.n)}</b><span>${odds < 100 ? `有 ${odds}% 機會打中　` : ''}${A.me ? '它自己' : A.all ? '全隊' : A.t.map(id => esc(st.players.find(p => p.id === id).name)).join('、')}　${A.kind === 'hp' ? '生命' : '自我'} −${real}${cut ? `（原本 −${A.d}）` : ''}${my && A.t.includes(my.id) && E.hitOn(st, my, real) < real ? `，你 −${E.hitOn(st, my, real)}` : ''}</span></div>` + (A.big ? '<p class="sm bigtip">用寫着「可打斷」的招式並擲骰成功，或者任何一招擲出大成功，這一招便會作廢。也可以防守，或者搶先打倒它。</p>' : '') + strikes;
-  // 由上至下讀：剛才發生甚麼、敵人接下來做甚麼、誰先誰後、身上有甚麼效果、輪到你選
-  return (nd.round === 1 ? para(nd.x) + seeView(nd) : '') + (habit ? `<p class="habit sm"><b>習慣：${habit.n}</b>　${habit.d}</p>` : '') + (nd.tip && nd.round === 1 ? `<div class="note sm">${nd.tip}</div>` : '') + log[0] + next + orderBar() + effView() + act + `<div>${waiting(st.acts, wait)}</div>` + head(nd, e.sub ? `<span class="dim">${e.sub}</span>` : '') + corBox() + log[1];
+  // 由上至下讀：剛才發生甚麼（每次出手一行）、敵人接下來做甚麼、輪到你選；次序、效果和說明排在招式之後，令招式不用捲很遠
+  const hb = habit ? `<p class="habit sm"><b>習慣：${habit.n}</b>　${habit.d}</p>` : '', one = nd.round === 1;
+  return (one ? para(nd.x) + seeView(nd) + hb : '') + (nd.tip && one ? `<div class="note sm">${nd.tip}</div>` : '') + log[0] + next + act + `<div>${waiting(st.acts, wait)}</div>` + orderBar() + effView() + (one ? '' : hb) + head(nd, e.sub ? `<span class="dim">${e.sub}</span>` : '') + corBox() + log[1];
 }
 const soloSave = () => { const s = savedSolo(); return s && s.born < meta.pz ? null : s; }; // 重置劇情之前的冒險不再接續
 let swap = { pid: 0, i: -1 }; // 技能滿了，選了新的一招但未決定放下哪一個
@@ -515,7 +527,7 @@ function resultView() {
   const nd = st.node, r = nd.roll, isLayer = nd.type === 'layer', act = r && st.players.find(p => p.id === nd.actor);
   return (isLayer && C.STORIES[st.story] ? layerHead() : head(nd)) + (nd.src ? `<small class="dim">${nd.src}</small>` : '') + (nd.chose ? `<p class="dim" style="margin:10px 0 0">${nd.how ? esc(nd.how) : ''}你們選了：${esc(nd.chose)}</p>` : '') +
     (r ? `<div class="die ${r.k}"><i id="die">${r.r}</i><div class="grow"><b>${E.ROLL_NAMES[r.k]}</b><br><small class="dim">${esc(act ? act.name : '')}的${C.STATS[nd.st]}判定：擲出 ${r.r}，需要 ${r.target} 或以下${r.k === 'crit' ? `。擲出 ${act && act.trait === 'gambler' ? `10 或以下便是大成功（${C.TRAITS.gambler.n}）` : '5 或以下便是大成功'}` : r.k === 'fumble' ? (r.r > 90 ? `。${act && act.trait === 'gambler' ? '91 或以上' : '96 或以上'}便是大失敗` : '。重影：兩個數字相同，當作大失敗') : ''}${r.re ? `。第一次擲出 ${r.re}，${r.by === 'clock' ? '「分秒不差」把時間撥了回去，' : '已由明日的貝殼'}重擲` : ''}</small>${scale(r.r, r.target, r.k, act && act.trait === 'gambler' ? 10 : 5)}</div></div>` : '') + (r && r.bx ? `<p class="thick">${esc(r.bx)}</p>` : '') + (r && r.two ? secondDie(r.two) : '') + (nd.feed ? feedView(nd.feed) : '') + (nd.edited ? editedView(nd.edited) : '') + (nd.pass ? para(nd.pass) : '') + (nd.en ? [nd.back, nd.end && nd.end.x].filter(Boolean).map(x => para(x)).join('') + nd.en.map(x => `<p class="en">${esc(x)}</p>`).join('') : para(nd.x)) + (nd.slip ? slipDone(nd.slip) : '') + (isLayer && nd.x2 ? `<p class="red at-x">${esc(nd.x2)}</p>` : '') + (nd.back && !nd.en ? para(nd.back) : '') + (nd.carry ? para(nd.carry) : '') + (nd.toting ? para(nd.toting) : '') + (nd.type === 'result' ? seeView(nd) : '') + bitsView(nd) + seepView(nd) + (nd.x2 && !isLayer ? `<p>${esc(nd.x2)}</p>` : '') + (nd.nt && noteText(nd.nt.k) ? `${para(nd.nt.f)}<div class="note slipn">${slipBox(nd.nt.k)}</div>` : '') + (nd.mem ? memView(nd.mem) : '') + (isLayer ? corBox() + gotView(nd) : '') + (nd.clue && nd.clue[net.uid] !== undefined ? `<div class="note"><b class="sm">只有你看見</b><br>${esc(Q.clueText(me_(), nd.clue[net.uid]))}</div>` : '') + taskNote(nd) + (nd.end && !nd.en ? `<div class="note"><b>${esc(nd.end.n)}</b><br>${esc(nd.end.x)}</div>` : '') + (nd.keep ? `<div class="note keepn">${keepIcon(nd)}<div><b>紀念品：${esc(nd.keep.n)}</b><br>${esc(nd.keep.d)}</div></div>` : '') + (nd.say ? sayBox(nd.say) : '') +
-    (nd.fx && nd.fx.length ? `<ul class="fx">${nd.fx.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : '') + (nd.shard && E.shardsOf(st).length >= H.SHARD_MAX ? fullNote() : '') + (nd.note != null ? `<div class="note sm"><b>頁邊註</b><br>${C.NOTES[nd.note]}</div>` : '') + (nd.sheet ? `<div class="note sm"><b>頁邊註</b><br>${sheetText(nd.sheet)}</div>` : '') + dearView(nd) + voiceView(nd, me_()) + sinkView(nd, me_()) + ownBox(nd) + readyBtn('繼續', nd.my && me_() && nd.my[net.uid] && nd.my[net.uid].r === undefined);
+    fxView(nd.fx) + (nd.shard && E.shardsOf(st).length >= H.SHARD_MAX ? fullNote() : '') + (nd.note != null ? `<div class="note sm"><b>頁邊註</b><br>${C.NOTES[nd.note]}</div>` : '') + (nd.sheet ? `<div class="note sm"><b>頁邊註</b><br>${sheetText(nd.sheet)}</div>` : '') + dearView(nd) + voiceView(nd, me_()) + sinkView(nd, me_()) + ownBox(nd) + readyBtn('繼續', nd.my && me_() && nd.my[net.uid] && nd.my[net.uid].r === undefined);
 }
 // 連過兩關的第二次擲骰
 const secondDie = r => { const p = whoP(r.actor), g = p && p.trait === 'gambler' ? 10 : 5; return `<div class="die ${r.k}"><i>${r.r}</i><div class="grow"><b>第二關：${E.ROLL_NAMES[r.k]}</b><br><small class="dim">${esc(p ? p.name : '')}的${C.STATS[r.st]}判定：擲出 ${r.r}，需要 ${r.target} 或以下</small>${scale(r.r, r.target, r.k, g)}</div></div>`; };
@@ -559,7 +571,7 @@ function pickView() {
   const why = { grow: '選一項感受，那項能力會永遠提高。選了便不能換。', skill: full ? `選一招學起來，以後戰鬥可以使用。你已經學了 ${E.learned(my).length} 招，最多 ${E.LEARN_MAX} 招，再學便要放下一招。` : `選一招學起來，以後戰鬥可以使用。學來的技能最多 ${E.LEARN_MAX} 招。其餘的便錯過了。`, equip: '每人可以拿一件，其餘的便錯過了。同一類的舊物會被換走。' }[nd.kind];
   const drop = full && !done && swap.pid === st.pid && of[swap.i] ? `<div class="note" id="swap"><b>要放下哪一招，換成「${C.SKILLS[of[swap.i]].n}」？</b><small>放下的一招，以後不能再用。</small><div class="opts">${E.learned(my).map(k => `<button data-a="dropsk" data-v="${k}"${cost(`放下「${C.SKILLS[k].n}」，以後不能再用`)} class="feel"><span>放下「${C.SKILLS[k].n}」</span><small>${C.SKILLS[k].d}</small></button>`).join('')}</div><button class="q" data-a="noswap">再想一想</button></div>` : '';
   const no = { skill: '讓它過去，甚麼也不學', equip: '看一看便好，甚麼也不拿' }[nd.kind];
-  return growView(nd, my) + (nd.fx ? `<ul class="fx">${nd.fx.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : '') + head(nd) + para(nd.x) + `<p class="sm dim">${why}</p><div class="opts">${list}</div>${drop}${no ? `<button class="q" data-a="pick" data-v="9"${cost('甚麼也不要，這一次便錯過了')} ${dis}>${no}</button> ` : ''}${waiting(st.ready, E.humans(st))}`;
+  return growView(nd, my) + fxView(nd.fx) + head(nd) + para(nd.x) + `<p class="sm dim">${why}</p><div class="opts">${list}</div>${drop}${no ? `<button class="q" data-a="pick" data-v="9"${cost('甚麼也不要，這一次便錯過了')} ${dis}>${no}</button> ` : ''}${waiting(st.ready, E.humans(st))}`;
 }
 // 成長檢定的結果：自己的逐項大字列出，隊友的一行交代
 function growView(nd, my) {
@@ -602,14 +614,14 @@ const inkBtn = () => (G.canInk(GX()) ? '<button class="q sm" data-a="ink">分一
 const statusBox = () => { const a = E.statusOf(st); return a.length ? `<section class="stat" aria-label="仍然生效的效果"><h4>仍然生效的效果</h4><dl>${a.map(([n, d]) => `<dt>${esc(n)}</dt><dd>${esc(d)}</dd>`).join('')}</dl></section>` : ''; };
 function side() {
   const now = st.phase === 'combat' && (onStage()[0] || {}).id;
-  return `<div class="party"><h3>隊伍</h3>${st.players.map(p => { return `<details class="pl ${p.down ? 'down' : ''}${st.phase === 'combat' && now === p.id ? ' now' : ''}" data-p="${esc(p.id)}" ${openPl === p.id ? 'open' : ''}><summary>${av(p)}<div><b>${esc(p.name)}</b> <small class="dim">${p.down ? '殘頁' : p.away ? '離線，系統代行' : p.out ? '退出了這一場' : ''}${st.purse && !p.ai ? `　墨滴 ${p.ink || 0}` : ''}</small></div><div style="grid-column:1/-1">${bar('生命', p.hp, E.maxHp(st, p), '')}${bar('自我', p.self, E.maxSelf(st, p), 'self')}</div></summary>${p.bk ? `<div class="sm">行記${p.bk.ti ? `《${esc(p.bk.ti)}》` : ''} ${p.bk.n} 篇${p.bk.x.length ? `，帶着 ${p.bk.x.length} 段經歷` : ''}</div>` : ''}${p.bio || p.ai ? `<div class="sm bio">${esc(p.bio || (p.id === MATE.id ? MATE.look : C.HG.intro))}</div>` : ''}${p.mis ? `<div class="sm"><b class="red">故事記錯了</b>　${esc(p.mis)}</div>` : ''}${statRow(k => E.statOf(st, p, k))}<small class="dim">${C.TRAITS[p.trait].n}：${C.TRAITS[p.trait].d}<br>速度 ${E.speedOf(st, p)}${p.id === C.HG.id ? `<br>知覺滴漏：每局一次，有人快要變成殘頁時，她會出手。首領戰除外。${st.drip ? '這一局已經用過。' : ''}${p.ph ? `<br>虛身同調已用 ${p.ph} 次，下次減 ${p.ph + 1} 點。` : ''}` : ''}</small>${skillList(p)}${gearList(p)}</details>`; }).join('')}</div>${carryBox()}${statusBox()}
+  return `<div class="party"><h3>隊伍</h3>${st.players.map(p => { return `<details class="pl ${p.down ? 'down' : ''}${st.phase === 'combat' && now === p.id ? ' now' : ''}" data-p="${esc(p.id)}" ${openPl === p.id ? 'open' : ''}><summary>${av(p)}<div><b>${esc(p.name)}</b> <small class="dim">${p.down ? '殘頁' : p.away ? '離線，系統代行' : p.out ? '退出了這一場' : ''}${st.purse && !p.ai ? `　墨滴 ${p.ink || 0}` : ''}</small></div><div style="grid-column:1/-1">${bar('生命', p.hp, E.maxHp(st, p), '')}${bar('自我', p.self, E.maxSelf(st, p), 'self')}</div></summary>${p.bk ? `<div class="sm">行記${p.bk.ti ? `《${esc(p.bk.ti)}》` : ''} ${p.bk.n} 篇${p.bk.x.length ? `，帶着 ${p.bk.x.length} 段經歷` : ''}</div>` : ''}${p.bio || p.ai ? `<div class="sm bio">${esc(p.bio || (p.id === MATE.id ? MATE.look : C.HG.intro))}</div>` : ''}${p.mis ? `<div class="sm"><b class="red">故事記錯了</b>　${esc(p.mis)}</div>` : ''}${statRow(k => E.statOf(st, p, k))}<small class="dim">${C.TRAITS[p.trait].n}：${C.TRAITS[p.trait].d}<br>速度 ${E.speedOf(st, p)}${p.id === C.HG.id ? `<br>知覺滴漏：每局一次，有人快要變成殘頁時，她會出手。首領戰除外。${st.drip ? '這一局已經用過。' : ''}${p.ph ? `<br>虛身同調已用 ${p.ph} 次，下次減 ${p.ph + 1} 點。` : ''}` : ''}</small>${skillList(p)}${gearList(p)}</details>`; }).join('')}</div>${carryBox()}${st.phase === 'combat' ? '' : statusBox()}
   <details class="pl" data-p="bag" ${openPl === 'bag' ? 'open' : ''}><summary style="display:block"><b>${st.purse ? '你的墨滴' : '墨滴'} ${myInk()}　異物 ${st.relics.length}</b>${st.layer ? `<div class="bagrow"><b>字囊</b>${bag() || '<small class="dim">空的</small>'}</div>` : ''}</summary>${inkBtn()}${(st.relics.length ? `<section class="kit"><ul>${st.relics.map((id, i) => `<li>${icon(id, 'relic')}<div><b>${C.RELICS[id].n}</b><p>${C.RELICS[id].d}${C.RELICS[id].fx === 'carbon' ? (copied(st, i) ? `<br>正在複製：<b>${C.RELICS[copied(st, i)].n}</b>` : '<br>之前沒有可以複製的異物，暫時沒有效果。') : ''}</p><em>${later(C.RELICS[id])}</em></div></li>`).join('')}</ul></section>` : '<small class="dim">還沒有異物。</small>')}</details>
   <details class="pl" data-p="log" ${openPl === 'log' ? 'open' : ''}><summary style="display:block"><b>紀錄</b></summary><div class="sm">${logView()}</div></details>`;
 }
 // 敵人倒下：變成黑白，倒在原處。剛打完的一刻才有動作，只播一次；重新載入時直接顯示倒下的樣子
 let fought = false, fellPid = -1;
 function game() {
-  const nd = st.node, pic = nd.type === 'duel' ? 'blank' : nd.boss && C.BOSSES[nd.boss] ? nd.boss : nd.boss === true ? nd.id : nd.type === 'boss' || (st.bs && st.boss) ? st.boss : st.layer ? st.story : 'blank', bossy = !!C.BOSSES[pic], out = (['cross', 'end'].includes(nd.type) && !(st.bs && st.boss && (nd.type === 'cross' || nd.win))) || (nd.type === 'door' && st.endless);
+  const nd = st.node, pic = nd.type === 'duel' ? 'blank' : nd.boss && C.BOSSES[nd.boss] ? nd.boss : nd.boss === true ? nd.id : nd.type === 'boss' || (st.bs && st.boss) ? st.boss : st.layer ? st.story : 'blank', bossy = !!C.BOSSES[pic], out = (['cross', 'end'].includes(nd.type) && !(st.bs && st.boss && (nd.type === 'cross' || nd.win))) || between();
   const f = { vote: voteView, combat: combatView, result: resultView, pick: pickView, shop: shopView, end: endView }[st.phase];
   // 迴觀在場的場面放立繪：序章、營火、異文、離別。沒有圖檔時不受影響
   const with_ = st.players.some(p => p.id === C.HG.id && !p.down), intro = !st.layer && !out && nd.type !== 'open' && nd.type !== 'own', mood = intro ? ((nd.type === 'prologue' && nd.k === 0) || nd.type === 'first' ? 'calm' : 'smile') : !with_ ? '' : nd.type === 'rest' ? 'smile' : nd.type === 'duel' ? 'odd' : (nd.view && nd.shown[C.HG.id]) || (nd.type === 'end' && nd.win && !nd.fell) ? 'odd' : '';
@@ -621,11 +633,11 @@ function game() {
 // 同一帳號在另一處接手了這個座位：這一處停下，隨時可以改回來
 const takenView = () => `<div class="wrap"><header class="top">${TITLE}</header><h1 style="margin-top:32px">已在另一處開啟</h1><p style="margin-top:14px">${net.solo ? '你在另一個分頁打開了單人冒險，所以這一頁停下來了。進度沒有遺失。' : '同一個帳號在另一個分頁或另一部裝置進入了這個房間，所以這一頁停下來了。你仍然在隊伍裡，進度沒有遺失。'}</p><div class="row"><button class="go" data-a="here">改回在這裡玩</button><button class="q" data-a="aside">回到首頁</button></div></div>`;
 // 翻到新的一頁：文字逐段浮現；新的一稿，異變會走進標題（見 style.css 的 .ttl）。剛重新載入或接手的第一頁不播。戰鬥有自己的播放次序
-let turned = false;
+let turned = false, wasBetw = false;
 // 走進新的事件才翻頁；看結果、分岔口的投票和戰鬥回合都不翻
 const newScene = nd => nd.type === 'own' || (st.phase === 'vote' && ['event', 'errand', 'wait', 'tempt', 'rest', 'first', 'song'].includes(nd.type)) || (nd.type === 'node' && nd.step === 1) || nd.kind === 'node' || st.phase === 'shop' || (st.phase === 'combat' && nd.round === 1 && !Object.keys(st.acts || {}).length && !nd.feed.length);
 function turnPage() {
-  if (newScene(st.node) || st.node.type === 'layer') X.leaf(); if (st.phase !== 'combat') X.start(); X.flow($('.stage'));
+  if (newScene(st.node) || st.node.type === 'layer' || (between() && !wasBetw)) X.leaf(); if (st.phase !== 'combat') X.start(); X.flow($('.stage'));
 }
 let lastHome = '', shownActs = '', lastEp = 0;
 // 手機：第二回合起輪到自己時，若招式在畫面以外，捲到剛好看得見「擲骰」。每回合只捲一次，播放完結果才捲
@@ -642,8 +654,8 @@ function render() {
     const bk = document.activeElement?.id === 'bk' ? document.activeElement.selectionStart : -1;
     const g = game(), sg = $('.stage'), pic = $('.pic'); for (const [e, x] of [[pic.children[0], g.pic], [pic.children[1], g.over]]) if (e.was !== x) { e.innerHTML = x; e.was = x; } pic.classList.toggle('cast', g.cast); $('.game').classList.toggle('fight', g.fight); $('.game').style.setProperty('--n', st.players.length); $('.game').classList.toggle('crowd', st.players.length > 2);
     const fid = document.activeElement && sg.contains(document.activeElement) ? document.activeElement.dataset : null, fk = fid && fid.a && `[data-a="${fid.a}"]${fid.v ? `[data-v="${fid.v}"]` : ''}`;
-    sg.innerHTML = plain(G.offerBar(GX()) + g.stage); $('#where').innerHTML = plain(where()); $('#side').innerHTML = plain(g.side);
-    if (st.pid !== lastPid) { const seen = !turned; turned = false; X.stop(); sg.classList.remove('new'); void sg.offsetWidth; if (!X.fxOn() || seen) sg.classList.add('new'); if (scrollY > 120) scrollTo(0, 0); lastPid = st.pid; dice(); ink(); if (!seen) turnPage(); lastEp = st.node.ep || 0; } else if ((st.node.ep || 0) !== lastEp) { lastEp = st.node.ep || 0; if (st.node.ed) X.struck(!!st.node.ed.g); if (bk >= 0 && $('#bk')) $('#bk').focus({ preventScroll: true }); } else if (bk >= 0 && $('#bk')) { $('#bk').focus({ preventScroll: true }); $('#bk').setSelectionRange(bk, bk); } else if (fk) $(`.stage ${fk}`)?.focus();
+    sg.innerHTML = plain(G.offerBar(GX()) + betwBox() + g.stage); $('#where').innerHTML = plain(where()); $('#side').innerHTML = plain(g.side);
+    if (st.pid !== lastPid) { const seen = !turned; turned = false; X.stop(); sg.classList.remove('new'); void sg.offsetWidth; if (!X.fxOn() || seen) sg.classList.add('new'); if (scrollY > 120) scrollTo(0, 0); lastPid = st.pid; dice(); ink(); if (!seen) turnPage(); lastEp = st.node.ep || 0; wasBetw = between(); } else if ((st.node.ep || 0) !== lastEp) { lastEp = st.node.ep || 0; if (st.node.ed) X.struck(!!st.node.ed.g); if (bk >= 0 && $('#bk')) $('#bk').focus({ preventScroll: true }); } else if (bk >= 0 && $('#bk')) { $('#bk').focus({ preventScroll: true }); $('#bk').setSelectionRange(bk, bk); } else if (fk) $(`.stage ${fk}`)?.focus();
     N2.redo(); X.flow(sg); X.stamp(sg, pic); if (st.phase === 'combat') setTimeout(showActs, 80); clock(); netLine(); return;
   }
   const was = document.activeElement, act = was?.id, say = $('#say')?.value, key = !act && app.contains(was) && was.dataset.a ? `[data-a="${CSS.escape(was.dataset.a)}"]${was.dataset.v ? `[data-v="${CSS.escape(was.dataset.v)}"]` : ''}` : '', list = $('#look-o')?.scrollTop, box = $('#pick')?.scrollTop;
@@ -844,7 +856,7 @@ function hear(s) { const a = s.nt || [], k = a.length ? a[a.length - 1].k : 0; i
 function keep() { const y = scrollY; render(); scrollTo(0, y); }
 // 首領登場逐句出現：第一下先全部顯示，第二下才翻頁
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'), slow = b && b.dataset.a === 'ready' && X.telling(); if (e.target.closest('.stage')) X.stop(); if (slow) return; if (N2.wait(b)) return; if (b && !b.disabled) act[b.dataset.a]?.(b.dataset.v, b.dataset); });
-document.addEventListener('toggle', e => { const d = e.target; if (d.dataset?.p) { if (d.open) openPl = d.dataset.p; else if (openPl === d.dataset.p) openPl = null; } }, true);
+document.addEventListener('toggle', e => { const d = e.target; if (d.dataset?.ev) openEv[d.open ? 'add' : 'delete'](+d.dataset.ev); if (d.dataset?.p) { if (d.open) openPl = d.dataset.p; else if (openPl === d.dataset.p) openPl = null; } }, true);
 // 親手寫字：輸入法未完成時不可改動輸入框，也不可重畫畫面，否則拼到一半的字會不見
 let ime = false, late = false;
 function inkBlank(el) { const v = edNow(), t = fitBlank(el.value); v.tx = t; v.no = ''; if (el.value !== t) el.value = t; const w = $('.stage .wet'); if (w) { w.textContent = t || nowWord(st.node); w.classList.toggle('new', !!t); } $('#bkn').textContent = leftText(t); }
