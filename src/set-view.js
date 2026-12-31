@@ -16,6 +16,6 @@ export const setList = p => { const a = setsOn(p).sort((x, y) => y[1] - x[1]); r
 // 收藏：未得到的只有剪影，齊了才看得到那段話
 export function setItem(k, m) {
   const X = SETS[k], has = id => m.items.includes(id), n = X.items.filter(has).length, done = setDone(m, k);
-  return `<li class="seti"><h4>${n ? setName(k) : '▢▢▢▢'}<small>〈${TALE(k)}〉　${n}/${X.items.length}</small></h4><div class="seq">${X.items.map(id => `<span class="${has(id) ? '' : 'sil'}">${icon(id, EQUIP[id].k)}<b>${has(id) ? EQUIP[id].n : '未得到'}</b><small>${SLOTS[EQUIP[id].k]}</small></span>`).join('')}</div>${Object.keys(X.at).map(a => `<p><b>${NUM[a]}件</b>${X.at[a]}</p>`).join('')}<p class="say2">${done ? `<em>${SET[k].x}</em>` : `<span class="dim">三件都得到過，便會有一段話。不必在同一局。</span>`}</p></li>`;
+  return `<li class="seti"><h4>${n ? setName(k) : '▢▢▢▢'}<small>〈${TALE(k)}〉　${n}/${X.items.length}</small></h4><div class="seq">${X.items.map(id => `<span class="${has(id) ? '' : 'sil'}">${icon(id, EQUIP[id].k)}<b>${has(id) ? EQUIP[id].n : '未得到'}</b><small>${SLOTS[EQUIP[id].k]}</small></span>`).join('')}</div>${Object.keys(X.at).map(a => `<p><b>${NUM[a]}件</b>${X.at[a]}</p>`).join('')}<p class="setx">${done ? `<em>${SET[k].x}</em>` : `<span class="dim">三件都得到過，便會有一段話。不必在同一局。</span>`}</p></li>`;
 }
 export const SETKEYS = Object.keys(SETS), SET_D = '同一個人身上穿着同一套的兩件或三件，便有額外的效果。在某個故事裡，較易遇到那個故事的裝備。';

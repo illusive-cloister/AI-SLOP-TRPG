@@ -1504,8 +1504,8 @@ function stepCombat(s, now, force) {
   if (s.phase !== 'combat') return;
   if (!force && !awaited(s).every(p => s.acts[p.id])) return;
   const nd = s.node;
-  // 沒有能行動的真人時，虛身同調即時解除，否則她不倒、敵人也不倒，戰鬥不會完
-  if (nd.ph && !humans(s).some(p => !p.down)) { nd.ph = 0; feed(s, { note: '沒有人看着她了。迴觀的輪廓重新變得清楚（虛身同調解除）' }); }
+  // 沒有能行動的真人時，同調即時解除，否則她不倒、敵人也不倒，戰鬥不會完
+  if (nd.ph && !humans(s).some(p => !p.down)) { nd.ph = 0; feed(s, { note: '沒有人看着她了。迴觀的輪廓重新變得清楚（同調解除）' }); }
   // 同一組選齊之後，由速度最高的開始逐一出手。中途打倒了敵人、找到退路或者自己倒下，後面的便不用出手
   for (const p of bySpeed(s, group(s))) { if (nd.hp <= 0 || nd.drip || (nd.exits >= exitsNeeded(s))) break; if (p.down) continue; const a = s.acts[p.id] || (p.ai ? aiAct(s, p) : TR.forced(s, p) || 'ward'); useSkill(s, p, a); if (a !== 'still' && TR.twice(s, p) && nd.hp > 0 && !nd.drip && !p.down) { useSkill(s, p, ['flee', 'call'].includes(a) || !SKILLS[a] || (p.cd[a] || 0) > nd.round ? 'hit' : a); s.acts[p.id] = a; } }
   if (nd.drip) return dripAway(s, now);
@@ -1521,7 +1521,7 @@ export const fleeOpt = (s, p) => ({ st: 'dex', mod: Math.max(-15, Math.min(20, M
 function aiAct(s, p) {
   const nd = s.node, can = skillsOf(p).filter(k => (p.cd[k] || 0) <= nd.round && !SKILLS[k].sure), pc = k => chance(s, p, SKILLS[k], 0) / 100;
   const danger = standing(s).some(q => nd.atk.t.includes(q.id) && q[nd.atk.kind] <= nd.atk.d + 1);
-  // 迴觀：這一擊打得到她，她自己快撐不住，而沒有其他人有危險時，才用虛身同調。用得太早會令全隊變弱（模擬調校）
+  // 迴觀：這一擊打得到她，她自己快撐不住，而沒有其他人有危險時，才用同調。用得太早會令全隊變弱（模擬調校）
   if (p.id === HG.id && nd.ph === undefined && nd.id !== 'typo' && nd.atk.t.includes(p.id) && p[nd.atk.kind] <= nd.atk.d + 2 && !standing(s).some(q => q !== p && nd.atk.t.includes(q.id) && q[nd.atk.kind] <= nd.atk.d + 1)) return 'phase';
   if (canCall(s) && !humans(s).some(q => !q.down)) return 'call'; // 平常由玩家決定說不說破
   if (p.id === MATE.id) return mateAct(s, p, can, danger);
@@ -1540,7 +1540,7 @@ function mateAct(s, p, can, danger) {
 }
 function phase(s, p) {
   const nd = s.node, n = p.ph = (p.ph || 0) + 1; nd.ph = n; s.acts[p.id] = 'phase';
-  feed(s, { turn: HG_PHASE[n > 5 ? 2 : n > 2 ? 1 : 0] }); feed(s, { note: `迴觀使出「虛身同調」：這一場，她受到和造成的傷害都 −${n}` });
+  feed(s, { turn: HG_PHASE[n > 5 ? 2 : n > 2 ? 1 : 0] }); feed(s, { note: `迴觀使出「同調」：這一場，她受到和造成的傷害都 −${n}` });
 }
 function useSkill(s, p, id) {
   if (id === 'call') { if (canCall(s)) return callOut(s, p); id = 'hit'; } // 另一個人先說了，這一次便改為普通出手
@@ -1644,7 +1644,7 @@ export function effectsOf(s) {
   for (const p of standing(s)) {
     if ((nd.seal || []).includes(p.id)) add(p.id, SKILLS[MATE.skill].n, '下一次打中自己的攻擊無效', '直至被攻擊');
     if (nd.dodge.includes(p.id)) add(p.id, '閃避', '躲開敵人的下一招', ONE);
-    if (p.id === HG.id && nd.ph) add(p.id, '虛身同調', `受到和造成的傷害 −${nd.ph}`, ALL);
+    if (p.id === HG.id && nd.ph) add(p.id, '同調', `受到和造成的傷害 −${nd.ph}`, ALL);
     if (nd.se) { const c = k => `套裝「${setName(k)}」`;
       if (nd.id !== 'typo' && geared(s, p, 'hood', 2) && !mem(s, p, 'wolf')) add(p.id, c('hood'), '敵人打中自己的下一招無效', '每場一次');
       if (nd.id !== 'typo' && geared(s, p, 'mermaid', 2) && !mem(s, p, 'foam')) add(p.id, c('mermaid'), '令自己失去自我的下一招無效', '每場一次');

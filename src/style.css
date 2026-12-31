@@ -340,3 +340,7 @@ header.top{border-bottom-width:4px}
 .gain{display:grid;grid-template-columns:52px minmax(0,1fr);gap:14px;align-items:center;background:light-dark(#fff,#16181d);border:4px solid var(--ink);padding:10px 14px;margin:14px 0}.gain>svg{width:52px;height:52px}.gain b{display:block;font-size:19px;line-height:1.35}.gain small{display:block;color:var(--dim);font-size:14px;line-height:1.45}.gain p{margin:2px 0 0;line-height:1.55}
 .betw{border-top:4px solid var(--ink);border-bottom:4px solid var(--ink);padding:10px 0;margin:0 0 18px}.betw>b{font-size:18px}.betw p{margin:0}.betw ul{list-style:none;margin:8px 0 0;padding:8px 0 0;border-top:1px solid var(--rule)}.betw li{font-weight:700;line-height:1.6}
 .cort{display:block}
+
+/* v0.63.1：描寫一直看得見，只收起判定；套裝的故事文字 */
+.ev summary .t{white-space:normal}.ev summary{padding:4px 0;min-height:32px}.feed .ev>.mv{margin:0 0 5px;font-size:14px;line-height:1.5}.feed li.ev.note>.mv{margin:5px 0}
+.seti .setx,.seti .setx em{color:var(--dim);font-size:14px;font-style:normal;line-height:1.6}.seti .setx{border-top:1px solid var(--rule);margin-top:8px;padding-top:8px}
