@@ -144,6 +144,7 @@ export const EQUIP = {
   laces: { ...G15.laces, k: 'body', d: '魅力 +5，速度 +10', st: { cha: 5 }, spd: 10 },
   mastcoat: { ...G15.mastcoat, k: 'body', d: '體魄 +5，意志 +5', st: { str: 5, wil: 5 } }
 };
+mergeInto(EQUIP, 'EQUIP'); // 新故事的在 stories/ 之下，在這裡併入
 
 // 異物：全隊共用
 export const RELICS = {
@@ -159,8 +160,8 @@ export const RELICS = {
   spill: { ...FT.RELIC.spill, d: '戰鬥中，生命或自我已滿時，多出的恢復變成對敵人的傷害（每次最多 4 點）。', fx: 'spill' },
   grudge: { ...FT.RELIC.grudge, d: '每人每場一次：被打中之後，下一次出手不用擲骰，必定成功。', fx: 'grudge' },
   fold: { ...FT.RELIC.fold, d: '防護用不完的部分，留到下一回合。', fx: 'fold' },
-  roster: { n: '空白的人物表', own: true, d: '全隊意志 +5', st: { wil: 5 },
-    x: '她總是先翻這一張，然後摺好，放回原處。' },
+  roster: { n: '空白的人物表', own: true, d: '迴觀帶來的。全隊意志 +5', st: { wil: 5 },
+    x: '迴觀總是先翻這一張，然後摺好，放回原處。' },
   thread: { n: '紅線團', d: '每位支持者提供的加成由 +5 變成 +10。', assist: 5,
     x: '公主說，只要線不斷，就總會有人在另一頭。她沒有說過那個人是誰。' },
   tail: { n: '無主的尾巴', d: '全隊體魄 +5', st: { str: 5 },

@@ -1,9 +1,10 @@
 // 普通敵人的剪紙。畫布 360×360，腳在底邊，背景透明。只畫物件和輪廓，一律不畫五官
+import { mergeInto } from './stories/index.js';
 import { K, R, C, Y, W, G, f, cut, box, card, flat, dia, rep } from './paper.js';
 const line = (p, c, w) => `<path d="${p}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
 const text = (x, y, n, c = '#8d8a83') => rep(n, i => box(x, y + i * 13, 44 - (i % 3) * 9, 5, c));
 
-const FOES = {
+export const FOES = {
   // 筆畫東歪西倒的一個字
   typo: () => cut('70,96 286,70 290,100 74,128', K) + cut('164,40 196,36 204,86 172,90', K) + cut('110,150 262,164 260,192 108,178', K) + cut('170,120 202,118 190,344 156,346', K) + cut('96,214 128,220 92,346 58,340', K) + cut('236,212 268,204 306,338 272,346', C) + cut('298,128 330,140 318,168 288,156', C),
   // 背向觀眾的狼，嘴邊只有一張台詞紙
@@ -31,6 +32,7 @@ const FOES = {
   // 骨頭做的豎琴，和一根打拍子的骨
   bones: () => cut('70,346 84,322 270,322 284,346', '#5f8f6b') + cut('92,326 64,206 84,92 126,34 146,50 112,104 96,206 120,326', G) + cut('250,326 282,206 262,92 220,34 200,50 236,104 250,206 224,326', '#d8d5ca') + card(84, 86, 178, 18, G) + dia(84, 95, 18, G, '#d8d5ca') + dia(264, 95, 18, G, '#d8d5ca') + dia(134, 38, 15, G, '#d8d5ca') + dia(212, 38, 15, G, '#d8d5ca') + rep(5, i => box(126 + i * 22, 104, 4, 196, i % 2 ? C : Y)) + card(106, 298, 134, 26, G) + box(106, 314, 134, 10, '#d8d5ca') + cut('300,330 330,176 344,180 316,334', G) + dia(332, 172, 13, G, '#d8d5ca') + dia(346, 180, 12, G, '#d8d5ca') + dia(302, 336, 12, G, '#d8d5ca') + [[40, 300, C], [30, 334, W], [70, 336, Y]].map(([x, y, c]) => cut(`${x},${y} ${x - 14},${y - 24} ${x + 14},${y - 24}`, c, 2, 3) + box(x - 2, y - 2, 4, 16, '#3f7a68')).join('')
 };
+mergeInto(FOES, 'FOES'); // 新故事的在 stories/ 之下，在這裡併入
 // 白色紙邊：把同一張圖塗白、描粗，墊在下面。影子不計在內
 const edge = x => `<g fill="#fff" stroke="#fff" stroke-width="13" stroke-linejoin="miter" stroke-miterlimit="2">${x.replace(/<(path|rect)[^>]*fill="#15171c3d"[^>]*\/>/g, '').replace(/ (fill|stroke|stroke-width)="[^"]*"/g, (m, k) => (k === 'stroke-width' ? ` stroke-width="${+m.match(/[\d.]+/)[0] + 13}"` : k === 'fill' && m.includes('none') ? m : ''))}</g>`;
 export function foe(id) {

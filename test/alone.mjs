@@ -5,7 +5,7 @@ const leaf = (x, f, path = '') => { if (typeof x === 'string') f(x, path); else 
 const look = where => (t, path) => { const s = soloText(t), m = s.match(MULTI_ONLY); if (m) hits.set(`${where}${path}：${s.slice(Math.max(0, m.index - 12), m.index + 16)}`, 1); };
 // 只在多人出現的：兩個人以上才會有的侵蝕、有單人寫法的選項
 const { CORS, ...rest } = C; for (const [k, c] of Object.entries(CORS)) if (!c.humans) look('CORS.' + k)(c.n + c.d, '');
-for (const [k, v] of Object.entries(rest)) leaf(v, look(k)); leaf(DATA, look('acts')); leaf(EDITS, look('edits')); leaf(BLANK_OK, look('blank')); leaf(LEAP, look('leap')); leaf(P, look('plot'));
+for (const [k, v] of Object.entries(rest)) leaf(v, look(k)); leaf(DATA, look('acts')); leaf(EDITS, look('edits')); leaf(BLANK_OK, look('blank')); leaf(await import('../src/blank-way.js'), look('way')); leaf(LEAP, look('leap')); leaf(P, look('plot'));
 for (const k in NODES) leaf({ ...NODES[k], ...(NODES[k].rule1 ? { rule: NODES[k].rule1 } : {}) }, look('nodes.' + k));
 ok(!hits.size, '內容表：' + ([...hits.keys()].slice(0, 12).join('\n   ') || '沒有多人說法')); hits.clear();
 // 模擬局

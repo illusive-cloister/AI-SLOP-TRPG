@@ -7,7 +7,7 @@ import lore from './lore.js';
 import { WORDS, OLD_WORDS, NEW_WORDS, BAG_MAX, EDIT_INK, WORD_COST, EDITS, EDITS2, GOT, PAST, version, halve, toOf, goodOf, sameAs } from './words.js';
 import { MAIN_NEXT, GAIN, ANY, ANY_X, ED_FIT, ED_OFF } from './edits2.js';
 import { NOTICE, USE, TOLD_BACK, KEEP_USE, GEAR } from './growth.js';
-import { BLANK, BLANK_GOT, BLANK_OK, BLANK_END, fitBlank } from './blank.js';
+import { BLANK, BLANK_GOT, BLANK_OK, BLANK_END, fitBlank } from './blank.js'; import { WAY as OWN_WAY, WAY_K, WAY_FX, FOLLOW as OWN_FOLLOW, GUARD as OWN_GUARD, ECHO as OWN_ECHO, LAST as OWN_LAST } from './blank-way.js';
 import { SEE, WAY, GLANCE } from './origins.js';
 import { WAYS } from './ways.js';
 import { LOOKS, fitLook, lookList, lookWords, lookFits, linesFor, fillLook } from './looks.js';
@@ -38,7 +38,7 @@ import { T as RE, fitRe, joinRe, activeRe, copyOf } from './replay.js';
 import { END_NOTES, END_KEYS, FOUND, NOTE_ODDS, HELLO_ALONE_NEW, REST_ALONE_NEW, fitNt } from './more.js';
 import { BOLD_X } from './word-text.js';
 
-export const VER = 41; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
+export const VER = 42; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
 export { inkOf, inkSum, hasBlank } from './purse.js';
 const VER_ACTS = 17, VER_GAP = 25, VER_PURSE = 26, VER_NOTE = 28; // 由這幾版起：改好的故事依次出現；故事長短不一、自己的事改在兩稿之間；多人各有一份墨；改字留在原幕、經歷由玩家決定用不用
 export const LAYERS = 5, GOAL = 5; // GOAL：走完一稿需要的探索步數
@@ -265,6 +265,16 @@ const inkIn = (t, x, name) => t.replace(/\{(字|名字)\}/g, (_, k) => (k === '�
 // 寫下之後的結果：四組抽一組，組內抽一句。stay：寫完故事還會繼續，所以給得少一點，禮物也少一半機會
 const BLANK_STAY = { heal: { hpAll: 2 }, self: { selfAll: 2 }, ink: { ink: 3 }, gift: { equip: 1 } };
 function blankEnd(s, x, name, stay) { const ks = Object.keys(BLANK_OK), g = pick(s, stay ? [...ks, ...ks.filter(k => k !== 'gift')] : ks); return { ok: inkIn(fresh(s, 'blank-' + g, BLANK_OK[g].x), x, name), fx: stay ? BLANK_STAY[g] : BLANK_OK[g].fx }; }
+// 自己寫的字必定多出一個從來沒有人用過的做法。每個故事十組，種類按次序固定（WAY_K）
+function ownWay(s, nd, x, by, half, more = {}) {
+  const L = OWN_WAY[s.story]; if (!L) return; const i = L.indexOf(fresh(s, 'bway-' + s.story, L)), fx = WAY_FX[WAY_K[i]];
+  nd.o.push({ t: inkIn(L[i][0], x, by), tend: '', ok: inkIn(L[i][1], x, by), okf: half ? halve(fx) : fx, gw: BLANK, tx: x, by, ...more });
+}
+// 選了那個做法，字便跟着走。s.bo = [{ x 字, n 誰寫的, L 哪一稿, g 替你們擋一下, e 之後有人提起 }]，用過便刪去 g、e
+function keepOwn(s, o) { s.bo = [...(s.bo || []), { x: o.tx, n: o.by, L: s.layer, g: 1, e: 1 }].slice(-4); }
+function ownEcho(s, node) { const b = (s.bo || []).find(b => b.e && b.L < s.layer); if (!b || node.past) return; delete b.e; node.past = inkIn(fresh(s, 'becho', OWN_ECHO), b.x, b.n); }
+const ownGuard = s => { const nd = s.node, b = nd.se && nd.id !== 'typo' && (s.bo || []).find(b => b.g); if (!b) return false; delete b.g; feed(s, { turn: inkIn(fresh(s, 'bguard', OWN_GUARD), b.x, b.n).replaceAll('{敵}', () => nd.n) }); feed(s, { note: `「${b.x}」擋下了這一招，沒有人受傷` }); return true; };
+const ownLast = s => { const b = (s.bo || []).at(-1); return b && s.ending !== OWN_END ? '\n\n' + inkIn(fresh(s, 'blast', OWN_LAST), b.x, b.n) : ''; };
 // 最近一次親手寫的字：先看這一局，再看收藏
 function wroteOf(s) { const f = o => Object.values(o || {}).filter(e => e.w === BLANK && okBlank(e.x)).sort((a, b) => b.t - a.t)[0], me = s.players.find(p => !p.ai), e = f(s.done) || f(me && me.ed); return e ? okBlank(e.x) : ''; }
 // 玩家收藏裡改過的字：{ 事件: { w 字, x 親手寫的字, n 當時改字的角色, t 時間 } }。不認識的一律不要
@@ -383,9 +393,10 @@ function doEdit(s, o, how, now) {
     s.edT = (s.edT || 0) + 1; tick(by, 'e'); if (!own || good) { const d = heal(s, by, 'self', 1); gain = fresh(s, 'gain', GAIN); if (d) out.push(`${by.name} 自我 +1`); else if (good) { ownInk(s, by, 1); out.push(`${s.purse ? by.name + ' ' : ''}墨滴 +1`); } }
     const t = {}; step(s, 'edit', t); if (own && plotOn(s)) bit(s, t, 'road', inkIn(fresh(s, 'bhg', P.BLANK_HG), o.tx, o.by)); if (t.bits) nd.bits = [...(nd.bits || []), ...t.bits]; out.push(...(t.fx || []));
   }
-  s.lastW = o.word; nd.ed = { a, x, by: o.by, st: [...((nd.ed || {}).st || []), ...(own ? [] : [o.word]), ...(own && w ? [w] : [])], ...(gain ? { gain } : {}), fx: [...fx, ...out], ...(how ? { how } : {}), ...(good ? { g: w } : {}), ...(own ? { tx: o.tx } : {}) };
-  nd.ed.rx = fresh(s, good ? 'edfit' : 'edoff', good ? ED_FIT : ED_OFF); if (!main && !nd.prac && nd.type !== 'tempt') led(s, own ? 'blank' : 'word', by, own ? { w: o.tx } : { was, w: trim(a) });
-  delete nd.ask; delete nd.asked; if (good) { wayOut(s, nd, w, o.by, own ? { tx: o.tx } : {}); noMoreW(nd); }
+  if (own) ownWay(s, nd, o.tx, o.by, half);
+  s.lastW = o.word; nd.ed = { a, x, by: o.by, st: [...((nd.ed || {}).st || []), ...(own ? [] : [o.word]), ...(own && w ? [w] : [])], ...(gain ? { gain } : {}), fx: [...fx, ...out], ...(how ? { how } : {}), ...(good ? { g: w } : own ? { g: BLANK } : {}), ...(own ? { tx: o.tx } : {}) };
+  nd.ed.rx = fresh(s, good || own ? 'edfit' : 'edoff', good || own ? ED_FIT : ED_OFF); if (!main && !nd.prac && nd.type !== 'tempt') led(s, own ? 'blank' : 'word', by, own ? { w: o.tx } : { was, w: trim(a) });
+  delete nd.ask; delete nd.asked; if (good) wayOut(s, nd, w, o.by, own ? { tx: o.tx } : {}); if (good || own) noMoreW(nd);
   if (!main && !nd.prac) { if (!good) T_.missed(s); T_.mark(s, 'edit'); T_.flush(s, nd); }
   turned(nd); s.votes = {}; s.now = now || s.now; armTimer(s); log(s, nd.n, `把「${was}」改成「${trim(a)}」`, null, nd.ed.fx); if (!standing(s).length) checkWipe(s);
 }
@@ -412,7 +423,7 @@ function addOption(s, o) { s.node.o.push(o); turned(s.node); }
 function useRec(s, me, j, on) {
   const nd = s.node, c = (nd.rc || [])[j]; if (!c || c.id !== me.id || c.st || me.down) return false; if (!on) { c.st = 2; return true; }
   const r = recOf(s, c), rc = { id: c.id, i: c.i }; if (!r) return false;
-  if (c.k === 'w') { if (shut(nd)) return false; delete nd.ask; delete nd.asked; wayOut(s, nd, r.w, me.name, { rc }); nd.ed = { a: toOf(nd.id, r).a, x: goodOf(nd.id, r.w).x, by: me.name, st: (nd.ed || {}).st || [], g: r.w, rc: 1, rx: fresh(s, 'edfit', ED_FIT), fx: [] }; s.votes = {}; turned(nd); armTimer(s); }
+  if (c.k === 'w') { if (shut(nd)) return false; delete nd.ask; delete nd.asked; const mine = r.w === BLANK; if (mine) ownWay(s, nd, r.x, me.name, true, { rc }); else wayOut(s, nd, r.w, me.name, { rc }); nd.ed = { a: toOf(nd.id, r).a, x: mine ? blankEnd(s, r.x, me.name, true).ok : goodOf(nd.id, r.w).x, by: me.name, st: (nd.ed || {}).st || [], g: r.w, rc: 1, rx: fresh(s, 'edfit', ED_FIT), fx: [] }; s.votes = {}; turned(nd); armTimer(s); }
   else if (c.k === 'g') { const i = optOf(nd, r); if (i < 0) return false; Object.assign(nd.o[i], { sure: 1, rc }); }
   else if (c.k === 'o') { const o = wayBack(me, r); if (!o) return false; addOption(s, { ...o, who: me.id, rc }); }
   else { const e = errandOf(r.s), i = int(s, e.o.length), o = e.o[i]; addOption(s, { t: TOLD_BACK.opt, tend: 'm', ok: fillRec(fresh(s, 'told', TOLD_BACK.x), r, me.name), okf: o.okf || {}, back: r.s, ki: i, rc }); }
@@ -1026,7 +1037,7 @@ function openEvent(s, now) {
   if (!isSolo(s)) mtPre(s, node);
   else if (!node.pre && (s.slopN || 0) < 2 && rnd(s) < 0.3) { s.slopN = (s.slopN || 0) + 1; node.pre = fresh(s, 'slop', P.SLOP); } // 旁白的怪腔，每局最多兩次
   // 在口供不一之後加入，不會被動手腳
-  if (flex) o.push(flex); if (!rc.some(c => c.k === 'w')) pastVersion(s, node); // 帶着這一段經歷的，由角色自己察覺，不再重複一句
+  if (flex) o.push(flex); if (!rc.some(c => c.k === 'w')) pastVersion(s, node); ownEcho(s, node); // 帶着這一段經歷的，由角色自己察覺，不再重複一句
   personView(s, node); if (rc.length) notice(s, node, rc);
   if (node.edit && s.settings.tutorial && !s.taught) { s.taught = 1; node.teach = ['hg', 'duo'].includes(comp(s)) ? 'hg' : 'me'; } // 第一處可以改字的地方，帶着做一次
   oddLine(s, node); openVote(s, node, now);
@@ -1574,6 +1585,7 @@ function foeAct(s) {
   if (a.wind) { feed(s, { turn: fresh(s, 'charge-' + (FT.CHARGE[nd.tr] ? nd.tr : 'boss'), FT.CHARGE[nd.tr] || FT.CHARGE.boss).replaceAll('{敵名}', nd.n) }); feed(s, { note: `${nd.n}在蓄力，下一次出手便是「${a.next}」` }); return next(); }
   if (a.none) { feed(s, { note: `${nd.n}${a.by ? '這一招已經改掉' : '站不穩'}，沒有出手` }); return next(); }
   const odds = foeOdds(s), roll = odds < 100 ? int(s, 100) + 1 : 0, miss = roll > odds, clearUp = () => { if (nd.br) nd.hitN = nd.round; const left = fxOf(s, 'fold') ? Math.max(0, nd.guard - (miss ? 0 : a.d)) : 0; if (left) feed(s, { note: `剩下的 ${left} 點防護留到下一回合（${RELICS.fold.n}）` }); nd.guard = left; nd.soften = 0; nd.dodge = []; nd.whisper = 0; delete nd.blind; delete nd.bCalm; delete nd.bExp; delete nd.cold; for (const p of s.players) if (mem(s, p, 'shield')) note(s, p, 'shield', 0); };
+  if (ownGuard(s)) { if (a.big && nd.tr === 'bull') crash(s); delete nd.sp; clearUp(); return next(); }
   if (nd.tr === 'bull' && a.big) feed(s, { turn: habitLine(s, 'bull') }); if (nd.tr === 'bones' && nd.round % 2) feed(s, { turn: habitLine(s, 'bones') });
   if (miss) {
     const own = nd.tr === 'bones' && nd.blind === undefined, x = own ? fresh(s, 'offkey', FT.OFF_KEY).replace(/\{(敵名|招)\}/g, (_, x) => (x === '招' ? a.n : nd.n)) : fresh(s, 'foemiss', FT.FOE_MISS).replace(/\{(敵名|招)\}/g, (_, x) => (x === '招' ? a.n : nd.n)), fx = [];
@@ -1689,14 +1701,14 @@ function resolveVote(s, now) {
     sayer = say(s, actor, actor.down ? 'down' : roll.k === 'crit' ? 'crit' : roll.good ? 'ok' : 'no');
   } else {
     actor = own || (o.who && s.players.find(p => p.id === o.who && !p.down)) || s.players.find(p => ids.includes(p.id) && !p.down) || standing(s)[0]; text = o.ok; if (o.tend && !o.gw && !o.past) s.tend[o.tend]++; // 改字之後多出的一條路不計傾向
-    if (o.gw && !nd.prac) { s.edL = (s.edL || 0) + 1; if (s.did && s.rl) s.rl.hair = (s.rl.hair || 0) + 1; s.done = { ...s.done, [nd.id]: { w: o.gw, n: o.by, t: now } }; if (Object.hasOwn(EDITS2, nd.id)) T_.found(s, o.tx || o.gw); }
+    if (o.gw && !nd.prac) { s.edL = (s.edL || 0) + 1; if (s.did && s.rl) s.rl.hair = (s.rl.hair || 0) + 1; s.done = { ...s.done, [nd.id]: { w: o.gw, ...(o.gw === BLANK ? { x: o.tx } : {}), n: o.by, t: now } }; if (o.gw === BLANK) { keepOwn(s, o); text += '\n\n' + inkIn(fresh(s, 'bfol', OWN_FOLLOW), o.tx, o.by); } else if (Object.hasOwn(EDITS2, nd.id)) T_.found(s, o.tx || o.gw); }
     apply(s, o.okf, actor, out); if (o.back) s.errandN = 1; if (o.sure) sayer = say(s, actor, 'ok');
   }
   if (nd.type === 'tempt') for (const p of s.players) if (nd.t.includes(p.id) && p.q && p.q.g) { const v = nd.o[s.votes[p.id]]; if (v && v.l) p.q.tl = v.l; }
   if (roll && roll.good && s.layer && nd.type !== 'epilogue') T_.mark(s, 'roll', s.players.filter(p => ids.includes(p.id))); // 判定者是固定的，所以按誰選了這個做法計算
   if (own) own.ru = [...(own.ru || []), o.rc.i];
   if (nd.type === 'event' && nd.ch === undefined && !nd.see2 && !nd.mt && !o.rc) { // 只記下再走到同一幕用得着的事
-    if (o.gw) for (const id of ids) deed(s, id, { k: 'w', e: nd.id, w: o.gw });
+    if (o.gw) for (const id of ids) deed(s, id, { k: 'w', e: nd.id, w: o.gw, ...(o.gw === BLANK ? { x: o.tx } : {}) });
     else if (roll && roll.k === 'crit' && !o.mutx && !o.fl && !o.past) deed(s, actor.id, { k: 'g', e: nd.id, t: o.t });
   }
   if (nd.type === 'errand') { const k = nd.id.slice(errandId('').length); led(s, 'errand', actor, { s2: k, it: errandOf(k).it }); for (const p of humans(s)) deed(s, p.id, { k: 'e', s: k }); }
@@ -1707,7 +1719,7 @@ function resolveVote(s, now) {
   log(s, nd.n, o.t, roll && `${actor.name}的${STATS[o.st]}判定：擲出 ${roll.r}，需要 ${roll.target} 或以下，${ROLL_NAMES[roll.k]}`, out);
   if (nd.type === 'prologue' && nd.k === 0 && w.i === 0 && guide(s)) text += '\n\n' + nameLine(s, actor); // 說了名字，她必定點評一句
   if (nd.type === 'prologue') { s.next = nd.k < 2 ? { go: 'pro', k: nd.k + 1 } : { go: 'combat', enemy: 'typo' }; if (nd.prac) s.words = []; }
-  else if (nd.type === 'epilogue') { if (s.ending === OWN_END) s.endX = text; openCross(s, now, { chose: o.t, how, x: text }); return moreTime(s); } // 結局和「合上書還是走下去」放在同一頁
+  else if (nd.type === 'epilogue') { if (s.ending === OWN_END) s.endX = text; text += ownLast(s); openCross(s, now, { chose: o.t, how, x: text }); return moreTime(s); } // 結局和「合上書還是走下去」放在同一頁
   else if (nd.type === 'first') { s.next = { go: 'door' }; s.plot.f = 1; }
   else if (nd.type === 'errand') { s.owe = s.extra; s.next = { go: 'told' }; } // 任務一幕不算走路；前進或後退留到下一個場景才計
   else if (!s.next) s.next = { go: 'after' };
@@ -1852,7 +1864,7 @@ function endChoice(s, now) {
   s.next = { go: 'epilogue', boss }; showResult(s, { type: 'choice', n: '你自己的事', boss: boss === 'duel' ? null : boss, auto, fx: [], ...(boss === 'duel' ? {} : { last: 1 }) }, now); // 自己的決定自成一頁，之後才寫最後一行
 }
 // 這一局改過三次字：最後一行多一個寫法
-function lastWord(s) { const x = s.bw || s.lastW; if (!((s.edT || 0) >= 3) || !x) return []; const p = pick(s, cast(s).length ? cast(s) : s.players); return [{ t: BLANK_END.t, tend: 'r', ok: inkIn(fresh(s, 'bend', BLANK_END.x), x, p.name), okf: { end: OWN_END } }]; }
+function lastWord(s) { const x = s.bw || s.lastW; if (!((s.edT || 0) >= 3 || (s.bo || []).length) || !x) return []; const p = pick(s, cast(s).length ? cast(s) : s.players); return [{ t: BLANK_END.t, tend: 'r', ok: inkIn(fresh(s, 'bend', BLANK_END.x), x, p.name), okf: { end: OWN_END } }]; }
 export const OWN_END = '自己的字';
 // 收尾的第二步：寫下這本書的最後一行
 function openLine(s, boss, now) {

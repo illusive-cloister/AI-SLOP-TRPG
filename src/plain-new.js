@@ -59,3 +59,5 @@ t:duty|說想借來看看|問你餓不餓|飛快地擦了擦手|請你等一等|
 `;
 const W = ['借', '餓', '飛', '等', '火', '門'];
 export const PLAIN_NEW = Object.fromEntries(T.trim().split('\n').map(l => { const [id, ...a] = l.split('|'); return [id, Object.fromEntries(W.map((w, i) => [w, a[i]]).filter(([, x]) => x && x !== '-').map(([w, a]) => [w, { a }]))]; }));
+
+import { mergeInto } from './stories/index.js'; mergeInto(PLAIN_NEW, 'PLAIN_NEW'); // 新故事的在 stories/ 之下，格式是 { 幕: { 借: { a: '……' } } }

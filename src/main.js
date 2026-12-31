@@ -169,7 +169,7 @@ let tab = 'tales', sub = {}, dt = 'rec', did = null, news2 = false; // did：正
 // 收藏裡的散頁和與迴觀經過的事。重看不會改變進度
 const LAST_KEEP = { id: 'p:end', n: P.DUEL.end.k, d: P.DUEL.end.d, how: '單人冒險中的某一個結局。' }, REP_LAST = { id: REP_KEEP, n: P.REPORT.k, d: P.REPORT.d };
 const readPlot = () => maxPlot(meta.plot, meta.po); // 收藏顯示曾經讀過的，重置劇情也不會少
-const sheetHas = id => id[1] === ':' ? true : id === 'r' ? !!readPlot().rp : (id === 's' || id === 'f' ? readPlot().sv > 0 : id[0] === 'c' ? readPlot().o : readPlot().pg) > +id.slice(1);
+const sheetHas = id => id[1] === ':' ? (n => n.g.includes(id.slice(2)) || n.k.includes(id.slice(2)))(fitNt(meta.nt)) : id === 'r' ? !!readPlot().rp : (id === 's' || id === 'f' ? readPlot().sv > 0 : id[0] === 'c' ? readPlot().o : readPlot().pg) > +id.slice(1);
 function sheet(id) {
   const i = +id.slice(1), c = curChar(), n = x => esc(x.replaceAll('{名字}', c ? c.name : '你').replaceAll('{來處}', () => (c ? Q.homeOf(c) : '')));
   if (id === 'r') return `<details><summary><b>${P.REPORT.n}</b></summary><p>${n(P.REPORT.x)}</p><p>${n(P.REPORT.end)}</p><p>${n(P.REPORT.gift)}</p><p class="marg">${n(P.REPORT.note)}</p></details>`;
@@ -179,8 +179,8 @@ function sheet(id) {
 }
 // 多人房的頁邊單據，讀過才會列出
 const bills = () => { const m = fitMt(meta.mt); return [['s', M.SHEETS], ['a', M.AFTER]].flatMap(([k, a]) => a.map((_, i) => [k, i]).filter(([, i]) => (m[k] >> i) & 1)); };
-const slips = () => { const n = fitNt(meta.nt); return [...Object.keys(END_NOTES).filter(k => n.g.includes(k)), ...END_KEYS.map(q => q.k).filter(k => n.k.includes(k))].map(k => 'n:' + k); }, slipBox = k => esc(noteText(k).x).replaceAll('\n', '<br>');
-const sheetRow = id => id[1] === ':' ? `<li><b>${esc(noteText(id.slice(2)).n)}</b><br>${slipBox(id.slice(2))}</li>` : `<li>${sheetHas(id) ? sheet(id) : `<span class="dim">▢▢▢▢　${id === 's' || id === 'f' ? '讀完全部散頁之後。' : id[0] === 'c' ? '單人冒險中，與迴觀同行便會遇到。' : '單人冒險中，在路上拾到。'}</span>`}</li>`;
+const slips = () => { const n = fitNt(meta.nt); return [...Object.keys(END_NOTES).sort((a, b) => n.g.includes(b) - n.g.includes(a)), ...END_KEYS.map(q => q.k).filter(k => n.k.includes(k))].map(k => 'n:' + k); }, slipBox = k => esc(noteText(k).x).replaceAll('\n', '<br>');
+const sheetRow = id => id[1] === ':' && !sheetHas(id) ? (a => (a[0] === id ? `<li><span class="dim">▢▢▢▢　還有 ${a.length} 張。走到故事的盡頭時，有時會在地上拾到。</span></li>` : ''))(slips().filter(k => !sheetHas(k))) : id[1] === ':' ? `<li><b>${esc(noteText(id.slice(2)).n)}</b><br>${slipBox(id.slice(2))}</li>` : `<li>${sheetHas(id) ? sheet(id) : `<span class="dim">▢▢▢▢　${id === 's' || id === 'f' ? '讀完全部散頁之後。' : id[0] === 'c' ? '單人冒險中，與迴觀同行便會遇到。' : '單人冒險中，在路上拾到。'}</span>`}</li>`;
 // 收藏的小分類
 const MYTH = ['perseus', 'maze', 'bird', 'sirens', 'skin', 'raksha'], FT = { 故事: ['end', 'ends', 'half', 'all', 'coda', 's1', 's2', 's3'], 改寫: ['edit', 'edits', 'twice', 'blank', 'leap', 'errand'], 角色: ['own', 'who', 'look', 'book'] };
 const RSUB = r => (r.fx ? 'c' : r.dmg || r.soft || r.first || r.boss || r.lens ? 'f' : r.st || r.assist || r.reroll ? 'j' : 'l');
@@ -207,7 +207,7 @@ function book() {
     words: ['改字圖鑑', W.WORDS.filter(w => meta.wd.includes(w)), () => true, wordItem] };
   const c = TB[tab];
   // 小分類：[編號, 名稱, 是不是屬於這一類]
-  const SUB = SUBS(), list = SUB[tab] && SUB[tab].map(([k, n, f]) => [k, n, c[1].filter(f)]).filter(x => x[2].length), at = list && (list.find(x => x[0] === sub[tab]) || list[0]), all = at ? at[2] : c[1], got = (a, k) => (k === 'x' ? a.length : `${a.filter(c[2]).length}/${a.length}`);
+  const SUB = SUBS(), list = SUB[tab] && SUB[tab].map(([k, n, f]) => [k, n, c[1].filter(f)]).filter(x => x[2].length), at = list && (list.find(x => x[0] === sub[tab]) || list[0]), all = at ? at[2] : c[1], got = (a, k) => `${a.filter(c[2]).length}/${a.length}`;
   return `<div class="wrap"><header class="top"><b>收藏</b><button class="q" data-a="home">返回</button></header><details class="stat" data-p="stat" ${openPl === 'stat' ? 'open' : ''}><summary>走完冒險 ${meta.runs} 次，寫下結局 ${meta.wins} 次。${meta.best > 5 ? `無限冒險最遠到${E.draftName(meta.best)}。` : ''}<b>看統計</b></summary>${Ta.accountView(meta)}</details><div class="chips tabs1 t3" role="group" aria-label="收藏的分頁">${Object.entries(TB).map(([k, x]) => `<button class="${tab === k ? 'on' : ''}" aria-pressed="${tab === k}" data-a="tab" data-v="${k}"><b>${x[0]}</b> <small>${k === 'shelf' ? T.treeTag(meta) : k === 'words' ? `${x[1].length} 個` : `${x[1].filter(x[2]).length}/${x[1].length}`}</small></button>`).join('')}</div>${tab === 'shelf' ? T.shelfView(meta, TX()) : `${list && list.length > 1 ? `<div class="chips sub" role="group" aria-label="${c[0]}的小分類">${list.map(([k, n, a]) => `<button class="${at[0] === k ? 'on' : ''}" aria-pressed="${at[0] === k}" data-a="sub" data-v="${k}">${n} ${got(a, k)}</button>`).join('')}</div>` : ''}${tab === 'sets' ? `<p class="sm">${SET_D}</p>` : tab === 'keeps' ? `<p class="sm">${GU.repD}</p>` : tab === 'words' ? `<p class="sm">${c[1].length ? '拾到過的字，和它們替你打開過的路。只是筆記，沒有加成。' : '還沒有。路上拾到的字，會記在這裡。'}</p>` : ''}<ul class="${tab === 'tales' ? 'tls' : ['ends', 'pages'].includes(tab) ? 'fx' : 'fts'}">${(tab === 'tales' || tab === 'feats' ? [...all.filter(c[2]), ...all.filter(x => !c[2](x))] : all).map(c[3]).join('')}</ul>`}</div>`;
 }
 /* ---------- 房間 ---------- */
@@ -301,7 +301,7 @@ function storyView(nd) {
 // 改完之後的一句，以及這一次用去和得到的。只留最近一次
 // 改完之後，故事有沒有因此改變，一眼便看得出：fit 印了進去，off 只是貼在上面。不只靠顏色，形狀和文字都不同
 const EDI = { fit: '<svg class="edi" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M2 2h20v20H2zM6 6v12h12V6z"/><path d="M8 8h8L8 16z"/></svg>', off: '<svg class="edi" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6l14-3 2 14-14 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="3 2"/><path d="M9 2l6-1 1 4-6 1z"/></svg>', way: '<svg class="edi" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 22V13L2 5l3-3 7 7 7-7 3 3-8 8v9z"/></svg>' };
-const editedNow = nd => { const e = nd.ed; return !e ? '' : `<div class="edx ${e.g ? 'fit' : 'off'}" aria-live="polite">${e.rx ? `<b class="edh">${EDI[e.g ? 'fit' : 'off']}<span>${e.g ? `「${esc(edTrim(e.a))}」印進了故事，多出一條路` : `「${esc(edTrim(e.a))}」只貼在上面，故事沒有變`}</span></b><p>${esc(e.rx)}</p>` : ''}${e.how ? `<small class="dim">${esc(e.how)}</small>` : ''}<p>${esc(e.x)}</p>${e.gain ? `<p>${esc(e.gain)}</p>` : ''}${e.fx.length ? `<small>${e.fx.map(esc).join('　')}</small>` : ''}</div>`; };
+const editedNow = nd => { const e = nd.ed; return !e ? '' : `<div class="edx ${e.g ? 'fit' : 'off'}" aria-live="polite">${e.rx ? `<b class="edh">${EDI[e.g ? 'fit' : 'off']}<span>${e.g ? `「${esc(edTrim(e.a))}」印進了故事，多出${e.g === BLANK ? '一個從來沒有人用過的做法' : '一條路'}` : `「${esc(edTrim(e.a))}」只貼在上面，故事沒有變`}</span></b><p>${esc(e.rx)}</p>` : ''}${e.how ? `<small class="dim">${esc(e.how)}</small>` : ''}<p>${esc(e.x)}</p>${e.gain ? `<p>${esc(e.gain)}</p>` : ''}${e.fx.length ? `<small>${e.fx.map(esc).join('　')}</small>` : ''}</div>`; };
 // 異變的描寫緊貼故事正文，角色的反應全部在它下面
 const atView = nd => (nd.at ? `<p class="red at-x">${esc(nd.at)}</p>` : '');
 // 改字的提議：獨立一條，釘在畫面最頂，與下面的選項分開
@@ -396,7 +396,7 @@ function voteView() {
     if (nd.type === 'path' && E.acting(st) && o.to) sub = `<b>${hint({ event: '往下一幕', coda: '往結尾' }[o.to] || '先繞一段路', i)}</b>${o.d ? '　' + esc(hint(o.d, i)) : ''}`;
     if (nd.type === 'rest' && ['hp', 'self'].includes(o.r) && E.gwOf(my, 'mend')) sub += `，你再 +${E.gwOf(my, 'mend')}`; if (o.st && !hid) { const who = E.bestActor(st, o), n = who && E.edgeOf(st, who); if (n) sub += `　<span class="dim">已包括這一稿第一次判定 +${n}</span>`; }
     if (o.stay) sub = '<b>留在這個故事</b>　' + esc(o.d);
-    if (o.gw) sub = `<b>${EDI.way}因為「${esc(nd.edit)}」改成了「${esc(edTrim(nowWord(nd)))}」，才多出這一條路</b>`;
+    if (o.gw === BLANK) sub = `<b>${EDI.way}因為「${esc(nd.edit)}」改成了「${esc(o.tx)}」。從來沒有人這樣做過</b>`; else if (o.gw) sub = `<b>${EDI.way}因為「${esc(nd.edit)}」改成了「${esc(edTrim(nowWord(nd)))}」，才多出這一條路</b>`;
     if (o.rc) { const p = st.players.find(p => p.id === o.rc.id); if (o.sure) pc = GU.sure; sub = `<b>${bookmark}行記裡的經歷</b>　由${esc(p ? p.name : '')}去做`; }
     if (o.past) sub = '用不着字，也用不着墨。';
     if (o.rec) sub += `<br><b class="shl">${bookmark}${GU.door}：${esc(o.rec)}</b>`;
@@ -438,8 +438,8 @@ function feedView(list, fight) {
     return h + `<li style="${d}"><span class="boing" style="${d}">${av(p)}</span><div><b>${esc(x.name)}</b> 使出<b>${sk}</b><small class="dim need1">　${C.STATS[x.st]}判定，需要 ${x.target} 或以下</small>${mv ? `<em class="mv sm">${esc(mv)}</em>` : ''}<div class="res" style="${d2}"><b class="${x.k}">${E.ROLL_NAMES[x.k]}</b>${x.dmg ? `，傷害 ${x.dmg}${x.weak ? '（擊中弱點）' : ''}` : ''}${x.fx.length ? '。' + x.fx.map(esc).join('，') : ''}${x.b && full ? `<em class="mv sm">${esc(x.b)}</em>` : ''}</div></div><span class="d ${x.k}"><span class="roll" data-r="${x.r}" data-e="${s + 520}">${s + 520 < t ? x.r : '…'}</span><small class="need2">需要 ${x.target}</small></span></li>`;
   };
   const ol = (a, full) => (rd = 0, a.length ? `<ol class="feed">${a.map(x => row(x, full)).join('')}</ol>` : ''), top = Math.max(0, ...list.map(x => x.rd || 0));
-  // 戰鬥後只展開最後兩回合。戰鬥中展開整個回合：由自己上一次行動或這一回合開頭算起（取較早的），一直到最新一項，全部列出；之前的收起
-  const mineAt = list.map(x => x.id).lastIndexOf(net && net.uid), rdAt = list.findIndex(x => (x.rd || 0) >= top), from = fight ? Math.max(0, Math.min(rdAt, mineAt < 0 ? rdAt : mineAt)) : list.findIndex(x => (x.rd || 0) >= top - 1);
+  // 戰鬥後只展開最後兩回合。戰鬥中展開整個回合：由自己上一次行動的那一回合開頭算起。自己最慢時，下一回合可能已經開始，不可只看最新的回合，一直到最新一項，全部列出；之前的收起
+  const mineAt = list.map(x => x.id).lastIndexOf(net && net.uid), rdAt = list.findIndex(x => (x.rd || 0) >= top), mineRd = mineAt < 0 ? -1 : list.findIndex(x => (x.rd || 0) >= (list[mineAt].rd || 0)), from = fight ? Math.max(0, mineRd < 0 ? rdAt : Math.min(rdAt, mineRd)) : list.findIndex(x => (x.rd || 0) >= top - 1);
   const near = list.slice(Math.max(0, from)), old = list.slice(0, Math.max(0, from));
   const rest = (old.length ? `<details class="pl past-feed" data-p="feed" ${openPl === 'feed' ? 'open' : ''}><summary style="display:block"><b>更早的回合</b></summary>${ol(old)}</details>` : '');
   return fight ? [ol(near, true), rest] : ol(near, true) + rest;

@@ -1,5 +1,6 @@
 // 套裝：每個故事一套。加新故事只需在 SETS 加一項；要擴至四件、五件，加長 items，再加 at[4]、at[5] 和對應的效果
 // items 必須分屬不同的格，否則穿不齊。at 是湊齊幾件的說明（畫面直接顯示），效果由引擎用 setOn(人, 故事, 件數) 查
+import { mergeInto } from './stories/index.js';
 import { EQUIP, SLOTS } from './content.js';
 import { SET } from './set-text.js';
 // 數字集中在這裡，由模擬調校
@@ -19,6 +20,7 @@ export const SETS = {
   seven: T(['combcrown', 'laces', 'redshoes'], '用過的技能少等一個回合便可以再用，最快是下一回合。', `你每打中 ${S.third} 次，第 ${S.third} 次的傷害計兩次。`),
   sirens: T(['bell', 'mastcoat', 'whistle'], `你出手成功，下一位出手的隊友成功率 +${S.hum}%。獨自一人時，加給自己的下一次。`, `每到第三、第六、第九個回合，敵人那一招要擲骰，打中的機會少 ${S.lull}%。`)
 };
+mergeInto(SETS, 'SETS'); // 新故事的在 stories/ 之下，在這裡併入
 const HOME = Object.fromEntries(Object.entries(SETS).flatMap(([k, x]) => x.items.map(id => [id, k])));
 export const setOf = id => (Object.hasOwn(HOME, id) ? HOME[id] : '');
 export const setName = k => SET[k].n;
