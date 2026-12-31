@@ -179,8 +179,8 @@ function sheet(id) {
 }
 // 多人房的頁邊單據，讀過才會列出
 const bills = () => { const m = fitMt(meta.mt); return [['s', M.SHEETS], ['a', M.AFTER]].flatMap(([k, a]) => a.map((_, i) => [k, i]).filter(([, i]) => (m[k] >> i) & 1)); };
-const slips = () => { const n = fitNt(meta.nt); return [...Object.keys(END_NOTES), ...END_KEYS.map(q => q.k).filter(k => n.k.includes(k))].map(k => 'n:' + k); }, slipBox = k => esc(noteText(k).x).replaceAll('\n', '<br>');
-const sheetRow = id => id[1] === ':' && !sheetHas(id) ? '<li><span class="dim">▢▢▢▢　走到故事的盡頭時，有時會在地上拾到。</span></li>' : id[1] === ':' ? `<li><b>${esc(noteText(id.slice(2)).n)}</b><br>${slipBox(id.slice(2))}</li>` : `<li>${sheetHas(id) ? sheet(id) : `<span class="dim">▢▢▢▢　${id === 's' || id === 'f' ? '讀完全部散頁之後。' : id[0] === 'c' ? '單人冒險中，與迴觀同行便會遇到。' : '單人冒險中，在路上拾到。'}</span>`}</li>`;
+const slips = () => { const n = fitNt(meta.nt); return [...Object.keys(END_NOTES).sort((a, b) => n.g.includes(b) - n.g.includes(a)), ...END_KEYS.map(q => q.k).filter(k => n.k.includes(k))].map(k => 'n:' + k); }, slipBox = k => esc(noteText(k).x).replaceAll('\n', '<br>');
+const sheetRow = id => id[1] === ':' && !sheetHas(id) ? (a => (a[0] === id ? `<li><span class="dim">▢▢▢▢　還有 ${a.length} 張。走到故事的盡頭時，有時會在地上拾到。</span></li>` : ''))(slips().filter(k => !sheetHas(k))) : id[1] === ':' ? `<li><b>${esc(noteText(id.slice(2)).n)}</b><br>${slipBox(id.slice(2))}</li>` : `<li>${sheetHas(id) ? sheet(id) : `<span class="dim">▢▢▢▢　${id === 's' || id === 'f' ? '讀完全部散頁之後。' : id[0] === 'c' ? '單人冒險中，與迴觀同行便會遇到。' : '單人冒險中，在路上拾到。'}</span>`}</li>`;
 // 收藏的小分類
 const MYTH = ['perseus', 'maze', 'bird', 'sirens', 'skin', 'raksha'], FT = { 故事: ['end', 'ends', 'half', 'all', 'coda', 's1', 's2', 's3'], 改寫: ['edit', 'edits', 'twice', 'blank', 'leap', 'errand'], 角色: ['own', 'who', 'look', 'book'] };
 const RSUB = r => (r.fx ? 'c' : r.dmg || r.soft || r.first || r.boss || r.lens ? 'f' : r.st || r.assist || r.reroll ? 'j' : 'l');

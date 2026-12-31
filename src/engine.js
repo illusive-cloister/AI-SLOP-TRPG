@@ -7,7 +7,7 @@ import lore from './lore.js';
 import { WORDS, OLD_WORDS, NEW_WORDS, BAG_MAX, EDIT_INK, WORD_COST, EDITS, EDITS2, GOT, PAST, version, halve, toOf, goodOf, sameAs } from './words.js';
 import { MAIN_NEXT, GAIN, ANY, ANY_X, ED_FIT, ED_OFF } from './edits2.js';
 import { NOTICE, USE, TOLD_BACK, KEEP_USE, GEAR } from './growth.js';
-import { BLANK, BLANK_GOT, BLANK_OK, BLANK_END, fitBlank } from './blank.js'; import { WAY as OWN_WAY, WAY_K, WAY_FX, GUARD as OWN_GUARD, ECHO as OWN_ECHO, LAST as OWN_LAST } from './blank-way.js';
+import { BLANK, BLANK_GOT, BLANK_OK, BLANK_END, fitBlank } from './blank.js'; import { WAY as OWN_WAY, WAY_K, WAY_FX, FOLLOW as OWN_FOLLOW, GUARD as OWN_GUARD, ECHO as OWN_ECHO, LAST as OWN_LAST } from './blank-way.js';
 import { SEE, WAY, GLANCE } from './origins.js';
 import { WAYS } from './ways.js';
 import { LOOKS, fitLook, lookList, lookWords, lookFits, linesFor, fillLook } from './looks.js';
@@ -1701,7 +1701,7 @@ function resolveVote(s, now) {
     sayer = say(s, actor, actor.down ? 'down' : roll.k === 'crit' ? 'crit' : roll.good ? 'ok' : 'no');
   } else {
     actor = own || (o.who && s.players.find(p => p.id === o.who && !p.down)) || s.players.find(p => ids.includes(p.id) && !p.down) || standing(s)[0]; text = o.ok; if (o.tend && !o.gw && !o.past) s.tend[o.tend]++; // 改字之後多出的一條路不計傾向
-    if (o.gw && !nd.prac) { s.edL = (s.edL || 0) + 1; if (s.did && s.rl) s.rl.hair = (s.rl.hair || 0) + 1; s.done = { ...s.done, [nd.id]: { w: o.gw, ...(o.gw === BLANK ? { x: o.tx } : {}), n: o.by, t: now } }; if (o.gw === BLANK) keepOwn(s, o); else if (Object.hasOwn(EDITS2, nd.id)) T_.found(s, o.tx || o.gw); }
+    if (o.gw && !nd.prac) { s.edL = (s.edL || 0) + 1; if (s.did && s.rl) s.rl.hair = (s.rl.hair || 0) + 1; s.done = { ...s.done, [nd.id]: { w: o.gw, ...(o.gw === BLANK ? { x: o.tx } : {}), n: o.by, t: now } }; if (o.gw === BLANK) { keepOwn(s, o); text += '\n\n' + inkIn(fresh(s, 'bfol', OWN_FOLLOW), o.tx, o.by); } else if (Object.hasOwn(EDITS2, nd.id)) T_.found(s, o.tx || o.gw); }
     apply(s, o.okf, actor, out); if (o.back) s.errandN = 1; if (o.sure) sayer = say(s, actor, 'ok');
   }
   if (nd.type === 'tempt') for (const p of s.players) if (nd.t.includes(p.id) && p.q && p.q.g) { const v = nd.o[s.votes[p.id]]; if (v && v.l) p.q.tl = v.l; }
