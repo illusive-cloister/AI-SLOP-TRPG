@@ -3,6 +3,7 @@
 //       node tools/story-check.mjs seven      只檢查一個，連已齊備的項目也列出來
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 const at = f => import(new URL('../src/' + f + '.js', import.meta.url).href);
+globalThis.LK = (await at('looks')).LOOKS;
 const [C, A, D, W, H, S, ST, HB, FT, I, SC, OD, TT, WT, BW, T, M, FO] = await Promise.all(['content', 'acts', 'acts/index', 'words', 'shards', 'sets', 'set-text', 'habits', 'fight-text', 'icons', 'scenes', 'odd', 'trace-text', 'wait', 'blank-way', 'tree', 'more', 'foes'].map(at));
 const has = (o, k) => !!o && Object.hasOwn(o, k), only = process.argv[2], keys = [...new Set([...Object.keys(C.STORIES), ...Object.keys(D.DATA)])];
 if (only && !keys.includes(only)) { console.log(`沒有「${only}」這個故事。現有的編號：${keys.join('、')}`); process.exit(1); }
@@ -33,6 +34,7 @@ for (const k of only ? [only] : keys) {
     need(`「${a.n}」：最少一個字能改變故事`, E && Object.keys(E.good).length, 'MORE.EDITS2 的 good');
     need(`「${a.n}」：最少三個做法，其中有要擲骰的`, a.o.length >= 3 && a.o.some(o => o.st), 'ACTS 或 MORE');
     need(`「${a.n}」：只有某些角色才想得到的做法`, (a.ways || []).length, 'ways');
+    { const LK = globalThis.LK, slot = { len: '髮長', style: '髮型' }, bad = (a.ways || []).filter(w => [...[w.see, w.ok, w.no, w.t].join('').matchAll(/\{(.*?)\}/g)].some(m => m[1] !== '名字' && w.c.split('|').some(c => { const f = c.split(':')[1]; return (slot[f] || (LK[f] || {}).slot) !== m[1]; }))); need(`「${a.n}」：代入詞一定有值（條件要限定同一項外貌）`, !bad.length, 'ways 的 c', bad.map(w => w.c).join('、')); }
   }
   if (d) { need('十二種異變各一句', Object.keys(C.MUTS).every(m => has(d.MUT_HERE, m)), 'ACTS.MUT_HERE', Object.keys(C.MUTS).filter(m => !has(d.MUT_HERE, m)).join('、')); need('結尾：接續句和爛尾的片段', d.END && d.END.since.none && d.END.mess.length >= 3, 'ACTS.END'); }
   for (const [n, f] of [['營火', 'REST'], ['攤檔', 'SHOP'], ['遇敵', 'FIGHT']]) need(`${n}的本地句子`, more[f] && Object.keys(more[f]).length, 'MORE.' + f);
