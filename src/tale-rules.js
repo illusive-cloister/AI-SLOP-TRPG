@@ -50,7 +50,7 @@ export default ({ isNew, fresh, pick, rnd, humans, standing, cast, inkHere, inkO
     fx(s, fx, actor, out, paid) {
       if (fx.game && at(s, 'lanke')) { rl(s).gm = (rl(s).gm || 0) + 1; out.push('看了一局棋。山下又過了很多年'); }
       if (!at(s, 'piper')) return; const r = rl(s); let x = '';
-      if (fx.debt) { r.de = fx.debt; r.sn = (actor || nameOf(s)).id; out.push(`欠帳 ${fx.debt}：之後每一幕可以用墨歸還。拖得愈久欠得愈多，走到最後仍未還清，他會拿走別的東西`); }
+      if (fx.debt && r.de === undefined && !r.dn) { r.de = fx.debt; r.sn = (actor || nameOf(s)).id; out.push(`欠帳 ${fx.debt}：之後每一幕可以用墨歸還。拖得愈久欠得愈多，走到最後仍未還清，他會拿走別的東西`); }
       if (fx.deny && !r.cl && !r.dn) denied(s, 0, out);
       if (fx.pay && r.de > 0) x = payOff(s, fx.ink < 0 ? Math.min(fx.pay, Math.max(0, -paid)) : fx.pay, actor, out); if (x) s.held = [s.held, x].filter(Boolean).join('\n\n');
     },
@@ -76,12 +76,14 @@ export default ({ isNew, fresh, pick, rnd, humans, standing, cast, inkHere, inkO
         else if (o.dn) { x = say(s, 'piper', 'deny', { 名字: p.name }); denied(s, N.deny, out); } else { r.de += N.wait; x = say(s, 'piper', 'wait', { 名字: p.name }); out.push(`欠帳 +${N.wait}，現在欠 ${r.de}`); }
       } else if (o.no) { x = say(s, 'lanke', 'leave', { 名字: p.name }); out.push('沒有看下去，裝備照舊'); }
       else { x = say(s, 'lanke', 'watch', { 名字: p.name }); r.gm = (r.gm || 0) + 1; const v = N.watch[o.k]; if (o.k === 'ink') out.push(inkNote(s, gainInk(s, v))); else { for (const q of standing(s)) heal(s, q, o.k, v); out.push(`全隊 ${o.k === 'hp' ? '生命' : '自我'} +${v}`); } out.push('山下又過了很多年'); const a = age(s, out); if (a) x += '\n\n' + a; checkWipe(s); }
-      s.next = s.next && s.next.go === 'lose' ? s.next : { go: 'after' }; return showResult(s, { type: 'result', n: nd.n, chose: o.t, how, x, fx: out, from: nd.type }, now);
+      if (nd.type === 'toll') { r.tp = [`你${humans(s).length > 1 ? '們' : ''}選了「${o.t}」。`.replace('。」。', '。」'), x].join('\n\n'); r.tf = out; return 'go'; } // 不另外停一頁，寫在下一幕的開頭
+      if (o.no) return x;
+      s.next = s.next && s.next.go === 'lose' ? s.next : { go: 'after' }; showResult(s, { type: 'result', n: nd.n, chose: o.t, how, x, fx: out, from: nd.type }, now);
     },
     // 一幕開頭的一句
-    lead(s, node) {
-      const r = rl(s), add = x => { node.pre = node.pre ? node.pre + '\n\n' + x : x; };
-      if (at(s, 'piper') && s.act > 1 && !owes(s)) add(say(s, 'piper', r.dn ? 'denied' : 'clear'));
+    lead(s, node, tell) {
+      const r = rl(s), add = x => { node.pre = node.pre ? node.pre + '\n\n' + x : x; }, was = r.tp;
+      if (was) { add(was); for (const f of r.tf || []) tell(node, f); delete r.tp; delete r.tf; } else if (at(s, 'piper') && s.act > 1 && !owes(s)) add(say(s, 'piper', r.dn ? 'denied' : 'clear'));
       if (at(s, 'lanke') && s.act === 2) add(say(s, 'lanke', (r.gm || 0) < 2 ? 'near' : r.gm < 4 ? 'far' : 'gone'));
     },
     // 走完最後一幕、首領之前：還欠着的，他拿走一件

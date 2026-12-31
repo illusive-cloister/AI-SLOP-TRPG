@@ -1081,7 +1081,7 @@ function openEvent(s, now) {
       node.shown = {};
     }
   }
-  if (A) ruleLead(s, node, A); if (isNew(s)) { WP.lead(s, node, tell1); TR.lead(s, node); }
+  if (A) ruleLead(s, node, A); if (isNew(s)) { WP.lead(s, node, tell1); TR.lead(s, node, tell1); }
   wornLead(s, node);
   if (!isSolo(s)) mtPre(s, node);
   else if (!node.pre && (s.slopN || 0) < 2 && rnd(s) < 0.3) { s.slopN = (s.slopN || 0) + 1; node.pre = fresh(s, 'slop', P.SLOP); } // 旁白的怪腔，每局最多兩次
@@ -1107,7 +1107,8 @@ function pickAlt(s) {
 }
 const actsOf = s => (s.layer && s.oldL !== s.layer && altered(s, (s.oldA === s.layer ? ACTS_OLD : s.oldB === s.layer ? ACTS_MID : ACTS)[s.story])) || null; // 每幕有幾款寫法的故事，按這一稿抽定的 s.alt 換上
 const isNew = s => !!s.layer && ![s.oldL, s.oldA, s.oldB].includes(s.layer) && !!actsOf(s), local = s => (isNew(s) && LOCAL[s.story]) || null;
-const detMax = A => (A.acts.length > 4 ? 2 : 1);
+const ACT_OF = Object.fromEntries(EVENTS.map(e => [e.id, e.s])); // 有故事首領的五幕故事本身已經較長，只繞一次路
+const detMax = A => (A.acts.length > 4 && !Object.hasOwn(STORY_BOSS, ACT_OF[A.acts[0].id]) ? 2 : 1);
 export const actCount = s => (actsOf(s) ? actsOf(s).acts.length : 0);
 export const acting = s => !!actsOf(s);
 export const actNow = s => (actsOf(s) ? Math.min(actCount(s), (s.act || 0) + (s.did ? 1 : 0)) : 0);
@@ -1394,6 +1395,7 @@ const CROWD = { 1: { hp: [1, 1, 1], d: [0, 0, 0] }, 2: { hp: [1, 1.15, 1.08], d:
 // 第二位同行者只保護人，幾乎不造成傷害，所以敵人不會因為他而加到三人份（模擬調校）
 const MATE_HP = 0.8, foeSize = s => teamSize(s) - (mate(s) ? 1 : 0);
 const crowd = (s, k) => CROWD[Math.min(4, foeSize(s))][k][s.settings.diff - 1];
+const SB_CREW = 0.6; // 多人時故事首領的生命倍數。每次必打，人多時照原本的倍數會拖得太久（模擬調校）
 const FOE_FAST = 6; // 敵人每一稿快多少。角色會靠裝備和成長愈來愈快，敵人不跟着快的話，第三稿起人人都比它先出手
 // more：nk 特色節點的險鬥、soft 敵人開場少兩成生命
 // 走錯進來的敵人：第二稿起，普通的一場偶爾換成別的故事的
@@ -1402,7 +1404,7 @@ function strayOf(s, id, boss, more) { return boss || id === 'typo' || more.nk ||
 function openCombat(s, id, now, boss, more = {}) {
   const other = strayOf(s, id, boss, more); if (other) { id = other; more = { ...more, stray: HOME_OF[other] }; }
   const e = boss ? BOSSES[id] : ENEMIES[id], n = foeSize(s) + (mate(s) ? MATE_HP : 0), d = s.oldE === 1 ? OLD_E[s.settings.diff] : (s.oldE ? FOES.v50[s.settings.diff] : DIFFS[s.settings.diff].e * (boss ? FOES.boss[s.settings.diff] : 1)) * FOES.crew[Math.min(4, s.players.filter(p => !p.ai).length) - 1], deep = Math.max(0, s.layer - LAYERS);
-  const hp = id === 'typo' ? 3 + 3 * n : Math.round((boss ? 1 : LR.foe(s, id)) * (more.soft ? 0.8 : 1) * e.hp * n * (n === 1 ? 0.72 : 0.85 + 0.075 * n) * (boss ? 1.45 : 0.8 + 0.1 * Math.min(s.layer, LAYERS)) * d * (1 + deep * 0.13) * crowd(s, 'hp') * (id === 'typo' ? 1 : 1 + MULTI.foe * Math.max(0, s.players.filter(p => !p.ai && gwOf(p, 'n') >= MULTI.grownAt).length - 1)));
+  const hp = id === 'typo' ? 3 + 3 * n : Math.round((boss ? 1 : LR.foe(s, id)) * (more.soft ? 0.8 : 1) * (e.s && humans(s).length > 1 ? SB_CREW : 1) * e.hp * n * (n === 1 ? 0.72 : 0.85 + 0.075 * n) * (boss ? 1.45 : 0.8 + 0.1 * Math.min(s.layer, LAYERS)) * d * (1 + deep * 0.13) * crowd(s, 'hp') * (id === 'typo' ? 1 : 1 + MULTI.foe * Math.max(0, s.players.filter(p => !p.ai && gwOf(p, 'n') >= MULTI.grownAt).length - 1)));
   const tough = id === 'typo' ? 0 : s.upN || 0; if (tough) s.upN = 0;
   s.stats.fights++;
   for (const p of s.players) p.cd = {};
@@ -1763,7 +1765,7 @@ function resolveVote(s, now) {
   if (nd.type === 'wait') return answerWait(s, w.i === 1, how, now);
   if (nd.type === 'path') { s.next = null; s.pace = o.pace; if (o.to !== 'event') { s.det = 1; s.dn = (s.dn || 0) + 1; if (isNew(s)) LR.detour(s); if (s.layer) T_.mark(s, 'mark'); if (o.to === 'rest' && s.rl) s.rl.fire = 1; } log(s, '分岔的句子', o.t); if (o.to === 'event') return actsOf(s) ? goEvent(s, now) : openEvent(s, now); if (o.to === 'rest') { for (const p of s.players) if (p.mis) p.mis = null; return openSlip(s, { go: 'rest' }, now) || openRest(s, now); } if (o.to === 'shop') return openShop(s, now); if (o.to === 'node') return openNode(s, now); return WP.yield(s, ENEMIES[STORIES[s.story].enemy], now) || openCombat(s, STORIES[s.story].enemy, now); }
   if (['rush', 'stage', 'yield'].includes(nd.type)) { log(s, nd.n, o.t); return WP.resolve(s, w.i, how, now, STORIES[s.story].enemy) === 'go' ? goEvent(s, now) : undefined; }
-  if (['toll', 'watch'].includes(nd.type)) { log(s, nd.n, o.t); return TR.resolve(s, w.i, how, s.players.find(p => ids.includes(p.id) && !p.down), now); }
+  if (['toll', 'watch'].includes(nd.type)) { log(s, nd.n, o.t); const x = TR.resolve(s, w.i, how, s.players.find(p => ids.includes(p.id) && !p.down), now); if (!x) return; if (x === 'go') return (s.rl.hold > 3 ? skipTo : goEvent)(s, now); nextStep(s, now); if (!s.node.pre) s.node.pre = x; return; }
   if (nd.type === 'song') return LR.song(s, w.i, how, now);
   if (nd.type === 'node') return resolveDeal(s, w.i, how, now);
   if (nd.type === 'duel') return answerDuel(s, w.i, now);
@@ -1846,7 +1848,7 @@ function resolveRest(s, o, how, now) {
 function checkWipe(s) { if (!standing(s).length) s.next = { go: 'lose' }; }
 
 /* ---------- 戰鬥結束 ---------- */
-const WIN_HEAL = 3, WIN_RELIC = 2; // 第三場起，每隔一場一件異物
+const WIN_HEAL = 3, SB_HEAL = 6, WIN_RELIC = 2; // 第三場起，每隔一場一件異物
 function winCombat(s, now) {
   for (const p of humans(s)) tick(p, s.node.boss ? 'z' : 'k');
   TR.keep(s); const nd = s.node, fx = [], g = nd.id === 'typo' ? 2 : (nd.boss ? (s.endless ? 15 : 0) : 5 + Math.min(s.layer, 10)), fr = standing(s).find(p => p.trait === 'forager'), mine = fr && s.purse && !fr.ai;
@@ -1854,7 +1856,7 @@ function winCombat(s, now) {
   if (nd.se && nd.id !== 'typo') for (const p of standing(s)) { if (setOn(p, 'candy', 2)) { const d = heal(s, p, 'hp', SX.mealWin); if (d) fx.push(`${p.name} 生命 +${d}${by('candy')}`); } if (setOn(p, 'raksha', 2)) fx.push(`${s.purse && !p.ai ? p.name + ' ' : ''}墨滴 +${p.ai ? gainInk(s, SX.ink) : gainOwn(s, p, SX.ink)}${by('raksha')}`); }
   for (const k of [['postHp', 'hp'], ['postSelf', 'self']]) { const v = relicSum(s, k[0]); if (v) { for (const p of standing(s)) heal(s, p, k[1], v); fx.push(`全隊 ${KN[k[1]]} +${v}`); } }
   // 打贏普通敵人：喘一口氣，打得多另有異物。令專門戰鬥的玩法和避開戰鬥的玩法差不多走得遠（模擬調校）
-  if (!nd.boss && nd.id !== 'typo') { const h = standing(s); s.foesN = (s.foesN || 0) + 1; for (const k of ['hp', 'self']) { let any = 0; for (const p of h) any += heal(s, p, k, WIN_HEAL); if (any) fx.push(`全隊 ${KN[k]} +${WIN_HEAL}`); } if (s.foesN > WIN_RELIC && s.foesN % 2 === (WIN_RELIC + 1) % 2) gainRelic(s, fx); }
+  if (!nd.boss && nd.id !== 'typo') { const h = standing(s); s.foesN = (s.foesN || 0) + 1; for (const k of ['hp', 'self']) { let any = 0; const v = nd.sb ? SB_HEAL : WIN_HEAL; for (const p of h) any += heal(s, p, k, v); if (any) fx.push(`全隊 ${KN[k]} +${v}`); } if (s.foesN > WIN_RELIC && s.foesN % 2 === (WIN_RELIC + 1) % 2) gainRelic(s, fx); }
   if (nd.id === 'piperman') TR.giveBack(s, fx);
   const top = nd.feed.filter(l => l.id).slice().sort((x, y) => y.dmg - x.dmg).map(l => s.players.find(p => p.id === l.id)).find(p => p && !p.down);
   log(s, nd.n, `戰勝，用了 ${nd.round} 回合`, null, fx); s.extra = 0;
