@@ -1,4 +1,5 @@
 // v0.41：技能上限、技能限制說明、感受句子、收尾三步、重置單人劇情
+import { T as TN } from './torn.mjs';
 import * as C from '../src/content.js';
 import * as E from '../src/engine.js';
 import * as F from '../src/feel.js';
@@ -14,7 +15,7 @@ let s = E.newRoom({ code: E.SOLO, seed: 5, host: 'a', settings: { intro: false, 
 s = E.reduce(s, { type: 'join', id: 'a', now: 1, char: { name: '甲', stats, trait: 'watch', persona: 'hot', skill: 'heavy' } }); s = E.reduce(s, { type: 'start', id: 'a', now: 2 });
 const all = C.STARTERS.filter(k => k !== 'heavy');
 const drive = (q, stop) => { let now = 3, c = 0; while (q.phase !== 'end' && c++ < 2500 && !stop(q)) { const nd = q.node; let a = { type: 'ready' }; for (const m of q.players) { m.down = false; m.hp = Math.max(m.hp, 30); m.self = Math.max(m.self, 30); }
-  if (q.phase === 'vote') a = { type: 'vote', i: nd.type === 'cross' ? 0 : c % nd.o.length }; else if (q.phase === 'combat') a = { type: 'act', act: 'hit' }; else if (q.phase === 'pick') a = { type: 'pick', i: nd.kind === 'choice' ? 0 : nd.kind === 'skill' ? 9 : 0 };
+  if (q.phase === 'vote') a = { type: 'vote', i: nd.type === 'cross' ? 0 : TN(nd, c % nd.o.length) }; else if (q.phase === 'combat') a = { type: 'act', act: 'hit' }; else if (q.phase === 'pick') a = { type: 'pick', i: nd.kind === 'choice' ? 0 : nd.kind === 'skill' ? 9 : 0 };
   const t = E.reduce(q, { ...a, id: 'a', now: ++now }); if (!t) throw Error('卡住 ' + q.phase + ' ' + nd.type + ' ' + nd.kind); q = t; } return q; };
 const pickNode = drive(structuredClone(s), q => q.phase === 'pick' && q.node.kind === 'skill');
 const at = learn => { const q = structuredClone(pickNode); q.players[0].learn = learn; q.node.offers.a = [all[8], all[9]]; return q; };
@@ -27,7 +28,7 @@ ok('舊存檔超出上限全部保留', L(go(at(all.slice(0, 6)), { i: 9 })).len
 // 收尾三步
 const seen = { 1: 0, 2: 0, 3: 0 }; let stray = 0, how = 0;
 for (let g = 0; g < 40; g++) { const q = structuredClone(s); q.rng = g * 9173; let was = null;
-  try { drive(q, z => { const nd = z.node, k = nd.last && z.layer + ':' + nd.last; if (k && k !== was) { seen[nd.last]++; if (nd.last === 3 && nd.chose) how++; } was = k; return false; }); } catch (e) { stray++; console.log(e.message); } }
+  try { drive(q, z => { const nd = z.node, k = typeof nd.last === 'number' && z.layer + ':' + nd.last; if (k && k !== was) { seen[nd.last]++; if (nd.last === 3 && nd.chose) how++; } was = k; return false; }); } catch (e) { stray++; console.log(e.message); } }
 ok(`收尾依次三步（${Object.values(seen).join('、')}）`, seen[1] > 5 && seen[2] >= seen[1] * .8 && seen[3] >= seen[2] * .8 && how === seen[3] && !stray);
 // 重置單人劇情
 const mem = {}; globalThis.localStorage = { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };

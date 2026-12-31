@@ -2,7 +2,7 @@
 import { mergeInto } from './stories/index.js';
 import * as FT from './fight-text.js';
 import { GEAR15 as G15 } from './set-text.js';
-import { DATA } from './acts/index.js';
+import { DATA } from './acts/index.js'; import { MUTS_NEW } from './muts-text.js'; import { CORS_RENAME, CORS_NEW } from './cors-text.js';
 export const STATS = { str: '體魄', dex: '靈巧', int: '知識', wil: '意志', cha: '魅力' };
 
 export const TRAITS = {
@@ -65,15 +65,28 @@ export const MUTS = {
     ex: [ c('對着空地說一句真心話', 'cha', 10, 'm', '開出來的花很小，但一直不謝。大家圍着看了很久。', { selfAll: 2 }, '甚麼也沒有長出來。大家假裝沒有看見。', { self: -3 }), p('把擋路的長篇大論連根拔起', 'r', '根的盡頭纏着一件舊物，大概是第一個說話的人留下的。長篇大論有刺，你的手花了很久才停止流血。', { equip: 1, hp: -2 }) ] }
 };
 
-// 侵蝕異變：難度上升後才加入，改變規則。min 是最少需要幾個看得見的人。
+// 四種較危險的異變：不加減能力，改變走法。規則在 warp.js，何時出現在 engine.js 的 RISK。說明寫明怎樣影響玩法
+const RISKY_D = {
+  mistake: '故事把你們當成反派。敵人會讓路，但歇腳的地方和攤檔都怕你們。把話說清楚便會解除。',
+  rush: '故事想提早完結。每走過一幕，判定便難一點，岔路也少一條；有時兩件事同時發生，只來得及做一件。',
+  absent: '主角沒有來。每一幕先決定由誰上場：做得好多得墨滴，壞事也由這個人承受。',
+  weather: '另一個故事的東西滲了進來。伸手去拿有好處，但拿得愈多，所有判定愈難。'
+};
+const RISKY_FX = { mistake: [{ relic: 1 }, { self: -3 }, { equip: 1, hp: -2 }], rush: [{ relic: 1 }, { hp: -3 }, { hpAll: 2, selfAll: 2, prog: 1 }], absent: [{ relic: 1 }, { hp: -2, self: -2 }, { hpAll: 2 }], weather: [{ ink: 9 }, { hp: -3 }, { ink: 4, self: -1 }] };
+for (const [k, { hg, here, ex: [a, b], gain, ...m }] of Object.entries(MUTS_NEW)) { const [ok, no, sure] = RISKY_FX[k]; MUTS[k] = { ...m, d: RISKY_D[k], mod: {}, risk: 1, ex: [c(a.t, a.st, 10, '', a.ok, ok, a.bad, no), p(b.t, '', b.x, sure)] }; }
+
+// 侵蝕異變：難度上升後才加入，改變規則。humans、seers 是最少需要幾個人；no 是不可同時出現的侵蝕，noMut 是不可同時出現的異變
 export const CORS = {
-  invert: { n: '能力倒置', d: '所有能力值變成「100 減原本的數值」。最弱的人，現在最強。' },
-  blank: { n: '缺字', d: '選項的文字或提示缺了一些字，兩邊對照着看，仍然猜得出來。', no: ['witness'] },
-  minority: { n: '少數服從', d: '投票時，得票最少（但至少一票）的選項勝出。', humans: 3, no: ['hidden'] },
-  witness: { n: '口供不一', d: '每個事件都有一個選項被動了手腳。每人只看得出其中一部分是安全的，要互相對照。', seers: 2, no: ['blank'] },
-  bleed: { n: '墨蝕', d: '每次判定失敗，執行的人額外失去 1 點自我。' },
-  hungry: { n: '骰子餓了', d: '擲出重複數字（11、22、33……）一律當作大失敗。' },
-  hidden: { n: '匿名投票', d: '投票結束之前，看不見任何人選了甚麼。', humans: 2, no: ['minority'] }
+  invert: { ...CORS_RENAME.invert },
+  blank: { n: '缺字', d: '選項的文字或提示缺了一些字，兩邊對照着看，仍然猜得出來。', no: ['witness', 'torn'] },
+  minority: { ...CORS_RENAME.minority, humans: 3, no: ['hidden'], noMut: ['absent'] },
+  witness: { ...CORS_RENAME.witness, seers: 2, no: ['blank', 'torn', 'twice'] },
+  bleed: { n: '墨蝕', d: '每次判定失敗，執行的人額外失去 1 點自我。', no: ['overdue'] },
+  hungry: { ...CORS_RENAME.hungry },
+  hidden: { ...CORS_RENAME.hidden, humans: 2, no: ['minority'] },
+  torn: { n: CORS_NEW.torn.n, d: '每一幕都有一個選項被撕走了。任何人付出 1 點自我，全隊便看得到它寫了甚麼，也可以選它。', no: ['blank', 'witness'], noMut: ['rush'] },
+  overdue: { n: CORS_NEW.overdue.n, d: '故事給的墨滴、生命和自我會多一份，但多出來的是借的。離開這個故事時要用墨還，另加利息；還不清便扣自我。', no: ['bleed'] },
+  twice: { n: CORS_NEW.twice.n, d: '由第二幕起，每一幕有一個選項給上一幕的擠走了。它不屬於這裡，照樣可以選。', no: ['witness'] }
 };
 
 // 武器與裝備：每人每類一件。k 是 hand 的便是武器，每件武器都有自己的戰鬥技能（sk）

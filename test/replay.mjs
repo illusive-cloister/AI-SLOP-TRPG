@@ -1,5 +1,6 @@
 // 重看單人故事：進度分開、不會失去原有進度、那張紙用了才消失、合併不會多出一張。只檢查規則，不寫出內容。用法：node test/replay.mjs [幾位玩家]
 import { readFileSync } from 'node:fs'; import * as E from '../src/engine.js'; import { P, CH, fitPlot, maxPlot } from '../src/plot.js'; import { T as RT, fitRe, joinRe, activeRe, copyOf } from '../src/replay.js'; import * as Q from '../src/tales.js';
+import { T as TN, torn } from './torn.mjs';
 const ok = (n, x, more) => { console.log(x ? '✓' : '✗', n); if (!x) { process.exitCode = 1; if (more !== undefined) console.log(more); } }, J = JSON.stringify, BAD = /undefined|[{}]|。。|「」/;
 const mem = {}; globalThis.localStorage = { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); } }; let sn = 0;
 const tidy = async v => { delete mem['slop.meta.bak']; mem['slop.meta'] = J(v); return (await import('../src/store.js?' + sn++)).meta; }, { join } = await import('../src/store.js');
@@ -19,7 +20,7 @@ function run(s, meta, o = {}) { let c = 0, last = -1; const seen = { x: [], proj
     for (const p of s.players) { p.down = false; p.hp = 9999; p.self = 9999; } if (s.phase === 'combat' && s.node.atk) s.node.atk.d = 1; if (s.phase === 'combat' && !E.awaited(s).length) s.node.turn = E.isFast(s, s.players.find(p => p.id === 'me')) ? 'fast' : 'slow'; // 只看劇情，不讓人倒下
     if (E.canTell(s)) s = E.reduce(s, { type: 'tell', id: 'me', pid: s.pid }) || s; const nd = s.node; let a;
     if (E.doing(s) === 1 && nd.edit && nd.o && !nd.o.some(x => x.word) && s.ink >= 3) for (const w of s.words) { const t = E.reduce(s, { type: 'word', w, id: 'me', now: 2 }); if (t) { s = t; break; } }
-    if (s.phase === 'vote') { const n = s.node.o, w = n.findIndex(x => x.word); let can = n.map((_, i) => i).filter(i => !n[i].quit); a = { type: 'vote', i: w >= 0 && E.doing(s) === 1 ? w : can[R(can.length)] }; }
+    if (s.phase === 'vote') { const n = s.node.o, w = n.findIndex(x => x.word); let can = n.map((_, i) => i).filter(i => !n[i].quit && !torn(s.node, i)); a = { type: 'vote', i: w >= 0 && E.doing(s) === 1 ? w : can[R(can.length)] }; }
     else a = s.phase === 'combat' ? { type: 'act', act: 'hit' } : s.phase === 'pick' ? { type: 'pick', i: 0, drop: s.players.find(p => !p.ai)?.learn?.[0] } : { type: 'ready' };
     const t = E.reduce(s, { ...a, id: 'me', now: 2 }); if (!t) throw new Error(`${s.phase} ${s.node.type} ${J([s.acts, s.plot, s.settings, s.duel, s.players.map(p => [p.id, p.hp, p.self, p.out, p.down, p.hand, p.away])])} ${E.version}`); s = t; if (meta) save(meta, s);
   }

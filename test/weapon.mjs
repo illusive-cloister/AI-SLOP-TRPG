@@ -1,5 +1,6 @@
 // 武器：沒有武器便是赤手空拳；拿起武器換成武器的招式；每次給一件武器兩件裝備；舊存檔手上的東西照樣可用
 import * as E from '../src/engine.js'; import * as C from '../src/content.js';
+import { T as TN, torn } from './torn.mjs';
 const ok = (n, x) => { console.log(x ? '✓' : '✗', n); if (!x) process.exitCode = 1; };
 const st = { str: 50, dex: 30, int: 30, wil: 25, cha: 15 }, W = Object.keys(C.EQUIP).filter(k => C.EQUIP[k].k === 'hand');
 ok('每件武器都有不同的技能', W.length === new Set(W.map(k => C.EQUIP[k].sk)).size && W.every(k => C.SKILLS[C.EQUIP[k].sk]));
@@ -22,7 +23,7 @@ for (let g = 0; g < 80; g++) {
   while (q.phase !== 'end' && c++ < 2500) {
     const p = q.players[0], nd = q.node; let a = { type: 'ready' };
     if (!p.down) { p.hp = Math.max(p.hp, 8); p.self = Math.max(p.self, 9); }
-    if (q.phase === 'vote') a = { type: 'vote', i: nd.type === 'cross' ? 0 : R(nd.o.length) };
+    if (q.phase === 'vote') a = { type: 'vote', i: nd.type === 'cross' ? 0 : TN(nd, R(nd.o.length)) };
     else if (q.phase === 'combat') { const can = E.skillsOf(p).filter(k => (p.cd[k] || 0) <= nd.round), w = E.weaponSkill(p); a = { type: 'act', act: p.down ? 'whisper' : can.includes(w) ? w : 'hit' }; }
     else if (q.phase === 'pick') { if (nd.kind === 'equip') { seen++; if (nd.offers.a.length !== 3 || hands(nd.offers.a) !== 1 || nd.offers.a.includes(p.hand)) bad++; } a = { type: 'pick', i: nd.kind === 'equip' ? 9 : 0 }; }
     else if (q.phase === 'shop') { shop++; if (hands(nd.goods.map(x => x.id)) !== (q.next.go === 'growth' ? 2 : 1)) bad++; }

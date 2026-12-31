@@ -1,5 +1,6 @@
 // v0.59：十二套套裝（每件的格、兩件和三件的效果）、掉落、看穿着改變結果、鍛造、轉贈、舊存檔
 import * as C from '../src/content.js'; import * as Q from '../src/tales.js'; import { SETS, S, setOf, setCount, setOn, setDiff, setDone, itemsOf } from '../src/sets.js'; import * as TX from '../src/set-text.js'; import { setBox, setItem, setList, setMove } from '../src/set-view.js'; import { ICON } from '../src/icons.js';
+import { T as TN, torn } from './torn.mjs';
 const E = await import('../src/engine.js');
 const ok = (x, n, m) => { console.log(x ? '✓' : '✗', n, x || m === undefined ? '' : JSON.stringify(m).slice(0, 600)); if (!x) process.exitCode = 1; }, J = x => JSON.parse(JSON.stringify(x)), ODD = /undefined|NaN|\[object|null|\{[^}"]{1,4}\}/;
 let r = 7; const R = m => { r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff; return (r >> 8) % m; };
@@ -9,7 +10,7 @@ const room = (cs, set = {}, code = 'T') => { let s = E.newRoom({ code, seed: R(1
 const walk = (s, ids, each, strong = 1) => { let now = 9, g = 0, n0 = 0; const A = a => { const t = E.reduce(s, { ...a, now: ++now }); if (t) s = J(t); return !!t; };
   while (s.phase !== 'end' && g++ < 6000) { if (strong) for (const p of s.players) if (!p.down) { p.hp = Math.max(p.hp, 9); p.self = Math.max(p.self, 9); } if (each) s = each(s, A) || s; let did = 0; const pid = s.pid;
     for (const id of ids) { if (s.pid !== pid || s.phase === 'end') break; const p = s.players.find(p => p.id === id), nd = s.node;
-      if (s.phase === 'vote') { if (s.votes[id] === undefined) did += A({ type: 'vote', id, i: nd.type === 'cross' ? 0 : R(nd.o.length) }); }
+      if (s.phase === 'vote') { if (s.votes[id] === undefined) did += A({ type: 'vote', id, i: nd.type === 'cross' ? 0 : TN(nd, R(nd.o.length)) }); }
       else if (s.phase === 'combat') { if (!s.acts[id] && E.awaited(s).some(q => q.id === id)) { const c = E.skillsOf(p).filter(k => (p.cd[k] || 0) <= nd.round); did += A({ type: 'act', id, act: p.down ? 'whisper' : c[R(c.length)] }); } }
       else if (s.phase === 'pick') { if (nd.kind === 'node') did += A({ type: 'node', op: 'way', id }) + A({ type: 'node', op: 'leave', id }); else if (s.ready[id] === undefined) did += A({ type: 'pick', id, i: R(2), drop: (p.learn || [])[0] }); }
       else { const my = s.phase === 'result' && nd.my && nd.my[id]; if (my && my.r === undefined) did += A({ type: 'own', id, i: R(2) }); did += A({ type: 'ready', id }); } }
@@ -51,7 +52,7 @@ const foeOnly = s => { s.node.turn = 'fast'; return until(s, 'hit', (l, t) => t.
 { const s = W('perseus', 3); const [, t] = until(s, 'ward', (l, t) => l.k === 'ok' && t.node.feed.some(x => (x.fx || []).some(f => f.includes('受到同樣的')))); ok(t.node.hp < 200, '借用：防守成功，敵人那一招彈回去'); }
 { const s = W('rapunzel', 2, 1, s => { s.node.spd = -99; s.node.turn = 'fast'; s.node.feed = []; }), [, t] = until(s, 'hit', (l, t) => l.k === 'no' && t.node.feed.some(x => x.foe)); ok(t.node.feed.some(x => (x.fx || []).some(f => f.includes(FN('rapunzel')))), '塔：打中你，它也受傷'); }
 { const s = W('seven', 3, 1, s => { s.node.sm = { p0: { beat: 2 } }; }), l = until(s, 'hit', okx)[0]; ok(l.fx.some(f => f.includes('計兩次')), '床：第三次打中計兩次'); const a = until(W('seven', 2), 'heavy', okx)[1], b = until(W('seven', 0), 'heavy', okx)[1]; ok(b.players[0].cd.heavy - a.players[0].cd.heavy === 1, '床：技能少等一個回合'); }
-{ const s = W('sirens', 2, 2, s => { s.players[1].hp = s.players[1].self = 9; s.acts = { p1: 'hit' }; }), base = E.chance(s, s.players[1], C.SKILLS.hit, 0), at = f => { const [, t] = until(s, 'hit', (l, t) => f(l) && t.node.feed.some(x => x.id === 'p1')); return t.node.feed.find(x => x.id === 'p1').target; }; ok(at(okx) === base + S.hum && at(no) === base, '歌：出手成功，下一位隊友的成功率提高', [base, at(okx), at(no)]); }
+{ const s = W('sirens', 2, 2, s => { s.players[1].hp = s.players[1].self = 9; s.players[1].stats = { ...s.players[1].stats, dex: 5 }; s.acts = { p1: 'hit' }; }), base = E.chance(s, s.players[1], C.SKILLS.hit, 0), at = f => { const [, t] = until(s, 'hit', (l, t) => f(l) && t.node.feed.some(x => x.id === 'p1')); return t.node.feed.find(x => x.id === 'p1').target; }; ok(at(okx) === base + S.hum && at(no) === base, '歌：出手成功，下一位隊友的成功率提高', [base, at(okx), at(no)]); }
 { const s = W('sirens', 3, 1, s => { s.node.round = 2; s.node.turn = 'slow'; for (const p of s.players) p.stats.dex = 1; s.node.spd = 99; }), [, t] = until(s, 'hit', (l, t) => t.node.round >= 3); ok(t.node.feed.some(x => x.foe && x.odds === 100 - S.lull), '歌：第三個回合敵人要擲骰', t.node.feed.map(x => [x.foe, x.odds, x.note])); }
 { const s = W('hood', 3); s.players[0].fg = ['cloak']; ok(setOn(s.players[0], 'hood', 3), '加工過的照樣計'); const d = setDiff(s.players[0], 'robe'); ok(d.length === 1 && d[0][0] === 'hood' && d[0][1] === 3 && !d[0][2] && setMove(s.players[0], 'robe').includes('會失去'), '換裝備前寫明會失去哪個效果', d); delete s.node.se; ok(!E.effectsOf(s).some(x => x.n.includes('套裝')) && until(s, 'hit', okx)[0], '更新前已經開打的一場不計套裝'); }
 /* 看穿着改變結果 */
