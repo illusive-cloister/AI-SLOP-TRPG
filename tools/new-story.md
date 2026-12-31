@@ -18,7 +18,7 @@
 | 欄位 | 內容 | 用甚麼做編號 |
 |---|---|---|
 | STORY | 名稱、出處、門前的預兆、兩個人物、開場，以及 `enemy` 敵人編號 | 故事 |
-| ACTS | 前三幕、八種異變各一句（MUT_HERE）、岔路的句子（PATHS_HERE）、結尾（END） | 故事 |
+| ACTS | 前三幕、十二種異變各一句（MUT_HERE）、岔路的句子（PATHS_HERE）、結尾（END） | 故事 |
 | MORE | 第四、五幕（ACTS）和全部幕的次序（ORDER）；營火、攤檔、遇敵的句子（REST、SHOP、FIGHT）；角色的世界和重要之物（WORLD、DEAR）；自己的現象（RULE）；特殊節點（NODE）；改字（EDITS2） | 故事 |
 | PLAIN_NEW | 借、餓、飛、等、火、門六個字，每一幕各一個短語 | 幕 |
 | ENEMY | 敵人的名稱、生命、速度、弱點、招式 | 敵人 |

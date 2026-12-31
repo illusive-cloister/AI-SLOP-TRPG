@@ -34,7 +34,7 @@ for (const k of only ? [only] : keys) {
     need(`「${a.n}」：最少三個做法，其中有要擲骰的`, a.o.length >= 3 && a.o.some(o => o.st), 'ACTS 或 MORE');
     need(`「${a.n}」：只有某些角色才想得到的做法`, (a.ways || []).length, 'ways');
   }
-  if (d) { need('八種異變各一句', Object.keys(C.MUTS).every(m => has(d.MUT_HERE, m)), 'ACTS.MUT_HERE', Object.keys(C.MUTS).filter(m => !has(d.MUT_HERE, m)).join('、')); need('結尾：接續句和爛尾的片段', d.END && d.END.since.none && d.END.mess.length >= 3, 'ACTS.END'); }
+  if (d) { need('十二種異變各一句', Object.keys(C.MUTS).every(m => has(d.MUT_HERE, m)), 'ACTS.MUT_HERE', Object.keys(C.MUTS).filter(m => !has(d.MUT_HERE, m)).join('、')); need('結尾：接續句和爛尾的片段', d.END && d.END.since.none && d.END.mess.length >= 3, 'ACTS.END'); }
   for (const [n, f] of [['營火', 'REST'], ['攤檔', 'SHOP'], ['遇敵', 'FIGHT']]) need(`${n}的本地句子`, more[f] && Object.keys(more[f]).length, 'MORE.' + f);
   need('角色的世界、重要之物', more.WORLD && more.DEAR, 'MORE.WORLD、MORE.DEAR'); need('自己的現象', more.RULE, 'MORE.RULE'); need('特殊節點', more.NODE || ['candy', 'rapunzel', 'raksha'].includes(k), 'MORE.NODE');
   need('敵人', foe && has(C.ENEMIES, foe), 'ENEMY', foe || ''); if (foe) { need('敵人的習慣和一句說明', has(HB.HABITS, foe) && (has(FT.HABIT_RULE, foe) || !has(C.ENEMIES, foe)), 'HABITS、HABIT_RULE'); need('敵人習慣的句子十句', (FT.HABIT[foe] || []).length >= 10, 'HABIT', `現有 ${(FT.HABIT[foe] || []).length} 句`); if (has(HB.CHARGERS, foe)) need('蓄力的句子十句', (FT.CHARGE[foe] || []).length >= 10, 'CHARGE'); need('敵人的插圖', has(FO.FOES, foe), 'FOES'); }

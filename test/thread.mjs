@@ -1,5 +1,6 @@
 // 多人房才有的內容：只檢查次序、進度和文字格式，不寫出內容。用法：node test/thread.mjs [幾組人]
 import { readFileSync } from 'node:fs'; import * as E from '../src/engine.js'; import { M, MT_EVENTS, REPAIR, ROOM, DESK, fitMt, joinMt, count, sheetText } from '../src/multi.js'; import { P } from '../src/plot.js'; import { EDITS, WORDS, version } from '../src/words.js'; import * as L from '../src/looks.js'; import { PLAYABLE, TRAITS, SKILLS } from '../src/content.js'; import * as Q from '../src/tales.js';
+import { T as TN, torn } from './torn.mjs';
 const ok = (n, x, more) => { console.log(x ? '✓' : '✗', n); if (!x) { process.exitCode = 1; if (more) console.log(more); } }, BAD = /undefined|[{}]|。。|「」/, N = +process.argv[2] || 24;
 const all = JSON.stringify(M), texts = [...M.SHEETS, ...M.AFTER, ...M.BROKEN, ...Object.values(MT_EVENTS).flatMap(e => [e.x, e.end])];
 for (const f of ['src/multi-data.js', 'src/multi.js', 'src/engine.js', 'src/main.js', 'src/changes.js']) { const t = readFileSync(f, 'utf8'); ok(`${f} 沒有正文`, !texts.some(x => t.includes(x.slice(0, 9)))); }
@@ -22,7 +23,7 @@ function run(s, o = {}) {
     const w = nd.edit && !E.shut(nd) && WORDS.find(w => E.canWord(s, nd.id, w) && !E.tried(nd, w) && E.canEdit(s, w, p));
     if (s.phase === 'vote' && w && !nd.ask && R(2)) a = { type: 'word', w };
     else if (s.phase === 'vote' && nd.ask && p && !nd.ask.yes[p.id]) a = { type: 'ask', yes: true, n: nd.ask.n };
-    else if (s.phase === 'vote') { const e = nd.o.findIndex(x => x.gw), can = nd.o.map((_, i) => i).filter(i => !nd.o[i].quit && !nd.o[i].leap); a = { type: 'vote', i: e >= 0 ? e : Object.values(s.votes)[0] ?? any(can) }; }
+    else if (s.phase === 'vote') { const e = nd.o.findIndex(x => x.gw), can = nd.o.map((_, i) => i).filter(i => !nd.o[i].quit && !nd.o[i].leap && !torn(nd, i)); a = { type: 'vote', i: e >= 0 ? e : Object.values(s.votes)[0] ?? any(can) }; }
     else a = s.phase === 'combat' ? { type: 'act', act: p.down ? 'whisper' : 'hit' } : s.phase === 'pick' ? { type: 'pick', i: 0, drop: (p.learn || [])[0] } : { type: 'ready' };
     const t = E.reduce(s, { ...a, id: p.id, now: 2 }); if (!t) throw Error(`${s.phase} ${nd.type} ${JSON.stringify(a)}`); if (nd.mt && a.type === 'word') g.words++; s = t;
   }

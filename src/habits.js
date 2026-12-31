@@ -16,6 +16,6 @@ export const HABITS = {
   bones: { n: '記不清歌詞', d: `它每一招都要擲骰，${ODD_HIT} 或以下才打中，但打中會特別痛。` }
 };
 mergeInto(HABITS, 'HABITS'); // 新故事的在 stories/ 之下，在這裡併入
-for (const b of Object.values(mergeInto({}, 'STORY_BOSS'))) Object.defineProperty(HABITS, b.id, { value: b.habit, enumerable: false });
+for (const b of Object.values(mergeInto({}, 'STORY_BOSS')).flatMap(b => (b.alt ? [b, b.alt] : [b]))) Object.defineProperty(HABITS, b.id, { value: b.habit, enumerable: false });
 export const CHARGERS = { oven: [1, 0], bull: [0, 1], statue: [1] }; // 每一輪之中：1 是先蓄力、再出大招，0 是普通出手
 mergeInto(CHARGERS, 'CHARGERS'); // 新故事的在 stories/ 之下，在這裡併入

@@ -41,7 +41,7 @@ function run(n, g, opt = {}) {
     }
     if (opt.hp) for (const p of s.players) { p.hp = 40; p.self = 40; }
     let a;
-    if (s.phase === 'vote') { let i = nd.type === 'cross' ? 0 : R(nd.o.length); if (nd.type === 'path' && !nd.to) { const e = nd.o.findIndex(o => o.to === 'event'); i = opt.leap && nd.o.some(o => o.leap) ? nd.o.length - 1 : opt.straight && e >= 0 ? e : R(nd.o.filter(o => !o.leap).length); if (cur && nd.o[i].to && !['event', 'wait', 'coda'].includes(nd.o[i].to)) { cur.det++; cur.dn++; cur.max = Math.max(cur.max, cur.det); } } const e = nd.type === 'event' && nd.edit && !E.shut(nd) && R(2) && s.words.find(w => E.canWord(s, nd.id, w) && !E.tried(nd, w)); a = e && s.ink >= 2 ? { type: 'word', w: e } : { type: 'vote', i }; }
+    if (s.phase === 'vote') { let i = nd.type === 'cross' ? 0 : R(nd.o.length); if (nd.type === 'path' && !nd.to) { const e = nd.o.findIndex(o => o.to === 'event'); i = opt.leap && nd.o.some(o => o.leap) ? nd.o.length - 1 : opt.straight && e >= 0 ? e : R(nd.o.filter(o => !o.leap).length); if (cur && nd.o[i].to && !['event', 'wait', 'coda'].includes(nd.o[i].to)) { cur.det++; cur.dn++; cur.max = Math.max(cur.max, cur.det); } } const e = nd.type === 'event' && nd.edit && !E.shut(nd) && R(2) && s.words.find(w => E.canWord(s, nd.id, w) && !E.tried(nd, w)); if (nd.tn && !nd.tn.by && nd.tn.i === i) i = (i + 1) % nd.o.length; a = e && s.ink >= 2 ? { type: 'word', w: e } : { type: 'vote', i }; }
     else if (s.phase === 'result' || s.phase === 'shop') a = { type: 'ready' };
     else if (s.phase === 'pick') a = { type: 'pick', i: 0, drop: s.players.find(p => !p.ai)?.learn?.[0] };
     else if (s.phase === 'combat') { const boss = s.node; boss.hp = Math.min(boss.hp, 1); a = { type: 'act', act: 'hit' }; }
