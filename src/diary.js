@@ -14,7 +14,7 @@ export function writeBox(m, k, x) {
   const t = m.todo.find(t => t.b === k); if (!t) return '';
   const n = nameIn(m, t.c, x.cast), b = B.bookOf(m, t.c), got = b.p[k] || 0, all = B.pages(b), full = Object.keys(b.x).length >= B.X_MAX, up = levelUp(all - got, all);
   return `<div class="write"><h3>寫進${x.esc(n)}的行記</h3><p>${got ? `這一局，行記多了 ${got} 篇，現在一共 ${all} 篇。` : ''}${UI.pick}。下一局便可以帶着它出門。</p>${up.length ? `<p><b>新得到的：</b>${up.join('；')}。</p>` : ''}
-  <div class="opts">${t.o.map((r, i) => `<button data-a="${full ? 'swap' : 'write'}" data-v="${x.esc(k)}:${i}"><b>${x.esc(B.recTitle(r))}</b><span class="pc">${story(r)}</span><small class="dim">${x.esc(B.recText(r, n))}</small><small>${B.recTip(r)}</small></button>`).join('')}</div>${full ? `<small class="dim">${UI.full}。</small>` : ''}<button class="q" data-a="nowrite" data-v="${x.esc(k)}">這一局不寫</button></div>`;
+  <div class="opts">${t.o.map((r, i) => `<button data-a="${full ? 'swap' : 'write'}" data-v="${x.esc(k)}:${i}"${full ? '' : ` data-cost="把「${x.esc(B.recTitle(r))}」寫進行記，其餘的便錯過了"`}><b>${x.esc(B.recTitle(r))}</b><span class="pc">${story(r)}</span><small class="dim">${x.esc(B.recText(r, n))}</small><small>${B.recTip(r)}</small></button>`).join('')}</div>${full ? `<small class="dim">${UI.full}。</small>` : '<small class="dim">寫了便不能改，其餘的便錯過了。</small>'}<button class="q" data-a="nowrite" data-v="${x.esc(k)}" data-cost="這一局不寫，不能補寫">這一局不寫</button></div>`;
 }
 export function wroteBox(m, k, id, x) {
   const b = B.bookOf(m, id), r = b.x[k], got = b.p[k]; if (!got) return ''; const all = B.pages(b), up = levelUp(all - got, all);
