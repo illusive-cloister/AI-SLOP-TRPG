@@ -4,7 +4,7 @@
 import { EQUIP, SKILLS, SLOTS, RELICS, ENEMIES, STORY_BOSS, LAND_LINES, LEAD_LINES } from './content.js';
 import { RULE } from './acts.js';
 import { HABITS } from './habits.js';
-export const N = { debt: 5, wait: 2, deny: 3, take: 8, credit: 12, owedDmg: 2, more: 3, auto: 6, autoEach: 3, watch: { hp: 3, self: 3, ink: 4 }, bare: 2, third: 2, stone: 3, undo: 2 };
+export const N = { debt: 5, wait: 2, deny: 3, take: 8, credit: 12, owedDmg: 2, more: 3, auto: 6, autoEach: 3, watch: { hp: 3, self: 3, ink: 4 }, bare: 2, third: 2, stone: 3, undo: 2, per: 2, painMax: 4, rate: 5 };
 const KS = Object.keys(SLOTS), OLDN = '變舊了';
 export default ({ isNew, fresh, pick, rnd, humans, standing, cast, inkHere, inkOf, gainInk, ownInk, inkNote, heal, hurt, maxHp, maxSelf, clampAll, wear, isForged, fromHome, onLoan, setOn, geared, mem, note, fire, feed, habitLine, calmed1, openVote, showResult, checkWipe, tell, worth, setName }) => {
   const rl = s => s.rl || (s.rl = {}), at = (s, k) => isNew(s) && s.story === k, R = k => RULE[k], put = (t, m) => t.replace(/\{(名字|物件|敵名|招)\}/g, (_, x) => m[x] ?? ''), nameOf = s => cast(s)[0] || s.players[0];
@@ -22,9 +22,13 @@ export default ({ isNew, fresh, pick, rnd, humans, standing, cast, inkHere, inkO
     wear(s, p, k, null); a.hp = (a.hp || 0) + h - p.hp; a.self = (a.self || 0) + m - p.self; p.ag = a; out.push(`${p.name}的「${EQUIP[id].n}」變舊了：加成、技能和套裝暫時不算，離開這個故事便復原`);
     return say(s, 'lanke', 'old', { 名字: p.name, 物件: EQUIP[id].n });
   }
-  function renew(s, out) {
+  // pick(p, k)：那一格選了換回舊的一件。沒有問過便留下現在的一件
+  function renew(s, out, back) {
     let x = ''; for (const p of s.players) { const a = p.ag; if (!a) continue; delete p.ag;
-      for (const k of KS) if (a[k]) { const { id, f, b } = a[k]; if (p[k]) { if (!b) ownInk(s, p, worth); out.push(`「${EQUIP[id].n}」變回原樣，但位置已經有別的裝備${b ? '，留在這裡' : `，化成 ${worth} 滴墨`}`); continue; } wear(s, p, k, id, f, b); out.push(`${p.name}的「${EQUIP[id].n}」變回原樣`); if (!x) x = say(s, 'lanke', 'renew', { 名字: p.name, 物件: EQUIP[id].n }); }
+      for (const k of KS) if (a[k]) { const { id, f, b } = a[k], now = p[k], E1 = EQUIP[id].n; if (now === id) { const home = fromHome(p, now), fg = f || isForged(p, now), lose = !EQUIP[id].own && !(home && b); wear(s, p, k, id, fg, home || b); if (lose) ownInk(s, p, worth); out.push(`${p.name}有兩件「${E1}」，留下${fg ? '加工過的' : ''}一件${lose ? `，另一件化成 ${worth} 滴墨` : ''}`); continue; }
+        if (now && back && back(p, k)) { const gone = !EQUIP[now].own && !fromHome(p, now); wear(s, p, k, id, f, b); if (gone) ownInk(s, p, worth); out.push(`${p.name}換回「${E1}」，${gone ? `「${EQUIP[now].n}」化成 ${worth} 滴墨` : `放下「${EQUIP[now].n}」`}`); continue; }
+        if (now && back) { const gone = !EQUIP[id].own && !b; if (gone) ownInk(s, p, worth); out.push(`${p.name}留下「${EQUIP[now].n}」，${gone ? `「${E1}」化成 ${worth} 滴墨` : `放下「${E1}」`}`); continue; }
+        if (now) { if (!b) ownInk(s, p, worth); out.push(`「${EQUIP[id].n}」變回原樣，但位置已經有別的裝備${b ? '，留在這裡' : `，化成 ${worth} 滴墨`}`); continue; } wear(s, p, k, id, f, b); out.push(`${p.name}的「${EQUIP[id].n}」變回原樣`); if (!x) x = say(s, 'lanke', 'renew', { 名字: p.name, 物件: EQUIP[id].n }); }
       if (!p.down) for (const k of ['hp', 'self']) if (a[k] > 0) back0(s, p, k, a[k]); }
     return x;
   }
@@ -35,13 +39,15 @@ export default ({ isNew, fresh, pick, rnd, humans, standing, cast, inkHere, inkO
     feed(s, { turn: e.p2 });
   }
   // 記在帳上的傷害一次過扣清
-  function collect(s, p, why) { const nd = s.node, n = nd.bk || 0; if (!n) return; nd.bk = 0; nd.hp = Math.max(0, nd.hp - n); if (p) feed(s, { turn: put(fresh(s, 'tell-mayor', ENEMIES.mayor.tell), { 名字: p.name }) }); feed(s, { note: `${why}：帳上的 ${n} 點傷害一次過扣清` }); halfway(s, p); }
+  function collect(s, p, why) { const nd = s.node, n = nd.bk || 0; if (!n) return; nd.bk = 0; press(s); nd.hp = Math.max(0, nd.hp - n); if (p) feed(s, { turn: put(fresh(s, 'tell-mayor', ENEMIES.mayor.tell), { 名字: p.name }) }); feed(s, { note: `${why}：帳上的 ${n} 點傷害一次過扣清` }); halfway(s, p); }
+  // 帳上欠得愈多，市長打人愈痛
+  const press = s => { const nd = s.node; if (nd.id === 'mayor') wealth(s, Math.min(N.painMax, Math.floor((nd.bk || 0) / N.per))); };
   const wealth = (s, x) => { const nd = s.node, a = nd.atk; if (a && a.rx) a.d += x - (nd.ex || 0); nd.ex = x; };
   // 引路的一曲：把這一招指向別處
   function steer(s) { const nd = s.node, a = nd.atk, t = nd.tu; if (!t || !a || a.wind || a.none) return; delete nd.tu; const p = t !== 'foe' && s.players.find(p => p.id === t && !p.down); a.all = false; a.t = p ? [p.id] : []; if (!p) a.me = 1; a.sd = t; }
   function land(s, x) {
     const nd = s.node, d = SKILLS.dropstone.dmg; feed(s, { turn: put(fresh(s, 'land', LAND_LINES.lanke), { 名字: x.n, 敵名: nd.n }) });
-    if (nd.id === 'mayor' && !calmed1(s)) { nd.bk = (nd.bk || 0) + d; feed(s, { note: `${x.n}的「${SKILLS.dropstone.n}」落下：${d} 點傷害，先記在帳上` }); return; }
+    if (nd.id === 'mayor' && !calmed1(s)) { nd.bk = (nd.bk || 0) + d; press(s); feed(s, { note: `${x.n}的「${SKILLS.dropstone.n}」落下：${d} 點傷害，先記在帳上` }); return; }
     nd.hp = Math.max(0, nd.hp - d); feed(s, { note: `${x.n}的「${SKILLS.dropstone.n}」落下：傷害 ${d}` }); halfway(s, s.players.find(p => p.id === x.id));
   }
   return {
@@ -97,16 +103,17 @@ export default ({ isNew, fresh, pick, rnd, humans, standing, cast, inkHere, inkO
     },
     giveBack(s, fx) {
       const r = rl(s), t = r.tkn; if (!t) return; delete r.tkn; const p = s.players.find(q => q.id === t.p) || nameOf(s);
-      if (t.id) { if (p[t.k]) { if (!t.b) ownInk(s, p, worth); fx.push(`要回「${EQUIP[t.id].n}」，但位置已經有別的裝備，化成 ${worth} 滴墨`); return; } wear(s, p, t.k, t.id, t.f, t.b); if (!p.down) for (const k of ['hp', 'self']) if (t[k] > 0) back0(s, p, k, t[k]); fx.push(`${p.name}要回「${EQUIP[t.id].n}」`); }
+      if (t.id) { if (p[t.k]) { const a = p.ag || {}; p.ag = { ...a, [t.k]: { id: t.id, ...(t.f ? { f: 1 } : {}), ...(t.b ? { b: 1 } : {}), w: 1 }, hp: (a.hp || 0) + (t.hp || 0), self: (a.self || 0) + (t.self || 0) }; fx.push(`要回「${EQUIP[t.id].n}」${p[t.k] === t.id ? '' : '。那一格已經有別的裝備，離開之前可以選留哪一件'}`); return; } wear(s, p, t.k, t.id, t.f, t.b); if (!p.down) for (const k of ['hp', 'self']) if (t[k] > 0) back0(s, p, k, t[k]); fx.push(`${p.name}要回「${EQUIP[t.id].n}」`); }
       else if (t.r) { s.relics.push(t.r); fx.push(`要回異物「${RELICS[t.r].n}」`); } else if (t.ink) { gainInk(s, t.ink); fx.push(`要回 ${t.ink} 滴墨`); }
     },
     lostFx(s) { const t = (s.rl || {}).tkn; return !t ? '' : t.id ? `「${EQUIP[t.id].n}」留在他那裡` : t.r ? `「${RELICS[t.r].n}」留在他那裡` : t.ink ? '墨留在他那裡' : ''; },
     boss: s => { const B = STORY_BOSS[s.story]; return B && B.alt && crossed(s) ? B.alt : B; },
+    renew(s, back) { const out = [], x = renew(s, out, back); if (x) out.unshift(x); return out; },
     // 離開這個故事，無論由哪一條路
     leave(s) { const out = []; for (const p of s.players) delete p.tn; const x = renew(s, out); if (x) out.unshift(x); return out; },
     status(s) {
       const a = [], r = s.rl || {}; if (at(s, 'piper')) { if (r.de > 0) a.push([`欠帳 ${r.de}`, `欠花衣人 ${r.de} 滴墨。拖得愈久欠得愈多，走到最後仍未還清，他會拿走別的東西。`]); else if (r.dn) a.push(['賴了帳', '不可以再付。花衣人記住了。']); for (const p of s.players) if (p.tn) a.push([SKILLS.guidetune.n, `${p.name}在這個故事裡，每場戰鬥可以用一次。`]); }
-      if (at(s, 'lanke') && r.gm) a.push(['看了棋', `看了 ${r.gm} 局。看得愈多，山下過得愈久。`]); for (const p of s.players) for (const k of KS) if (p.ag && p.ag[k]) a.push([OLDN, `${p.name}的「${EQUIP[p.ag[k].id].n}」暫時不算，離開這個故事便復原。`]);
+      if (at(s, 'lanke') && r.gm) a.push(['看了棋', `看了 ${r.gm} 局。看得愈多，山下過得愈久。`]); for (const p of s.players) for (const k of KS) if (p.ag && p.ag[k] && !p.ag[k].w) a.push([OLDN, `${p.name}的「${EQUIP[p.ag[k].id].n}」暫時不算，離開這個故事便復原。`]);
       for (const p of s.players) if (p.ow) a.push(['攤檔欠帳', `${p.name}欠攤檔 ${p.ow} 滴墨。之後得到的墨先用來還。`]); if (s.dk && s.dk.length && s.phase !== 'combat') a.push([SKILLS.dropstone.n, `有 ${s.dk.length} 子未落下，下一場戰鬥開始時落下。`]); return a;
     },
     /* 攤檔賒帳 */
@@ -118,11 +125,11 @@ export default ({ isNew, fresh, pick, rnd, humans, standing, cast, inkHere, inkO
     canCall: s => s.node.id === 'mayor' && !!s.node.bk,
     call(s, p) { s.acts[p.id] = 'call'; collect(s, p, `${p.name}「${ENEMIES.mayor.act.n}」`); },
     // 打中市長：先記在帳上。回傳真正扣去的傷害
-    bank(s, p, dmg, out) { const nd = s.node; if (nd.id !== 'mayor' || !dmg || calmed1(s)) return dmg; nd.bk = (nd.bk || 0) + dmg; feed(s, { turn: put(fresh(s, 'half-mayor', ENEMIES.mayor.half), { 名字: p.name }) }); out.push(`${dmg} 點傷害先記在帳上，現在記下了 ${nd.bk} 點`); return 0; },
+    bank(s, p, dmg, out) { const nd = s.node; if (nd.id !== 'mayor' || !dmg || calmed1(s)) return dmg; nd.bk = (nd.bk || 0) + dmg; press(s); feed(s, { turn: put(fresh(s, 'half-mayor', ENEMIES.mayor.half), { 名字: p.name }) }); out.push(`${dmg} 點傷害先記在帳上，現在記下了 ${nd.bk} 點`); return 0; },
     shoo(s, out) { const nd = s.node; if (nd.tr === 'ratcrowd' && nd.ex) { wealth(s, nd.ex - 1); out.push(`趕走了一隻，還多 ${nd.ex} 隻`); } },
     // 敵人這一招用哪一式
     plan(s, e) { const nd = s.node; if (nd.tr !== 'blackstone') return null; if (!nd.pl || nd.pi >= 3) { nd.pl = [0, 1, 2].map(() => Math.floor(rnd(s) * e.at.length)); nd.pi = 0; nd.pn = 1; } const i = nd.pi++, a = e.at[nd.pl[i]]; return i === 2 ? { ...a, d: a.d + N.third, last: 1 } : a; },
-    planned(s, a) { const nd = s.node; if (a.last) nd.atk.big = 1; if (nd.tr === 'ratcrowd' && !nd.atk.all && !calmed1(s)) { nd.atk.rx = 1; nd.atk.d += nd.ex || 0; } steer(s); },
+    planned(s, a) { const nd = s.node; if (a.last) nd.atk.big = 1; if ((nd.tr === 'ratcrowd' || nd.id === 'mayor') && !nd.atk.all && !calmed1(s)) { nd.atk.rx = 1; nd.atk.d += nd.ex || 0; } steer(s); },
     open(s) { const nd = s.node; if (nd.id === 'endgame') nd.hh = [nd.hp]; if (nd.id !== 'typo' && s.dk && s.dk.length) { const l = s.dk; delete s.dk; for (const x of l) if (nd.hp > 0) land(s, x); else (s.dk = s.dk || []).push(x); } this.tip(s); },
     tip(s) { const nd = s.node; if (nd.pn) { delete nd.pn; if (!calmed1(s)) { feed(s, { turn: habitLine(s, 'blackstone') }); } } },
     // 每個回合開始
@@ -130,6 +137,7 @@ export default ({ isNew, fresh, pick, rnd, humans, standing, cast, inkHere, inkO
       const nd = s.node, r = nd.round, off = calmed1(s), up = standing(s).filter(p => !p.ai && !p.away); delete nd.mk; if (nd.hh) nd.hh[r - 1] = nd.hp;
       for (const x of (nd.dp || []).filter(x => x.at <= r)) { nd.dp = nd.dp.filter(y => y !== x); if (nd.hp > 0) land(s, x); else (s.dk = s.dk || []).push(x); } if (nd.dp && !nd.dp.length) delete nd.dp; if (nd.hp <= 0) return;
       if (nd.tr === 'ratcrowd' && r > 1 && (nd.ex || 0) < N.more) { wealth(s, (nd.ex || 0) + 1); feed(s, { turn: habitLine(s, 'ratcrowd') }); feed(s, { note: `又多了一隻，現在多 ${nd.ex} 隻：單人攻擊 +${nd.ex}` }); }
+      if (nd.id === 'mayor' && nd.bk > 0) { const g = Math.ceil(nd.bk / N.rate); nd.bk += g; press(s); feed(s, { note: `帳上生了利息 +${g}，現在記下了 ${nd.bk} 點${nd.ex ? `。市長的單人攻擊 +${nd.ex}` : ''}` }); }
       this.tip(s); if (nd.id === 'mayor' && r >= N.auto && (r - N.auto) % N.autoEach === 0) collect(s, null, '帳記得太長，紙堆自己塌了下來'); if (nd.hp <= 0) return;
       if (nd.id === 'piperman' && r > 1 && !off && up.length && !(up.length < 2 && nd.mkL === r - 1)) { const p = pick(s, up), l = (nd.lp || {})[p.id] || 'hit', ok = l !== 'hit' && SKILLS[l] && this.usable(s, p, l) ? l : 'hit'; nd.mk = { id: p.id, act: ok }; nd.mkL = r; feed(s, { turn: put(fresh(s, 'half-piperman', ENEMIES.piperman.half), { 名字: p.name }) }); feed(s, { note: `${p.name}這個回合只可以用「${SKILLS[ok].n}」或撤退` }); }
       if (r === 3) nd.sn = Object.fromEntries(standing(s).map(p => [p.id, [p.hp, p.self]])); else if (r === 4 && nd.sn) { for (const p of standing(s)) { const w = nd.sn[p.id]; if (!w || !geared(s, p, 'lanke', 2)) continue; const a = heal(s, p, 'hp', Math.max(0, w[0] - p.hp)), b = heal(s, p, 'self', Math.max(0, w[1] - p.self)); if (a || b) { fire(s, 'lanke2', p); feed(s, { note: `${p.name}取回上一個回合失去的：${[a && `生命 +${a}`, b && `自我 +${b}`].filter(Boolean).join('，')}（${setName('lanke')}）` }); } } delete nd.sn; }

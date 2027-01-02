@@ -1,4 +1,4 @@
-// 迴觀的專屬能力：同調、知覺滴漏、繞行、領航員、離隊與歸隊、舊存檔
+// 迴觀的專屬能力：同調、知覺滴漏、刻痕、領航員、離隊與歸隊、舊存檔
 import * as E from '../src/engine.js'; import * as C from '../src/content.js'; import { HG_BACK, HG_GONE, HG_NAME } from '../src/huiguan.js';
 import { T as TN, torn } from './torn.mjs';
 const ok = (n, x) => { console.log(x ? '✓' : '✗', n); if (!x) process.exitCode = 1; }, ID = C.HG.id, hg = s => s.players.find(p => p.id === ID), st = { str: 30, dex: 30, int: 30, wil: 30, cha: 30 }, copy = x => JSON.parse(JSON.stringify(x));
@@ -29,8 +29,8 @@ ok(`單人：剩一點、戰鬥結束、離隊、下一稿帶着原來的狀態�
 // 同調：真人全部倒下時解除，戰鬥必定會完
 { let n = 0, stuck = 0, rel = 0; for (let g = 0; g < 80; g++) { let s = fight(1 + g % 3, g); if (!s) continue; s.drip = 1; hg(s).ph = 30; s.node.ph = 30; for (const p of s.players) if (!p.ai) { p.down = true; p.hp = 0; } n++; let c = 0; while (s && s.phase === 'combat' && c++ < 200) s = step(s); if (!s || c >= 200) stuck++; else rel++; } ok(`同調：真人全部倒下時解除，不會打不完（${n} 場）`, n > 40 && !stuck); }
 { let use = 0, twice = 0, up = 0; for (let g = 0; g < 60; g++) { let s = start(1, g), last = null, f = -1, c = 0; while (s.phase !== 'end' && c++ < 2500) { heal(s); if (hg(s) && c % 3 === 0) hg(s).hp = hg(s).self = 3; const b = hg(s) && hg(s).ph; s = step(s); const F = s.stats.fights, a = hg(s) && hg(s).ph; if (a > b) { use++; if (a !== b + 1) up++; if (f === F) twice++; f = F; } } } ok(`每場最多一次，每次加一（用了 ${use} 次）`, use > 60 && !twice && !up); }
-// 繞行：下一回合才生效，最多 −20
-{ let bad = 0, n = 0, max = 0; for (let g = 0; g < 80; g++) { let s = fight(1, g); if (!s) continue; const base = s.node.spd; s.node.hp = s.node.mhp = 400; let rd = s.node.round, spd = s.node.spd, c = 0; while (s.phase === 'combat' && c++ < 40) { heal(s); s = step(s); if (s.phase !== 'combat') break; if (s.node.spd !== spd) { n++; if (s.node.round === rd) bad++; } spd = s.node.spd; rd = s.node.round; max = Math.max(max, base - spd); } } ok(`繞行：新回合才變慢（${n} 次），最多 −${max}`, n > 5 && !bad && max <= 20); }
+// 刻痕：下一回合才生效，最多 −20
+{ let bad = 0, n = 0, max = 0; for (let g = 0; g < 80; g++) { let s = fight(1, g); if (!s) continue; const base = s.node.spd; s.node.hp = s.node.mhp = 400; let rd = s.node.round, spd = s.node.spd, c = 0; while (s.phase === 'combat' && c++ < 40) { heal(s); s = step(s); if (s.phase !== 'combat') break; if (s.node.spd !== spd) { n++; if (s.node.round === rd) bad++; } spd = s.node.spd; rd = s.node.round; max = Math.max(max, base - spd); } } ok(`刻痕：新回合才變慢（${n} 次），最多 −${max}`, n > 5 && !bad && max <= 20); }
 
 // 序章點評名字；舊存檔
 { let s = start(2, 5, 'ABCDE', { tutorial: true }); for (const p of ['p0', 'p1']) s = E.reduce(s, { type: 'vote', id: p, i: 0, now: 5 }); ok('序章說出名字後，她必定點評', HG_NAME.some(x => s.node.x.includes(x.replaceAll('{名字}', s.players.find(p => p.id === s.node.actor).name)))); }

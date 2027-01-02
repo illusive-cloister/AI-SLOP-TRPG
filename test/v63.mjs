@@ -15,7 +15,7 @@ const G = Object.keys(C.EQUIP).filter(k => !C.EQUIP[k].own), of = k => G.filter(
   for (let g = 0; g < 40; g++) { const s = copy(w); s.rng += g * 977; const p = bare(s); p.hand = of('hand')[0]; p.ag = { charm: { id: of('charm')[0] } }; p.charm = of('charm')[1]; const t = all(s, { type: 'vote', i: 2 }), q = t.players.find(p => p.id === 'p0'); if (q.ag.charm.id !== of('charm')[0] || q.charm !== of('charm')[1]) bad++; if (q.ag.hand) two++; }
   ok('同一格已有變舊的：四十次都不再抽中，第一件仍在', !bad && two === 40, [bad, two]);
   const s = copy(w), p = bare(s); p.self = 9; p.ag = { charm: { id: of('charm')[0] } }; p.charm = of('charm')[1]; const t = all(s, { type: 'vote', i: 2 }), q = t.players.find(p => p.id === 'p0'); ok('沒有別的格可抽：自我 −2，兩件都在', q.self === 7 && q.charm === of('charm')[1] && q.ag.charm.id === of('charm')[0] && t.node.fx.some(f => f.includes('自我 −2')), [q, t.node.fx]);
-  const end = to(t, s => s.node.type === 'layer'), z = end && end.players.find(p => p.id === 'p0'), n = C.EQUIP[of('charm')[0]].n; ok('離開之後：第一件有交代，同一格的第二件仍在', z && !z.ag && z.charm === of('charm')[1] && JSON.stringify([end.node, end.heldF, end.held]).includes(`「${n}」變回原樣`), z && [z.charm, z.ag, end.node.fx, end.heldF]); }
+  const asked = to(t, s => s.node.kind === 'kept' && s.node.bk), end = to(t, s => s.node.type === 'layer'), z = end && end.players.find(p => p.id === 'p0'), n = C.EQUIP[of('charm')[0]].n; ok('離開之後：先逐格問過，選了留下第二件（v0.64）', z && !z.ag && z.charm === of('charm')[1] && !!asked, z && [z.charm, z.ag, end.node.fx, end.heldF]); }
 
 // ── 兩稿之間
 const door = s => s.node.type === 'door' && s.layer > 0;

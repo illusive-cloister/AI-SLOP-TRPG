@@ -5,10 +5,10 @@ const url = document.currentScript && document.currentScript.src ? new URL('vers
 export let latest = null, later = false;
 export const snooze = () => { later = true; };
 export function watch(found) {
-  if (!MINE || !url) return; let last = 0;
+  if (!MINE || !url) return; let last = 0, first = true; // first：這一頁打開後的第一次檢查
   const check = async () => {
     if (document.hidden || latest || Date.now() - last < 20000) return; last = Date.now();
-    try { const r = await fetch(`${url}?t=${last}`, { cache: 'no-store' }); if (!r.ok) return; const x = await r.json(); if (typeof x.id === 'string' && x.id !== MINE) { latest = { v: String(x.v || '') }; found(); } } catch { /* 沒有網絡時稍後再試 */ }
+    try { const r = await fetch(`${url}?t=${last}`, { cache: 'no-store' }); if (!r.ok) return; const x = await r.json(); if (typeof x.id === 'string' && x.id !== MINE) { latest = { v: String(x.v || ''), id: x.id }; found(first); } first = false; } catch { /* 沒有網絡時稍後再試 */ }
   };
   check(); setInterval(check, 180000); addEventListener('focus', check); addEventListener('online', check); document.addEventListener('visibilitychange', check);
 }
