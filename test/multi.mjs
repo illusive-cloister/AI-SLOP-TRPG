@@ -8,7 +8,7 @@ for (let i = 0; i < 5; i++) P.push(await mk(i));
 await P[0].click('[data-a=host]'); const code = await P[0].locator('.code').textContent({ timeout: 6000 }).catch(async e => { console.log(errs, await P[0].locator('body').innerText()); process.exit(1); }); console.log('房號', code);
 const join = async p => { await p.fill('#roomcode', code); await p.click('form[data-f=join] button'); };
 await Promise.all([1, 2, 3].map(i => join(P[i]))); await P[0].waitForFunction(() => document.body.textContent.includes('4/4'));
-for (const i of [0, 3]) await P[i].waitForFunction(() => document.querySelectorAll('img.av').length === 3); console.log('隊友看得見圖片');
+for (const i of [0, 3]) await P[i].waitForFunction(() => document.querySelectorAll('img.av:not([src*=huiguan])').length === 3); console.log('隊友看得見圖片');
 const db = async p => (await fetch(`http://127.0.0.1:9000/rooms/${code}${p}.json?ns=demo-slop-default-rtdb`, { headers: { authorization: 'Bearer owner' } })).json(); const pics = async () => Object.values(await db('/a') || {}).map(x => x.length);
 console.log('圖片字數', await pics());
 await join(P[4]); await P[4].waitForFunction(() => document.querySelector('#toast').textContent.includes('滿')); console.log('第五人被拒絕');

@@ -1359,7 +1359,7 @@ function resolveDeal(s, i, how, now) {
       if (k === 'skin') { const n = s.relics.length; s.nr = (s.nr || 0) + 1; gainRelic(s, fx); const id = s.relics[n]; return end(nodeText(s, k, { 名字: by.name, 新: id ? RELICS[id].n : '一小瓶墨' }), fx); }
       const two = left().slice(0, 2); return openVote(s, { type: 'node', nk: k, step: 2, n: nd.n, x: `${by.name}喝了下去。架上${two.length > 1 ? '兩件東西' : '一件東西'}亮了起來，叫你們揀一件帶走。`, pre: '', by: by.id, way: {}, more: {}, fx, o: two.map(id => ({ t: `拿走「${RELICS[id].n}」`, d: RELICS[id].d, id })) }, now);
     }
-    const st = (actsOf(s).acts[Math.max(0, s.act - 1)] || {}).st, can = left(), hit = can.find(id => RELICS[id].st && RELICS[id].st[st]), two = shuffle(s, [...(hit ? [hit] : []), ...can.filter(id => id !== hit)].slice(0, 2 + more));
+    const st = (((actsOf(s) || {}).acts || [])[Math.max(0, s.act - 1)] || {}).st, can = left(), hit = can.find(id => RELICS[id].st && RELICS[id].st[st]), two = shuffle(s, [...(hit ? [hit] : []), ...can.filter(id => id !== hit)].slice(0, 2 + more));
     if (!two.length) return end(nodeOut(s), []); return openVote(s, { type: 'node', nk: nd.nk, step: 2, n: nd.n, x: `「${RELICS[o.id].n}」放在布上了。鮫人把燈移過來，照着另外${two.length > 2 ? '三' : two.length > 1 ? '兩' : '一'}件，叫你們揀一件帶走。`, old: o.id, way: {}, more: {}, o: two.map(id => ({ t: `拿走「${RELICS[id].n}」`, d: RELICS[id].d, id })) }, now);
   }
   if (!nd.old) { s.nr = (s.nr || 0) + 1; const r = RELICS[o.id]; s.relics.push(o.id); if (r.mhp) for (const p of standing(s)) { p.hp += r.mhp; p.self += r.mself; } return end(nodeText(s, k, { 名字: (s.players.find(p => p.id === nd.by) || s.players[0]).name, 新: r.n }), [`獲得異物「${r.n}」：${r.d}`]); }
