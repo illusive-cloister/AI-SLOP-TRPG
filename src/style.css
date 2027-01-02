@@ -344,3 +344,9 @@ header.top{border-bottom-width:4px}
 /* v0.63.1：描寫一直看得見，只收起判定；套裝的故事文字 */
 .ev summary .t{white-space:normal}.ev summary{padding:4px 0;min-height:32px}.feed .ev>.mv{margin:0 0 5px;font-size:14px;line-height:1.5}.feed li.ev.note>.mv{margin:5px 0}
 .seti .setx,.seti .setx em{color:var(--dim);font-size:14px;font-style:normal;line-height:1.6}.seti .setx{border-top:1px solid var(--rule);margin-top:8px;padding-top:8px}
+
+/* 血量下面的效果標籤；隊友得到了甚麼 */
+.etags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.etags button{font-size:13px;line-height:1.3;font-weight:700;padding:3px 7px;min-height:28px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);text-align:start}.etags button[aria-expanded=true]{background:var(--ink);color:var(--bg)}.etags p{flex-basis:100%;margin:2px 0 0;font-size:14px;line-height:1.5}.plate .etags button{border-color:var(--red)}.plate .etags button[aria-expanded=true]{background:var(--red);color:#fff}.etags.team{grid-column:1/-1;margin:0 0 6px}.etags.team::before{content:"全隊";font-size:13px;font-weight:900;align-self:center}
+.mytags{margin:-2px 0 8px}@media(min-width:821px){.mytags{display:none}}@media(max-width:820px){.party .etags:not(.team){font-weight:400}}
+.mates{margin-top:16px;border-top:1px solid var(--rule);padding-top:8px;color:var(--dim)}.mates p{margin:2px 0;font-size:14px;line-height:1.6}
+.plate .etags{pointer-events:auto}

@@ -16,7 +16,7 @@ import { PRACTICE, PRACTICE_ID } from './practice.js';
 import { WHO, WAY_T, BACK_X, YES_T, NO_T, YES_X, NO_X, TAIL_X, TURN_X, RULE_X } from './wait.js';
 import { OWN_PASS } from './own-pages.js';
 import { MOTIFS, TAGS, BORROW, PASS, TRACE, KNOWN, CARRY, CARRYING, LEAP, SHARD_MAX, SHARD_COST, ERRAND_WAY, storiesOf, isMotif, errandOf, errandId } from './shards.js';
-import { N as HX, active, fxOf, inkUp } from './hooks.js'; import { HABITS, CHARGERS, CAP, EAT, THORN, HASTE, HASTE_MAX, ODD_HIT, ODD_UP, EYE, BIG, ODD_MIN, STRAY_P } from './habits.js'; import * as FT from './fight-text.js'; import { S as SX, setOf, setOn, setName, setsOn, itemsOf, setCount } from './sets.js'; import { FIRE, SUIT_FX, WEAR as WORN } from './set-text.js';
+import { N as HX, active, fxOf, inkUp } from './hooks.js'; import { HABITS, CHARGERS, CAP, EAT, THORN, HASTE, HASTE_MAX, ODD_HIT, ODD_UP, EYE, BIG, ODD_MIN, STRAY_P } from './habits.js'; import * as FT from './fight-text.js'; import { GAIN_SAY } from './gain-say.js'; import { S as SX, setOf, setOn, setName, setsOn, itemsOf, setCount } from './sets.js'; import { FIRE, SUIT_FX, WEAR as WORN } from './set-text.js';
 import { SEEP, SEEP_LEAD } from './seep.js'; import { HG_TALE, ODD } from './odd.js';
 import { accent, slotsOf } from './accents.js';
 import { OWN_SEEP } from './worlds.js';
@@ -38,7 +38,7 @@ import { T as RE, fitRe, joinRe, activeRe, copyOf } from './replay.js';
 import { END_NOTES, END_KEYS, FOUND, NOTE_ODDS, HELLO_ALONE_NEW, REST_ALONE_NEW, fitNt } from './more.js';
 import { BOLD_X } from './word-text.js';
 
-export const VER = 45; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
+export const VER = 46; // 規則版本。改動規則、內容編號或狀態格式都要加一，令新舊頁面不會同房；並在 upgrade() 補上轉換，不可令舊存檔失效
 export { inkOf, inkSum, hasBlank } from './purse.js';
 const VER_ACTS = 17, VER_GAP = 25, VER_PURSE = 26, VER_NOTE = 28; // 由這幾版起：改好的故事依次出現；故事長短不一、自己的事改在兩稿之間；多人各有一份墨；改字留在原幕、經歷由玩家決定用不用
 export const LAYERS = 5, GOAL = 5; // GOAL：走完一稿需要的探索步數
@@ -463,7 +463,7 @@ function leapOption(s) {
 }
 // 跨到另一個故事，算是下一稿。先定意象，再抽有這個意象的故事，優先抽未去過的，不會抽到眼前這個
 function leap(s, now) {
-  if (askKept(s, now, { go: 'leap' })) return;
+  if (askKept(s, now, { go: 'leap' }) || askBack(s, now, { go: 'leap' })) return;
   const from = s.story, e = errandNow(s), m = e ? e.to : pick(s, shardsOf(s)), ok = a => a.filter(k => k !== from && STORIES[k]), can = ok(storiesOf(m)).length ? ok(storiesOf(m)) : ok(Object.keys(STORIES)), left = can.filter(k => !s.seen.includes(k));
   const left1 = shardsOf(s).slice(); left1.splice(Math.max(0, left1.indexOf(m)), 1); s.shards = leapCost(s) < 2 ? left1 : []; s.from = from; s.pace = 0; s.extra = 0; s.moved = 0; s.next = null; s.stats.leaps = (s.stats.leaps || 0) + 1; log(s, '分岔的句子', LEAP.t); const to = pick(s, left.length ? left : can); led(s, 'leap', null, { s2: to });
   enter(s, { story: to, mut: pickMut(s), leap: m, from }, now);
@@ -846,7 +846,7 @@ function handBack(s, p, keep) {
   const out = [], K = p.kept, gone = (id, b) => { if (b || EQUIP[id].own) return ''; ownInk(s, p, OLD_WORTH); return `，「${EQUIP[id].n}」化成 ${OLD_WORTH} 滴墨`; };
   for (const k of keptOf(p)) {
     const o = K[k], now = p[k], loan = onLoan(p, k); if (now && keep(k)) { out.push(`${p.name}留下「${EQUIP[now].n}」${gone(o.id, o.b)}`); continue; }
-    const b = now && fromHome(p, now); wear(s, p, k, o.id, o.f, o.b); out.push(`${p.name}換回「${EQUIP[o.id].n}」${now && !loan && now !== o.id ? gone(now, b) : ''}`);
+    const b = now && fromHome(p, now); wear(s, p, k, o.id, o.f || (now === o.id && isForged(p, now)), o.b); out.push(`${p.name}換回「${EQUIP[o.id].n}」${now && !loan && now !== o.id ? gone(now, b) : ''}`);
   }
   delete p.kept; for (const x of ['hp', 'self']) if (K[x] && !p.down) heal0(s, p, x, K[x]); return out;
 }
@@ -859,9 +859,19 @@ function askKept(s, now, to) {
   const R = RULE[own[0].kept.s] || {}; s.next = to; s.node = { type: 'pick', kind: 'kept', n: '原本的裝備', x: R.kept ? fresh(s, 'kept-' + own[0].kept.s, R.kept).replaceAll('{名字}', () => own[0].name) : '保管裝備的人把東西送了回來。', offers: Object.fromEntries(own.map(p => [p.id, keptOf(p)])) };
   setPhase(s, 'pick', now); for (const p of here) if (!own.includes(p)) s.ready[p.id] = 0; return true;
 }
-function endKept(s, now) { const of = s.node.offers; s.heldF = [...(s.heldF || []), ...s.players.flatMap(p => (p.kept ? handBack(s, p, k => !!((s.ready[p.id] || 0) >> (of[p.id] || []).indexOf(k) & 1)) : []))]; log(s, s.node.n, '離開之前，交還換下的裝備', null, s.heldF); advance(s, now); }
+// 變舊的、給人拿走又要回來的裝備：那一格已經有別的，便逐格問留哪一件；沒有相撞的直接復原。to 是之後要去的地方
+const clashOf = p => SLOT_KEYS.filter(k => p.ag && p.ag[k] && p[k] && p[k] !== p.ag[k].id);
+function askBack(s, now, to) {
+  const here = humans(s), own = here.filter(p => clashOf(p).length); if (!own.length) { const a = TR.renew(s); if (a.length) s.heldF = [...(s.heldF || []), ...a]; return false; }
+  s.next = to; s.node = { type: 'pick', kind: 'kept', bk: 1, n: '回來的裝備', x: fresh(s, 'gearback', FT.GEAR_BACK).replaceAll('{名字}', () => own[0].name), offers: Object.fromEntries(own.map(p => [p.id, clashOf(p)])) };
+  setPhase(s, 'pick', now); for (const p of here) if (!own.includes(p)) s.ready[p.id] = 0; return true;
+}
+function endKept(s, now) {
+  const of = s.node.offers; if (s.node.bk) { const a = TR.renew(s, (p, k) => (of[p.id] || []).includes(k) && !((s.ready[p.id] || 0) >> of[p.id].indexOf(k) & 1)); log(s, s.node.n, '離開之前，選好留下哪一件', null, a); s.heldF = [...(s.heldF || []), ...a]; return advance(s, now); }
+  s.heldF = [...(s.heldF || []), ...s.players.flatMap(p => (p.kept ? handBack(s, p, k => !!((s.ready[p.id] || 0) >> (of[p.id] || []).indexOf(k) & 1)) : []))]; log(s, s.node.n, '離開之前，交還換下的裝備', null, s.heldF); advance(s, now); }
 // 撿到或買到新裝備。換下來的一件化成墨；多人時，可以留給那一格空着的隊友
 function newGear(s, p, id) {
+  if (p[EQUIP[id].k] === id) { if (!EQUIP[id].own) { ownInk(s, p, OLD_WORTH); log(s, p.name, `已經有「${EQUIP[id].n}」，多出的一件化成 ${OLD_WORTH} 滴墨`); } return; } // 同一件：留下身上那件（連同加工）
   const k = EQUIP[id].k, old = p[k], lent = onLoan(p, k), f = old && isForged(p, old), b = old && fromHome(p, old); if (b) setHome(p, old); equipItem(s, p, id); if (old) p.fg = (p.fg || []).filter(x => x !== old && x !== id); if (p.fg && !p.fg.length) delete p.fg; clampAll(s); led(s, 'take', p, { it: id });
   if (!old || old === id || EQUIP[old].own || p.ai || lent) return; if (p.old) melt(s, p); p.old = { id: old, k, pid: s.pid, ...(f ? { f: 1 } : {}), ...(b ? { b: 1 } : {}) }; if (!s.purse || !matesFor(s, p).length) melt(s, p);
 }
@@ -998,6 +1008,11 @@ function rise(s) {
   for (const p of s.players) if (p.down) { p.down = false; led(s, 'fell', p); deed(s, p.id, { k: 'd', s: s.story }); p.scar += 1; p.hp = Math.ceil(maxHp(s, p) / 2); p.self = Math.ceil(maxSelf(s, p) / 2); o.out.push(`${p.name}被重新釘回書中，生命與自我上限 −1`); }
   return comeBack(s);
 }
+// 用碎片跨頁而沒有個人劇情時：有人倒下，便在紙縫裡停一頁，讓大家即時看見他站起來
+function standUp(s, now) {
+  if (!s.layer) return false; const who = s.players.find(p => p.down), { back } = rise(s), o = s.risen; if (back) o.back = back; if (!o.out.length) return false;
+  s.then = s.next = { go: 'leap' }; showResult(s, { type: 'result', n: '紙縫裡', x: fresh(s, 'standup', FT.STAND_UP).replaceAll('{名字}', () => (who || humans(s)[0] || s.players[0]).name), fx: [], from: 'path' }, now); tellRisen(s); return true;
+}
 function enterLayer(s, o, now) {
   { const a = [...giveBack(s), ...TR.leave(s)]; if (a.length) s.heldF = [...(s.heldF || []), ...a]; } // 照理早已問過；無論由哪一條路離開，都不可以弄丟
   delete s.bs;
@@ -1043,7 +1058,7 @@ function showLayer(s, out, now, words = [], more = {}) {
 function enter(s, o, now) {
   let my = null; for (const p of s.players) { const m = T_.askOf(s, p, n => int(s, n)); if (m) (my = my || {})[p.id] = { ...m, a: fresh(s, 'own-in', OWN_PASS) }; }
   if (!my) return enterLayer(s, o, now); if (s.layer) { const { back } = rise(s); if (back) s.risen.back = back; }
-  s.next = { go: 'enter', o }; s.node = { type: 'own', n: '你自己的事', x: '', my }; setPhase(s, 'result', now);
+  s.next = { go: 'enter', o }; s.node = { type: 'own', n: '你自己的事', x: '', my }; if (s.risen && s.risen.out.length) { s.node.rs = s.risen.out; s.risen.out = []; } setPhase(s, 'result', now);
 }
 // 個人任務的誘惑：每次翻頁之前最多一段，原因相同的人共用。剩下的機會剛好夠時必定出現
 function temptsLeft(s) { return [...new Set(s.players.filter(p => !p.ai).map(p => taleOf(p).y))].filter(y => !(s.tempted || []).includes(y)); }
@@ -1205,6 +1220,7 @@ function openCoda(s, now) {
   if (askKept(s, now, { go: 'coda' })) return;
   if (TR.take(s, now)) return;
   const B = TR.boss(s), rl = s.rl || (s.rl = {}); if (B && isNew(s) && !rl.sb) { rl.sb = 1; s.next = { go: 'combat', enemy: B.id }; return showResult(s, { type: 'result', n: B.n, x: B.lead, fx: [], from: 'sboss' }, now); } // 故事首領：結尾之前必定一場
+  if (askBack(s, now, { go: 'coda' })) return;
   const E = actsOf(s).end, hs = s.players.filter(p => !p.ai), n = i => hs.filter(p => ((p.co || {})[s.story] || []).includes(i)).length;
   const can = E.mess.map((_, i) => i).filter(i => !s.marks.includes(E.mess[i].no)), i = pick(s, can.filter(i => n(i) === Math.min(...can.map(n))));
   for (const p of hs) { const a = (p.co || {})[s.story] || []; p.co = { ...p.co, [s.story]: a.length + 1 >= E.mess.length ? [i] : [...new Set([...a, i])] }; } // 全部看過便由頭再來
@@ -1425,7 +1441,7 @@ const idle = (n, x) => ({ n, kind: 'hp', d: 0, t: [], all: false, ...x });
 function planAttack(s, e) {
   const nd = s.node, tr = nd.tr, ch = CHARGERS[tr], was = nd.atk;
   if (nd.stun) { delete nd.stun; nd.atk = idle('站不穩', { none: 1 }); return; }
-  const off = calmed1(s); let big = !!(was && was.wind); if (!big && !(off && tr !== 'boss') && ((ch && ch[nd.st0 % ch.length]) || (tr === 'boss' && nd.half && !nd.bc))) { if (tr === 'boss') nd.bc = 1; const n = FT.BIG[ch ? tr : 'boss']; nd.atk = idle('蓄力', { wind: 1, next: n }); return; }
+  const off = calmed1(s); const mild = !!(was && was.mild); let big = !!(was && was.wind) && !mild; if (!big && !mild && ((ch && ch[nd.st0 % ch.length]) || (tr === 'boss' && nd.half && !nd.bc))) { if (tr === 'boss') nd.bc = 1; const n = FT.BIG[ch ? tr : 'boss']; nd.atk = idle('蓄力', { wind: 1, next: n, ...(off && tr !== 'boss' ? { mild: 1 } : {}) }); return; } // 皇家認證：照樣蓄力，但下一擊只當普通攻擊
   const cp = tr === 'nodder' && nd.cp, one = cp && e.at.filter(x => x.to === 'one'), a = TR.plan(s, e) || (cp ? { ...one[nd.round % one.length], n: cp.n } : big ? e.at.reduce((x, y) => (y.d > x.d ? y : x)) : e.at[(ch ? nd.st0 || 0 : nd.round - 1) % e.at.length]), alive = standing(s), deep = Math.max(0, s.layer - LAYERS); nd.st0 = (nd.st0 || 0) + 1;
   let d = a.d; if (nd.id !== 'typo') d += crowd(s, 'd') + (s.layer >= 4 && a.to === 'one' ? 1 : 0) + (nd.round > 6 ? Math.floor((nd.round - 5) / 2) : 0) + (s.settings.diff === 3 && a.to === 'one' ? 1 : 0) + (nd.boss && nd.half && a.to === 'one' ? 1 : 0) + Math.floor(deep / 3) - (teamSize(s) === 1 && a.d > 1 ? 1 : 0);
   if (big) d = Math.round(d * BIG[s.settings.diff]); if (cp) { nd.atk = { n: a.n, kind: a.kind, d, t: [cp.id], all: false, cp: 1 }; return; } if (tr === 'bones' && !off) d += a.to === 'all' ? 1 : ODD_UP;
@@ -1672,7 +1688,7 @@ function fightLine(s, k, p) { const nd = s.node; if (nd.stray) return k ? fresh(
 function foeAct(s) {
   const nd = s.node, a = nd.atk, e = nd.boss ? BOSSES[nd.id] : ENEMIES[nd.id], out = [], hit = [], t = [], { cut, base } = foeHit(s); s.fell = [];
   const next = () => { nd.whisper = 0; const r = nd.round; nd.round++; planAttack(s, e); nd.round = r; nd.dm = {}; if (nd.eyed) { const q = s.players.find(p => p.id === nd.eyed); delete nd.eyed; if (nd.atk.t.includes(q.id)) feed(s, { turn: habitLine(s, 'shard', { 名字: q.name }) }); } };
-  if (a.wind) { feed(s, { turn: fresh(s, 'charge-' + (FT.CHARGE[nd.tr] ? nd.tr : 'boss'), FT.CHARGE[nd.tr] || FT.CHARGE.boss).replaceAll('{敵名}', nd.n) }); feed(s, { note: `${nd.n}在蓄力，下一次出手便是「${a.next}」` }); return next(); }
+  if (a.wind) { feed(s, { turn: fresh(s, 'charge-' + (FT.CHARGE[nd.tr] ? nd.tr : 'boss'), FT.CHARGE[nd.tr] || FT.CHARGE.boss).replaceAll('{敵名}', nd.n) }); feed(s, { note: a.mild ? `${nd.n}想蓄力，但沒有成形：下一次出手只是普通攻擊（${setName('clothes')}）` : `${nd.n}在蓄力，下一次出手便是「${a.next}」` }); return next(); }
   if (a.none) { feed(s, { note: a.nod ? `${nd.n}上一回合沒有受傷，只是點了點頭` : `${nd.n}${a.by ? '這一招已經改掉' : '站不穩'}，沒有出手` }); return next(); }
   if (a.me) { nd.hp = Math.max(0, nd.hp - a.d); feed(s, { foe: a.n, t: [], d: a.d, cut: 0, hit: [`打中了它自己：傷害 ${a.d}`], fx: [] }); TR.halfway(s); nd.guard = 0; nd.soften = 0; nd.dodge = []; delete nd.blind; delete nd.bCalm; delete nd.bExp; delete nd.cold; delete nd.sp; return next(); }
   const odds = foeOdds(s), roll = odds < 100 ? int(s, 100) + 1 : 0, miss = roll > odds, clearUp = () => { if (nd.br) nd.hitN = nd.round; const left = fxOf(s, 'fold') ? Math.max(0, nd.guard - (miss ? 0 : a.d)) : 0; if (left) feed(s, { note: `剩下的 ${left} 點防護留到下一回合（${RELICS.fold.n}）` }); nd.guard = left; nd.soften = 0; nd.dodge = []; nd.whisper = 0; delete nd.blind; delete nd.bCalm; delete nd.bExp; delete nd.cold; for (const p of s.players) if (mem(s, p, 'shield')) note(s, p, 'shield', 0); };
@@ -1761,7 +1777,7 @@ function resolveVote(s, now) {
   if (nd.type === 'slip') return resolveSlip(s, w.i, how, now);
   if (nd.type === 'door') return o.quit ? finish(s, true, now) : enter(s, { story: o.story, mut: o.mut, ...(o.rift ? { rift: true } : {}) }, now);
   if (nd.type === 'cross') { if (!o.on) return finish(s, true, now); s.endless = true; log(s, '翻到書外的下一頁'); s.next = null; return openDoor(s, now); }
-  if (nd.type === 'path' && o.leap) return gap(s, now, { go: 'leap' }) || leap(s, now);
+  if (nd.type === 'path' && o.leap) return gap(s, now, { go: 'leap' }) || standUp(s, now) || leap(s, now);
   if (nd.type === 'path' && o.stay) { log(s, nd.n, o.t); s.next = nd.to; return advance(s, now); }
   if (nd.type === 'path' && o.to === 'wait') { log(s, '分岔的句子', o.t); if (nd.o.some(x => x.to === 'coda')) return openWait(s, now, 'tail'); s.next = null; s.det = 1; s.dn = (s.dn || 0) + 1; if (isNew(s)) LR.detour(s); T_.mark(s, 'mark'); return openWait(s, now, 'way'); }
   if (nd.type === 'path' && o.to === 'coda') { log(s, '分岔的句子', o.t); return actsOf(s) ? openCoda(s, now) : nextStep(s, now); }
@@ -1823,6 +1839,7 @@ function resolveVote(s, now) {
   if (nd.type === 'errand') { const k = nd.id.slice(errandId('').length), e = errandOf(k), src = o.who ? e.own : e.o[w.i]; keep = { n: src.k, d: src.d }; s.keeps = [...(s.keeps || []), nd.id + (o.who ? 'own' : w.i)]; }
   const res = { type: 'result', n: nd.n, chose: o.t, ...(keep ? { keep, errandDone: true } : {}), ...(o.fl === 'shard' ? { shard: o.m } : {}), x: text, fx: out, roll, actor: actor && actor.id, st: o.st || null, how, say: sayer, trapped, from: nd.type, ...(o.gw ? { edited: { w: o.gw, was: nd.edit, a: nd.ed.a, src: nd.x } } : {}) };
   if (face.x) (res.bits = res.bits || []).push({ k: 'sign', x: face.x });
+  { const B = s.did && nd.type === 'event' && isNew(s) && s.act + 1 >= actsOf(s).acts.length && !(s.rl || {}).sb && TR.boss(s); if (B && B.omen) (res.bits = res.bits || []).push({ k: 'sign', x: B.omen }); } // 首領登場前的預兆
   if (s.did && nd.type === 'event' && isNew(s)) LR.done(s, o, roll ? [[actor, roll], ...(roll.two ? [[s.players.find(p => p.id === roll.two.actor), roll.two]] : [])] : [], !roll || roll.good || !!roll.any, actor, res);
   if (nd.mt) mtDone(s, nd, res);
   else if (nd.ch !== undefined && s.plot) { s.plot.o = Math.max(s.plot.o, nd.ch + 1); Object.assign(s.plot.r, { ch: 1, t: 0 }); const T = P.PACT[CH[nd.ch].id], key = o.gw || (o.who ? 'way' : o.fl || o.mutx ? 'else' : 'abc'[w.i] + (roll ? +!!roll.good : '')); bit(s, res, 'turn', T.turn[key] || T.turn.else); bit(s, res, 'ask', T.ask); bit(s, res, 'task', '', nd.ch); if (proj(s) && RE.REPLAY.at[CH[nd.ch].id]) bit(s, res, 'proj', RE.REPLAY.at[CH[nd.ch].id]); }
@@ -1913,7 +1930,7 @@ function advance(s, now) {
   }
 }
 function fall(s, now) {
-  if (askKept(s, now, { go: 'fall' })) return;
+  if (askKept(s, now, { go: 'fall' }) || askBack(s, now, { go: 'fall' })) return;
   const left = Object.keys(STORIES).filter(k => !s.seen.includes(k)), st = pick(s, left.length ? left : Object.keys(STORIES).filter(k => k !== s.story));
   { const a = TR.leave(s); if (a.length) s.heldF = [...(s.heldF || []), ...a]; } startActs(s); s.oldL = 0; s.oldA = 0; s.oldB = 0; s.then = null; s.story = st; s.mut = pickMut(s); s.cors = s.cors.filter(k => !(CORS[k].noMut || []).includes(s.mut)); s.seen.push(st); s.pace = 1; pickAlt(s); showLayer(s, ['你們仍在同一稿，但腳下已經是另一個故事'], now);
 }
@@ -1983,8 +2000,14 @@ function openPick(s, kind, now, rows, fx) {
   }
   const T = { grow: '寫下新的一筆', skill: '學會新的一句', equip: '有人留下的東西' }[kd];
   s.node = { type: 'pick', kind: kd, n: T, x: fresh(s, 'in-' + kd, INTRO[kd]), offers, rows: rows || null, ...(fx && fx.length ? { fx } : {}) };
-  setPhase(s, 'pick', now);
+  setPhase(s, 'pick', now); aiGain(s);
 }
+// 同行的角色先選好，讓大家在同一頁看見得到了甚麼，再說一句自己的話
+function aiGain(s) {
+  const nd = s.node; for (const p of s.players) { if (!p.ai) continue; const i = aiPick(s, p); takePick(s, p, i); (nd.ai = nd.ai || []).push({ id: p.id, x: gotLine(nd, p, i), ...sayGain(s, p, nd, i) }); }
+}
+const gotLine = (nd, p, i) => { const id = (nd.offers[p.id] || [])[i]; return !id ? '' : nd.kind === 'grow' ? `${STATS[id]} +5` : nd.kind === 'skill' ? `學會「${SKILLS[id].n}」` : `得到「${EQUIP[id].n}」`; };
+function sayGain(s, p, nd, i) { const id = (nd.offers[p.id] || [])[i], G = GAIN_SAY[p.id]; return id && G && G[nd.kind] ? { t: fresh(s, `gain-${nd.kind}-${p.id}`, G[nd.kind]).replaceAll('{物}', () => (nd.kind === 'grow' ? STATS : nd.kind === 'skill' ? SKILLS : EQUIP)[id].n || STATS[id]) } : {}; }
 // drop：學來的技能滿了，要放下哪一個
 function takePick(s, p, i, drop) {
   const nd = s.node, id = (nd.offers[p.id] || [])[i]; if (!id || nd.kind === 'kept') return;
@@ -2000,7 +2023,11 @@ function aiPick(s, p) {
 }
 function endPick(s, now) {
   if (s.node.kind === 'choice') return endChoice(s, now); if (s.node.kind === 'node') return endNode(s, now); if (s.node.kind === 'kept') return endKept(s, now);
-  for (const p of s.players) if (p.ai) takePick(s, p, aiPick(s, p));
+  const nd0 = s.node, got = s.players.filter(p => !p.ai).map(p => [p.id, gotLine(nd0, p, s.ready[p.id])]).filter(x => x[1]);
+  if (!nd0.ai) for (const p of s.players) if (p.ai) takePick(s, p, aiPick(s, p)); // 更新前已經打開的一頁
+  leavePick(s, now); if (got.length && humans(s).length > 1 && s.node !== nd0) s.node.gl = got; // 隊友選了甚麼，寫在下一頁下方
+}
+function leavePick(s, now) {
   if (s.next && s.next.go === 'bossIntro') {
     const left = shardsOf(s).length, e = errandNow(s), more = comeBack(s); s.shards = []; s.errand = null;
     if (e) more.end = { n: e.n, x: e.end }; // 託付沒有走到：一小段收尾，不算失敗

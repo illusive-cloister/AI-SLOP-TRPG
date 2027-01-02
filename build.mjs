@@ -4,6 +4,7 @@ import { build } from 'esbuild'; import { createHash } from 'node:crypto'; impor
 function fonts() { return process.argv[2] === 'solo' ? '' : '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;900&display=swap">'; }
 const solo = process.argv[2] === 'solo', html = readFileSync('src/index.html', 'utf8').replace('<!--FONT-->', fonts()), css = readFileSync('src/style.css', 'utf8');
 const oc = solo ? [] : readdirSync('oc').filter(f => /\.(png|webp|jpg)$/.test(f)); // 角色立繪
+if (oc.some(f => /eye/i.test(f))) throw new Error('oc/ 有不可公開的立繪'); // 儲存庫是公開的
 const fx = Object.fromEntries([['h', 'hp'], ['s', 'self']].map(([k, f]) => [k, solo ? 'data:image/webp;base64,' + readFileSync(`fx/${f}.webp`, 'base64') : f + '.webp'])); // 狀態效果圖
 const stub = { name: 'stub', setup(b) { b.onLoad({ filter: /net-fire\.js$/ }, () => ({ contents: 'export {}', loader: 'js' })); b.onLoad({ filter: /config\.js$/ }, () => ({ contents: 'export const firebaseConfig = null', loader: 'js' })); } };
 const r = await build({ entryPoints: ['src/main.js'], bundle: true, define: { FX_FILES: JSON.stringify(fx), OC_FILES: JSON.stringify(oc), BUILD_ID: solo ? '""' : '"@@BUILD@@"' }, write: false, format: 'iife', charset: 'utf8', minify: !solo, target: 'es2022', plugins: solo ? [stub] : [], logLevel: 'error', logOverride: { 'import-is-undefined': 'silent' } });
